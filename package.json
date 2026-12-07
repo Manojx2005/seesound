@@ -8,7 +8,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "coverage": "vitest run --coverage",
-    "export:taxonomy": "node scripts/export-taxonomy.js"
+    "export:taxonomy": "node scripts/export-taxonomy.js",
+    "validate:data": "node scripts/validate-data.js"
   },
   "license": "UNLICENSED",
   "type": "module",

@@ -3,3 +3,21 @@ dist/
 coverage/
 .env
 .env.*
+
+# Data safety: never commit audio, video or model files
+*.wav
+*.mp3
+*.flac
+*.ogg
+*.m4a
+*.aac
+*.mp4
+*.mov
+*.mkv
+*.webm
+*.onnx
+*.pt
+*.safetensors
+.venv/
+__pycache__/
+.ipynb_checkpoints/

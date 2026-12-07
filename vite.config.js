@@ -10,7 +10,7 @@ export default defineConfig({
     include: ['tests/**/*.test.{js,jsx}'],
     coverage: {
       provider: 'v8',
-      include: ['src/genre/**', 'src/ui/**', 'src/components/**', 'src/audio/resample.js', 'src/audio/ringBuffer.js'],
+      include: ['scripts/lib/**', 'src/genre/**', 'src/ui/**', 'src/components/**', 'src/audio/resample.js', 'src/audio/ringBuffer.js'],
       thresholds: { lines: 80, functions: 80, branches: 80 },
     },
   },
