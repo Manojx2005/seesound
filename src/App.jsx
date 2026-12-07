@@ -14,7 +14,7 @@ export default function App() {
       <Aura families={summary?.families} />
 
       <header className="top">
-        <div className="brand">Chromesthesia Lens</div>
+        <div className="brand">SeeSound</div>
         <div className="phase">Prototype 0 · genre listening</div>
       </header>
 
