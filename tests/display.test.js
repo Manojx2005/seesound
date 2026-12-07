@@ -46,6 +46,30 @@ describe('headlineCandidate', () => {
   });
 });
 
+describe('"Hard to tell" only when nothing is known', () => {
+  const unclear = summarize({ Music: 0.9, Techno: 0.03, 'House music': 0.02 });
+
+  test('the quick model guess is shown, marked as not certain', () => {
+    expect(unclear.state).toBe('unclear');
+    expect(headlineCandidate({ summary: unclear, session, deep: null })).toMatchObject({ title: 'Electronic', subtitle: 'Not certain yet · Techno · House' });
+  });
+
+  test('a confident MAEST result wins over the quick model doubt', () => {
+    expect(headlineCandidate({ summary: unclear, session, deep })).toMatchObject({ title: 'Electronic', subtitle: 'Techno · Minimal' });
+  });
+
+  test('"Hard to tell" and "No music yet" remain when nothing is known', () => {
+    expect(headlineCandidate({ summary: summarize({ Music: 0.9 }), session, deep: null }).title).toBe('Hard to tell');
+    expect(headlineCandidate({ summary: summarize({ Music: 0.1, Techno: 0.5 }), session, deep }).title).toBe('No music yet');
+  });
+
+  test('an identified song replaces a plain state line with its title and artist', () => {
+    const plain = { headline: { key: 'state:unclear', title: 'Hard to tell', subtitle: 'It’s music, but no genre stands out yet.', color: null }, aura: [] };
+    const out = applySong(plain, { song: { title: 'Plastic Love', artist: 'Mariya Takeuchi' }, genre: { label: 'J-Pop', family: { id: 'pop', color: '#ff5fa2' }, isJapanese: true } });
+    expect(out.headline).toMatchObject({ title: 'J-Pop', subtitle: 'Plastic Love · Mariya Takeuchi' });
+  });
+});
+
 describe('headline order', () => {
   test('follows the steady list order and puts unknown labels last', () => {
     const order = ['Electronic---Minimal', 'Electronic---Techno'];
