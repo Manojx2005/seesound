@@ -4,6 +4,8 @@ import { normalizeLoudness, toDbfs } from '../audio/loudness.js';
 import { createRingBuffer } from '../audio/ringBuffer.js';
 import { resample, rms } from '../audio/resample.js';
 import { smoothScores, summarize, toMusicFrame } from '../genre/scoring.js';
+import { applyHarmonyEvents, initialHarmony } from '../harmony/state.js';
+import { createHarmonyTracker } from '../harmony/tracker.js';
 import { summarizeMaest } from '../maest/styles.js';
 import styleEmbeddings from '../style/styleEmbeddings.json';
 import { japaneseSummary, loadStyleVectors, scoreStyles } from '../style/styles.js';
@@ -50,12 +52,13 @@ export function useGenreListener() {
   const [session, setSession] = useState({ status: 'idle', source: null, error: null });
   const [display, setDisplay] = useState(null);
   const [level, setLevel] = useState(0);
+  const [harmony, setHarmony] = useState(initialHarmony); // key, chord, tempo and coloured beats
   const [player, setPlayer] = useState(null);
   const [sessionKey, setSessionKey] = useState(0); // changes whenever a new source starts
   const [currentFile, setCurrentFile] = useState(null); // the audio file being analysed (null for the mic)
   const { inputs, inputId, setInputId, refreshInputs } = useAudioInputs();
   const live = useRef({
-    fastWorker: null, deepWorker: null, engine: null, buffer: null, active: false,
+    fastWorker: null, deepWorker: null, engine: null, buffer: null, harmony: null, active: false,
     fastBusy: false, deepBusy: false, isModelReady: false, isStyleReady: false, isDeepReady: false,
     lastDeepAt: 0, levelFrame: 0, level: 0, shownLevel: 0, shownAt: 0, run: newRunState(), sessionRef: { status: 'idle', source: null }, deepIntervalMs: DEEP_INTERVAL_MS,
   });
@@ -208,6 +211,10 @@ export function useGenreListener() {
       onChunk: (chunk) => {
         state.buffer.push(chunk);
         state.level = rms(chunk);
+        if (state.active && state.harmony) {
+          const events = state.harmony.push(chunk); // ~1 ms per chunk, so it runs right here
+          if (events.length > 0) setHarmony((h) => applyHarmonyEvents(h, events));
+        }
         // Coalesce ~20 chunks/s into at most one render per frame.
         state.levelFrame ||= requestAnimationFrame((now) => {
           state.levelFrame = 0;
@@ -218,6 +225,7 @@ export function useGenreListener() {
       },
     });
     state.buffer = createRingBuffer(Math.ceil(state.engine.sampleRate * BUFFER_SECONDS));
+    state.harmony = createHarmonyTracker({ sampleRate: state.engine.sampleRate });
     return state.engine;
   }, []);
 
@@ -225,6 +233,8 @@ export function useGenreListener() {
   const resetRun = () => {
     const state = live.current;
     state.buffer?.clear();
+    state.harmony?.reset();
+    setHarmony(initialHarmony);
     state.run = newRunState();
     state.lastDeepAt = 0;
     setDisplay(null);
@@ -306,7 +316,7 @@ export function useGenreListener() {
   }, []);
 
   return {
-    model, deepStatus, styleStatus, session, display, level, player, sessionKey, getClip, setSongKnown, currentFile,
+    model, deepStatus, styleStatus, session, display, harmony, level, player, sessionKey, getClip, setSongKnown, currentFile,
     inputs, inputId, chooseInput, startMicrophone, startFile, stop,
   };
 }

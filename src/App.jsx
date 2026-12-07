@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Aura } from './components/Aura.jsx';
 import { Controls } from './components/Controls.jsx';
+import { BeatPulse, HarmonyCard, useBeatFlashSetting } from './components/Harmony.jsx';
 import { JapanCard } from './components/JapanCard.jsx';
 import { LibraryPanel } from './components/LibraryPanel.jsx';
 import { DeepNote, GenreList, Meters } from './components/Scores.jsx';
@@ -22,11 +23,12 @@ function footText(model, display) {
 export default function App() {
   const listener = useGenreListener();
   const {
-    model, deepStatus, styleStatus, session, level, player, inputs, inputId, chooseInput, startMicrophone, startFile, stop,
+    model, deepStatus, styleStatus, session, harmony, level, player, inputs, inputId, chooseInput, startMicrophone, startFile, stop,
   } = listener;
   const isActive = ['starting', 'listening', 'silent'].includes(session.status);
   const isListening = session.status === 'listening' || session.status === 'silent';
   const library = useLibrary();
+  const [isFlashOn, setFlash] = useBeatFlashSetting();
   const songId = useSongId({
     getClip: listener.getClip, isListening, sessionKey: listener.sessionKey, library, file: listener.currentFile, player,
   });
@@ -39,6 +41,7 @@ export default function App() {
   return (
     <>
       <Aura families={display?.aura} />
+      {isListening && isFlashOn && <BeatPulse beat={harmony.beats.at(-1) ?? null} />}
 
       <header className="top">
         <div className="brand">SeeSound</div>
@@ -64,6 +67,7 @@ export default function App() {
             onStop={stop}
           />
           <Meters level={level} gainDb={display?.gainDb ?? 0} isBoosted={display?.isBoosted ?? false} music={display?.music} />
+          <HarmonyCard harmony={harmony} isListening={isListening} isFlashOn={isFlashOn} onFlashChange={setFlash} />
           <SongControls songId={songId} isListening={isListening} />
           <LibraryPanel library={library} />
           <GenreList rows={display?.rows} isDetailed={display?.hasDeep} />

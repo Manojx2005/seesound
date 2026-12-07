@@ -3,6 +3,7 @@
 // hop 256) → 96 Slaney mel bands (0–8 kHz, Slaney norm) → log10(1 + 10000·x)
 // → pad/truncate to 1876 frames (30 s) → (x − mean) / (2·std).
 // transformers.js has no MAEST feature extractor, so this reproduces it.
+import { fft, hannWindow } from '../audio/fft.js';
 
 export const MAEST_CONFIG = Object.freeze({
   sampleRate: 16000,
@@ -15,42 +16,7 @@ export const MAEST_CONFIG = Object.freeze({
   melFloor: 1e-30,
 });
 
-/** Periodic Hann window (matches numpy/transformers window_function default). */
-export function hannWindow(length) {
-  return Float64Array.from({ length }, (_, n) => 0.5 - 0.5 * Math.cos((2 * Math.PI * n) / length));
-}
-
-/** In-place iterative radix-2 FFT. re/im lengths must be the same power of two. */
-export function fft(re, im) {
-  const n = re.length;
-  if (n & (n - 1)) throw new RangeError('FFT size must be a power of two');
-  for (let i = 1, j = 0; i < n; i += 1) {
-    let bit = n >> 1;
-    for (; j & bit; bit >>= 1) j ^= bit;
-    j ^= bit;
-    if (i < j) {
-      [re[i], re[j]] = [re[j], re[i]];
-      [im[i], im[j]] = [im[j], im[i]];
-    }
-  }
-  for (let size = 2; size <= n; size <<= 1) {
-    const step = (-2 * Math.PI) / size;
-    for (let start = 0; start < n; start += size) {
-      for (let k = 0; k < size / 2; k += 1) {
-        const wr = Math.cos(step * k);
-        const wi = Math.sin(step * k);
-        const a = start + k;
-        const b = a + size / 2;
-        const tr = re[b] * wr - im[b] * wi;
-        const ti = re[b] * wi + im[b] * wr;
-        re[b] = re[a] - tr;
-        im[b] = im[a] - ti;
-        re[a] += tr;
-        im[a] += ti;
-      }
-    }
-  }
-}
+export { fft, hannWindow }; // re-exported: tests and older imports use them from here
 
 // Slaney mel scale: linear below 1 kHz, logarithmic above.
 const F_SP = 200 / 3;

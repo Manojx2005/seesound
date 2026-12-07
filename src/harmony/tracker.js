@@ -1,0 +1,176 @@
+// Live harmony and beat tracking. Feed it the capture worklet's mono chunks;
+// it returns events as they happen:
+//   { type: 'beat', time, bpm, chord, key }  one per beat; chord = what sounded since the last beat
+//   { type: 'tick', time, bpm, chord, key }  about twice a second; chord = what sounds now
+// time is in seconds of audio since the start (or the last reset). bpm/chord/key may be null.
+//
+// Pipeline: decimate to ~11–12 kHz → every 256 samples (~21 ms) a short FFT for onsets
+// (spectral flux) and every other hop a long FFT for chroma → tempo + phase from the
+// last 8 s of onsets → beats predicted ahead; chords and key from chroma.
+// Internal buffers are private and reused for speed (this runs ~47 times a second).
+import { hannWindow, magnitudeSpectrum } from '../audio/fft.js';
+import { DEFAULT_LOUDNESS, fromDbfs } from '../audio/loudness.js';
+import { logCompress, spectralFlux } from '../rhythm/onset.js';
+import { beatPhase, estimateTempo } from '../rhythm/tempo.js';
+import { matchChord } from './chords.js';
+import { chromaFromSpectrum, chromaMap, normalizeChroma } from './chroma.js';
+import { estimateKey } from './key.js';
+
+export const TRACKER = Object.freeze({
+  targetRate: 11025, // analysis rate: the input is decimated by a whole factor to about this
+  hop: 256, // samples between frames (~21 ms)
+  onsetSize: 1024, // short window: sharp onsets
+  chromaSize: 4096, // long window: fine pitch resolution (~3 Hz)
+  chromaEveryHops: 2,
+  tempoEveryHops: 24, // re-estimate tempo and phase (and send a tick) about every 0.5 s
+  historySeconds: 8, // onset history for tempo
+  minHistorySeconds: 3, // no beats before this much audio
+  keyTauSeconds: 12, // the key changes slowly…
+  chordTauSeconds: 0.6, // …the current chord quickly
+  lookaheadSeconds: 0.06, // announce a beat this early, to make up for capture and analysis delay
+  silenceLevel: 0.0004, // RMS (≈ −68 dBFS) below which a chroma frame is ignored
+  levelTauSeconds: 3, // onsets are measured on input levelled to DEFAULT_LOUDNESS, adapting this slowly…
+  minOnsetStrength: 0.02, // …so this mean onset strength means real hits (a held chord stays near 0.005)
+});
+
+/** A fixed-size sample history with in-order copies of its latest values. */
+function createWindowBuffer(size) {
+  const data = new Float32Array(size);
+  let write = 0;
+  let filled = 0;
+  return {
+    push(value) {
+      data[write] = value;
+      write = (write + 1) % size;
+      filled = Math.min(size, filled + 1);
+    },
+    /** Copies the latest out.length samples into out (oldest first). */
+    copyLatest(out) {
+      const start = (write - out.length + size) % size;
+      for (let i = 0; i < out.length; i += 1) out[i] = data[(start + i) % size];
+      return out;
+    },
+    has: (count) => filled >= count,
+    clear() { write = 0; filled = 0; },
+  };
+}
+
+const rmsOf = (frame) => Math.sqrt(frame.reduce((sum, v) => sum + v * v, 0) / frame.length);
+const emaAlpha = (stepSeconds, tauSeconds) => 1 - Math.exp(-stepSeconds / tauSeconds);
+const mean = (values) => values.reduce((a, b) => a + b, 0) / (values.length || 1);
+const TARGET_LEVEL = fromDbfs(DEFAULT_LOUDNESS.targetDbfs);
+const MAX_GAIN = fromDbfs(DEFAULT_LOUDNESS.maxGainDb);
+
+export function createHarmonyTracker({ sampleRate, config = TRACKER }) {
+  const factor = Math.max(1, Math.round(sampleRate / config.targetRate));
+  const rate = sampleRate / factor;
+  const frameRate = rate / config.hop;
+  const lookaheadFrames = config.lookaheadSeconds * frameRate;
+  const maxHistory = Math.round(config.historySeconds * frameRate);
+  const minHistory = Math.round(config.minHistorySeconds * frameRate);
+  const chromaStep = config.chromaEveryHops / frameRate;
+  const keyAlpha = emaAlpha(chromaStep, config.keyTauSeconds);
+  const chordAlpha = emaAlpha(chromaStep, config.chordTauSeconds);
+  const levelAlpha = emaAlpha(1 / frameRate, config.levelTauSeconds);
+
+  const samples = createWindowBuffer(config.chromaSize);
+  const onsetFrame = new Float32Array(config.onsetSize);
+  const chromaFrame = new Float32Array(config.chromaSize);
+  const onsetWindow = hannWindow(config.onsetSize);
+  const chromaWindow = hannWindow(config.chromaSize);
+  const map = chromaMap(config.chromaSize, rate);
+
+  let s; // all mutable state, so reset() is one assignment
+  const fresh = () => ({
+    decimateSum: 0, decimateCount: 0, sinceHop: 0, frame: 0,
+    previousLog: null, envelope: [], level: null,
+    beatChroma: new Float64Array(12), keyChroma: new Float64Array(12), recentChroma: new Float64Array(12),
+    key: null, beat: null, lastEmitted: null,
+  });
+  s = fresh();
+
+  const ema = (target, raw, alpha) => { for (let pc = 0; pc < 12; pc += 1) target[pc] += alpha * (raw[pc] - target[pc]); };
+  const chordOf = (chroma) => matchChord(normalizeChroma(chroma));
+
+  function analyseOnset() {
+    if (!samples.has(config.onsetSize)) return;
+    samples.copyLatest(onsetFrame);
+    const frameLevel = rmsOf(onsetFrame);
+    s.level = s.level === null ? frameLevel : s.level + levelAlpha * (frameLevel - s.level);
+    const gain = s.level > 0 ? Math.min(MAX_GAIN, TARGET_LEVEL / s.level) : 1;
+    const logMagnitudes = logCompress(magnitudeSpectrum(onsetFrame, onsetWindow).map((m) => m * gain));
+    s.envelope.push(s.previousLog ? spectralFlux(s.previousLog, logMagnitudes) : 0);
+    if (s.envelope.length > maxHistory) s.envelope.shift();
+    s.previousLog = logMagnitudes;
+  }
+
+  function analyseChroma() {
+    if (s.frame % config.chromaEveryHops !== 0 || !samples.has(config.chromaSize)) return;
+    samples.copyLatest(chromaFrame);
+    // Silence still decays the averages, so a stopped song fades out instead of lingering.
+    const raw = rmsOf(chromaFrame) < config.silenceLevel ? new Float64Array(12) : chromaFromSpectrum(magnitudeSpectrum(chromaFrame, chromaWindow), map);
+    for (let pc = 0; pc < 12; pc += 1) s.beatChroma[pc] += raw[pc];
+    ema(s.keyChroma, raw, keyAlpha);
+    ema(s.recentChroma, raw, chordAlpha);
+  }
+
+  /** Re-estimate tempo and phase; the next beat is the first predicted one not yet announced. */
+  function updateTempo() {
+    const isPulsing = s.envelope.length >= minHistory && mean(s.envelope) >= config.minOnsetStrength;
+    const tempo = isPulsing ? estimateTempo(s.envelope, frameRate) : null;
+    if (!tempo) {
+      s.beat = null;
+      return;
+    }
+    const lastBeat = s.frame - (s.envelope.length - 1 - beatPhase(s.envelope, tempo.period));
+    const notBefore = Math.max(s.lastEmitted === null ? -Infinity : s.lastEmitted + tempo.period / 2, s.frame + lookaheadFrames - 1);
+    let next = lastBeat;
+    while (next <= notBefore) next += tempo.period;
+    s.beat = { bpm: tempo.bpm, period: tempo.period, next };
+  }
+
+  function onHop(events) {
+    s.frame += 1;
+    analyseOnset();
+    analyseChroma();
+    if (s.frame % config.tempoEveryHops === 0) {
+      updateTempo();
+      s.key = estimateKey(normalizeChroma(s.keyChroma));
+      const chord = chordOf(s.recentChroma);
+      events.push({ type: 'tick', time: s.frame / frameRate, bpm: s.beat?.bpm ?? null, chord, key: s.key });
+    }
+    if (s.beat && s.frame + lookaheadFrames >= s.beat.next) {
+      const { bpm, period, next } = s.beat;
+      events.push({ type: 'beat', time: next / frameRate, bpm, chord: chordOf(s.beatChroma), key: s.key });
+      s.beatChroma = new Float64Array(12);
+      s.lastEmitted = next;
+      s.beat = { bpm, period, next: next + period };
+    }
+  }
+
+  /** Adds a chunk of mono audio; returns the events it produced (often none). */
+  function push(chunk) {
+    const events = [];
+    for (let i = 0; i < chunk.length; i += 1) {
+      s.decimateSum += chunk[i];
+      s.decimateCount += 1;
+      if (s.decimateCount < factor) continue;
+      samples.push(s.decimateSum / factor); // box average: a cheap low-pass before decimating
+      s.decimateSum = 0;
+      s.decimateCount = 0;
+      s.sinceHop += 1;
+      if (s.sinceHop === config.hop) {
+        s.sinceHop = 0;
+        onHop(events);
+      }
+    }
+    return events;
+  }
+
+  function reset() {
+    samples.clear();
+    s = fresh();
+  }
+
+  return { push, reset, frameRate };
+}
