@@ -69,7 +69,10 @@ Recognition from **your library** needs no setup: use "Add songs…" in the pane
 
 **AcoustID** (audio files): create a free application key at [acoustid.org/new-application](https://acoustid.org/new-application) and set `ACOUSTID_CLIENT_KEY` in `.env.local`.
 
-**AudD** (online, any song from the mic): it works for a few requests without a key. For more, get a free token at [dashboard.audd.io](https://dashboard.audd.io), then:
+**Online, any song from the mic** — set one of these (Shazam wins if both are set):
+
+- **Shazam** (recommended: faster, short clips, synced lyrics): sign up at [rapidapi.com](https://rapidapi.com), subscribe to the free Basic plan of the [Shazam API by apidojo](https://rapidapi.com/apidojo/api/shazam), and copy your `X-RapidAPI-Key` into `SHAZAM_RAPIDAPI_KEY`. It's an unofficial wrapper, not an Apple product, so it may change or disappear.
+- **AudioTag**: sign up for free at [audiotag.info](https://audiotag.info), create a key at [user.audiotag.info](https://user.audiotag.info) under "API keys", and put it in `AUDIOTAG_API_KEY`.
 
 ```bash
 cp .env.example .env.local        # Windows: copy .env.example .env.local
@@ -204,7 +207,8 @@ The full plan is in `docs/plan.html` and the day-1 checklists are in `docs/week1
 | stream-audio-fingerprint (landmark fingerprinting) | MPL-2.0 | offline library recognition |
 | rusty-chromaprint-wasm (Chromaprint) | MIT | file fingerprints |
 | AcoustID database | free for non-commercial use (CC BY-SA data) | file identification; needs a free key |
-| AudD (song recognition) | commercial service, free trial | opt-in; sends 10 s of audio per identification |
+| Shazam API by apidojo (RapidAPI, unofficial) | RapidAPI terms; free Basic plan ≈ 500 requests a month | opt-in; sends 5 s of audio per identification |
+| AudioTag (song recognition) | free for non-commercial use (3 h of audio a month) | opt-in; sends 12 s of audio per identification |
 | LRCLIB (lyrics) | open, free | lyrics text belongs to its rights holders. Display only, don't redistribute |
 | iTunes Search / Apple Music artwork | Apple's terms | album art and genre, display only |
 | **MAEST (MTG-UPF)** | **CC BY-NC-SA 4.0** | detailed styles: **non-commercial use only**. Fine for this prototype, but it would need replacing or licensing before any commercial release |
@@ -213,7 +217,7 @@ The full plan is in `docs/plan.html` and the day-1 checklists are in `docs/week1
 
 - AudioSet's genre labels come from YouTube and lean towards Western music, so some genres will be confused. The baseline evaluation will measure how much.
 - Library recognition only knows songs you've added. Album art and genre for library songs come from iTunes, and only when the artist and title match exactly.
-- AcoustID identifies whole files; it isn't meant for short mic clips (AudD or the library handle those).
+- AcoustID identifies whole files; it isn't meant for short mic clips (Shazam, AudioTag or the library handle those).
 - Chord detection knows only major and minor triads; sevenths, suspended chords and power chords are matched to the nearest triad, and dense mixes or heavy distortion can blur it. Beat tracking needs a clear pulse (drums or strong attacks) and can lock onto half or double time; tuning is assumed to be A = 440 Hz.
 - MAEST takes about 10–15 s per analysis in the browser (it runs on the CPU, over 30 s of audio), so detailed styles lag a song change by up to about 30 s. The quick genre reacts within a few seconds.
 - Japanese-style detection relies on text descriptions and **hasn't been measured on real Japanese recordings yet**. Expect mistakes, especially between J-pop, K-pop and Western pop.
