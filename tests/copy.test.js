@@ -12,7 +12,18 @@ describe('statusLine', () => {
   });
 
   test('shows a plain loading message before sizes are known', () => {
-    expect(statusLine({ status: 'loading', loaded: 0, total: 0 }, session('idle')).text).toBe('Loading the listening model…');
+    expect(statusLine({ status: 'loading', loaded: 0, total: 0 }, session('idle')).text).toBe('Loading the listening model… You can start listening now.');
+  });
+
+  test('hides tiny totals instead of showing "0 of 0 MB"', () => {
+    const line = statusLine({ status: 'loading', loaded: 2e3, total: 3e3 }, session('idle'));
+    expect(line.text).not.toContain('MB');
+  });
+
+  test('while listening during the download, says analysis will start soon', () => {
+    const line = statusLine({ status: 'loading', loaded: 21e6, total: 91e6 }, session('listening'));
+    expect(line).toEqual({ text: 'Listening. Analysis starts once the model has downloaded (21 of 91 MB).', tone: 'live' });
+    expect(statusLine({ status: 'loading', loaded: 0, total: 0 }, session('silent')).text).toBe('Listening. Analysis starts once the model has downloaded.');
   });
 
   test('model errors win over session state', () => {

@@ -23,7 +23,7 @@ export default function App() {
 
         <aside className="panel" aria-label="Controls and scores">
           <Controls
-            isReady={model.status === 'ready'}
+            isReady={model.status !== 'error'}
             isActive={isActive}
             player={player}
             onMicrophone={startMicrophone}

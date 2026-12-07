@@ -2,14 +2,24 @@
 import { displayName } from '../genre/taxonomy.js';
 
 const toMb = (bytes) => (bytes / 1e6).toFixed(0);
+const MIN_BYTES_TO_SHOW = 1e6; // small config files arrive first; don't show "0 of 0 MB"
+const ACTIVE = new Set(['listening', 'silent']);
+
+function downloadText(model) {
+  return model.total >= MIN_BYTES_TO_SHOW ? `${toMb(model.loaded)} of ${toMb(model.total)} MB` : null;
+}
 
 /** The small status line above the headline. tone: 'idle' | 'live' | 'error' */
 export function statusLine(model, session) {
   if (model.status === 'error') return { text: model.error, tone: 'error' };
   if (model.status === 'loading') {
-    const text = model.total > 0
-      ? `Downloading the listening model… ${toMb(model.loaded)} of ${toMb(model.total)} MB (only the first time)`
-      : 'Loading the listening model…';
+    const progress = downloadText(model);
+    if (ACTIVE.has(session.status)) {
+      return { text: `Listening. Analysis starts once the model has downloaded${progress ? ` (${progress})` : ''}.`, tone: 'live' };
+    }
+    const text = progress
+      ? `Downloading the listening model… ${progress} (only the first time). You can start listening now.`
+      : 'Loading the listening model… You can start listening now.';
     return { text, tone: 'idle' };
   }
   switch (session.status) {

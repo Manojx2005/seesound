@@ -23,7 +23,7 @@ export function useGenreListener() {
   const [analysis, setAnalysis] = useState(null); // { summary, frame, ms }
   const [level, setLevel] = useState(0);
   const [player, setPlayer] = useState(null);
-  const live = useRef({ worker: null, engine: null, buffer: null, busy: false, smoothed: null, active: false, levelFrame: 0, level: 0 });
+  const live = useRef({ worker: null, engine: null, buffer: null, busy: false, smoothed: null, active: false, levelFrame: 0, level: 0, isModelReady: false });
 
   // Model worker: load once, receive results.
   useEffect(() => {
@@ -31,7 +31,10 @@ export function useGenreListener() {
     live.current.worker = worker;
     worker.onmessage = ({ data }) => {
       if (data.type === 'progress') setModel((m) => ({ ...m, loaded: data.loaded, total: data.total }));
-      else if (data.type === 'ready') setModel((m) => ({ ...m, status: 'ready' }));
+      else if (data.type === 'ready') {
+        live.current.isModelReady = true; // the analysis loop may already be running
+        setModel((m) => ({ ...m, status: 'ready' }));
+      }
       else if (data.type === 'result') handleResult(data);
       else if (data.type === 'error') handleWorkerError(data);
     };
@@ -65,7 +68,7 @@ export function useGenreListener() {
     const timer = setInterval(() => {
       const state = live.current;
       const { buffer, engine } = state;
-      if (state.busy || buffer.size < engine.sampleRate * MIN_SECONDS) return;
+      if (state.busy || !state.isModelReady || buffer.size < engine.sampleRate * MIN_SECONDS) return;
       const recent = buffer.latest(engine.sampleRate * WINDOW_SECONDS);
       const isSilent = rms(recent) < SILENCE_RMS;
       setSession((s) => (s.status === (isSilent ? 'silent' : 'listening') ? s : { ...s, status: isSilent ? 'silent' : 'listening' }));
