@@ -1,0 +1,33 @@
+// The song library lives in this browser's IndexedDB: nothing is uploaded.
+const DB_NAME = 'seesound-library';
+const STORE = 'songs';
+const VERSION = 1;
+
+function openDb(indexedDb = globalThis.indexedDB) {
+  return new Promise((resolve, reject) => {
+    const request = indexedDb.open(DB_NAME, VERSION);
+    request.onupgradeneeded = () => request.result.createObjectStore(STORE, { keyPath: 'id' });
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+function run(db, mode, action) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, mode);
+    const request = action(tx.objectStore(STORE));
+    tx.oncomplete = () => resolve(request?.result);
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error ?? new Error('Library storage was aborted (is the disk full?)'));
+  });
+}
+
+/** Song record: { id, title, artist, durationS, addedAt, times: Uint32Array, hashes: Uint32Array } */
+export function createLibraryStore(indexedDb) {
+  const dbPromise = openDb(indexedDb);
+  return {
+    all: async () => run(await dbPromise, 'readonly', (store) => store.getAll()),
+    put: async (song) => run(await dbPromise, 'readwrite', (store) => store.put(song)),
+    remove: async (id) => run(await dbPromise, 'readwrite', (store) => store.delete(id)),
+  };
+}

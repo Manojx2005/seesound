@@ -1,7 +1,12 @@
-// Vite plugin: POST /api/identify (body: a WAV clip) → AudD → parsed JSON.
-// Runs inside the dev and preview servers so AUDD_API_TOKEN stays server-side.
-// For a hosted deployment, the same identifyClip() can run as a serverless function.
+// Vite plugin with two server routes, so API keys stay server-side (.env.local):
+//   POST /api/identify  (WAV clip)              → AudD          (AUDD_API_TOKEN, optional)
+//   GET  /api/acoustid                            → { enabled }   (is ACOUSTID_CLIENT_KEY set?)
+//   POST /api/acoustid  ({ fingerprint, duration }) → AcoustID     (ACOUSTID_CLIENT_KEY, required)
+// For a hosted deployment, the same functions can run as serverless functions.
+import { lookupFingerprint, validateLookup } from './acoustid.js';
 import { MAX_CLIP_BYTES, identifyClip, isWav } from './audd.js';
+
+const MAX_JSON_BYTES = 64 * 1024;
 
 const MIN_INTERVAL_MS = 4000; // protects the free quota from accidental request storms
 
@@ -48,11 +53,30 @@ export function createIdentifyMiddleware({ token = '', identify = identifyClip, 
   };
 }
 
-export function identifyPlugin({ token = '' } = {}) {
-  const middleware = createIdentifyMiddleware({ token });
-  return {
-    name: 'seesound-identify',
-    configureServer(server) { server.middlewares.use(middleware); },
-    configurePreviewServer(server) { server.middlewares.use(middleware); },
+/** AcoustID route (exported for tests). Without a key it reports { enabled: false }. */
+export function createAcoustidMiddleware({ key = '', lookup = lookupFingerprint } = {}) {
+  return async function acoustidMiddleware(req, res, next) {
+    if (req.url !== '/api/acoustid') return next();
+    if (req.method === 'GET') return send(res, 200, { enabled: Boolean(key) });
+    if (req.method !== 'POST') return send(res, 405, { status: 'error', error: { message: 'Use GET or POST.' } });
+    if (!key) return send(res, 503, { status: 'error', error: { message: 'Add a free ACOUSTID_CLIENT_KEY to .env.local to identify files with AcoustID.' } });
+    try {
+      const raw = await readBody(req, MAX_JSON_BYTES);
+      let body;
+      try { body = JSON.parse(new TextDecoder().decode(raw)); } catch { body = null; }
+      const problem = validateLookup(body);
+      if (problem) return send(res, 400, { status: 'error', error: { message: problem } });
+      return send(res, 200, await lookup(body, { key }));
+    } catch (error) {
+      const status = error.status ?? 502;
+      return send(res, status, { status: 'error', error: { message: status === 413 ? 'Request too large.' : 'Could not reach AcoustID.' } });
+    }
   };
+}
+
+export function identifyPlugin({ token = '', acoustidKey = '' } = {}) {
+  const identify = createIdentifyMiddleware({ token });
+  const acoustid = createAcoustidMiddleware({ key: acoustidKey });
+  const install = (server) => { server.middlewares.use(identify); server.middlewares.use(acoustid); };
+  return { name: 'seesound-identify', configureServer: install, configurePreviewServer: install };
 }

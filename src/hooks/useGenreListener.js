@@ -51,6 +51,7 @@ export function useGenreListener() {
   const [level, setLevel] = useState(0);
   const [player, setPlayer] = useState(null);
   const [sessionKey, setSessionKey] = useState(0); // changes whenever a new source starts
+  const [currentFile, setCurrentFile] = useState(null); // the audio file being analysed (null for the mic)
   const { inputs, inputId, setInputId, refreshInputs } = useAudioInputs();
   const live = useRef({
     fastWorker: null, deepWorker: null, engine: null, buffer: null, active: false,
@@ -230,12 +231,12 @@ export function useGenreListener() {
     live.current.deepIntervalMs = isKnown ? DEEP_INTERVAL_KNOWN_MS : DEEP_INTERVAL_MS;
   }, []);
 
-  /** The last `seconds` of audio at 16 kHz, level-normalised (for song identification), or null if not enough yet. */
-  const getClip = useCallback((seconds) => {
+  /** The last `seconds` of audio at `rate` Hz, level-normalised (for song identification), or null if not enough yet. */
+  const getClip = useCallback((seconds, rate = SONG_CLIP_RATE) => {
     const { buffer, engine, active } = live.current;
     if (!active || !buffer || buffer.size < engine.sampleRate * seconds) return null;
-    const samples = normalizeLoudness(resample(buffer.latest(engine.sampleRate * seconds), engine.sampleRate, SONG_CLIP_RATE)).samples;
-    return { samples, sampleRate: SONG_CLIP_RATE };
+    const samples = normalizeLoudness(resample(buffer.latest(engine.sampleRate * seconds), engine.sampleRate, rate)).samples;
+    return { samples, sampleRate: rate };
   }, []);
 
   const start = useCallback(async (connect, source) => {
@@ -262,6 +263,7 @@ export function useGenreListener() {
   }, [ensureEngine]);
 
   const startMicrophone = useCallback(() => start(async (engine) => {
+    setCurrentFile(null);
     try {
       await engine.useMicrophone(inputId);
     } catch (error) {
@@ -286,6 +288,7 @@ export function useGenreListener() {
       setSession({ status: 'error', source: null, error: 'That file isn’t audio. Try an MP3, WAV, M4A or OGG file.' });
       return;
     }
+    setCurrentFile(file);
     start((engine) => engine.useFile(file), file.name);
   }, [start]);
 
@@ -298,7 +301,7 @@ export function useGenreListener() {
   }, []);
 
   return {
-    model, deepStatus, styleStatus, session, display, level, player, sessionKey, getClip, setSongKnown,
+    model, deepStatus, styleStatus, session, display, level, player, sessionKey, getClip, setSongKnown, currentFile,
     inputs, inputId, chooseInput, startMicrophone, startFile, stop,
   };
 }

@@ -26,7 +26,9 @@ Chromesthesia is a form of synesthesia where sounds produce colours. SeeSound li
 ## What works today
 
 - **Live genre detection.** Listens through the microphone with the browser's voice processing turned off, or to an audio file you pick. The first result appears about 3 s after you start, and it updates about every second on a GPU.
-- **Song identification, album art and synced lyrics (opt-in).** Switch on "Identify songs online" and SeeSound sends 10 s of audio to [AudD](https://audd.io), a Shazam-like recognition service. When the song is found, it shows the title, artist and album art (Apple Music), uses the song's store genre (for example "J-Pop") as the headline, and shows **lyrics that follow along** ([LRCLIB](https://lrclib.net)). A first hit is only a *possible match* until a second identification about 6 s later agrees *and* its position in the song moved on by the right amount. That rejects false matches: a synthetic test loop got six different wrong "matches" from AudD, and all were rejected.
+- **Offline song recognition from your own library (open source).** Add songs, for example a band's setlist before a gig, and SeeSound recognises them from the mic **offline, privately and with no limits**, using open-source landmark fingerprinting (the Shazam method). Songs are fingerprinted and stored only in this browser (IndexedDB). It also knows the position in the song, so lyrics stay in sync. Tested in Chrome: a library song played through the mic at about −60 dBFS was recognised and confirmed in about 15 s.
+- **Audio files identified with Chromaprint + AcoustID (open source).** For "Analyse an audio file", SeeSound computes an open-source Chromaprint fingerprint in the browser (WASM) and looks it up in the open AcoustID/MusicBrainz database. That needs a free `ACOUSTID_CLIENT_KEY`. Lyrics follow the file's exact play position.
+- **Song identification, album art and synced lyrics (opt-in online fallback).** Switch on "Identify songs online" and SeeSound sends 10 s of audio to [AudD](https://audd.io), a Shazam-like recognition service. When the song is found, it shows the title, artist and album art (Apple Music), uses the song's store genre (for example "J-Pop") as the headline, and shows **lyrics that follow along** ([LRCLIB](https://lrclib.net)). A first hit is only a *possible match* until a second identification about 6 s later agrees *and* its position in the song moved on by the right amount. That rejects false matches: a synthetic test loop got six different wrong "matches" from AudD, and all were rejected.
 - **Detailed styles with MAEST.** A music-specific model trained on Discogs scores **400 styles** (House, Acid, Boom Bap, Shoegaze, J-pop, City Pop, Kayōkyoku…) over the last 30 s of audio. The quick AudioSet model answers within about 3 s; MAEST then refines the answer in the background about every 10–15 s.
 - **Steady display.** The headline only changes when a new answer has held for 2.5 s. List rows swap only when one style clearly overtakes another. "Japanese" switches on at 55% and off below 40%. Scores are smoothed over time, not per update.
 - **Japanese music detection.** An "Is it Japanese?" score and the likely style: J-pop, anime song, idol pop, J-rock, city pop, Vocaloid, enka, traditional (hōgaku) or taiko. *Not yet measured on real Japanese songs.* See `data/README.md` §8.1.
@@ -62,7 +64,11 @@ The first launch downloads the models: about 51 MB on a computer with WebGPU, or
 
 ### Song identification setup (optional)
 
-AudD works for a few requests without a key. For more, get a free token at [dashboard.audd.io](https://dashboard.audd.io), then:
+Recognition from **your library** needs no setup: use "Add songs…" in the panel, and name files `Artist - Title.mp3` to get lyrics and album art.
+
+**AcoustID** (audio files): create a free application key at [acoustid.org/new-application](https://acoustid.org/new-application) and set `ACOUSTID_CLIENT_KEY` in `.env.local`.
+
+**AudD** (online, any song from the mic): it works for a few requests without a key. For more, get a free token at [dashboard.audd.io](https://dashboard.audd.io), then:
 
 ```bash
 cp .env.example .env.local        # Windows: copy .env.example .env.local
@@ -194,6 +200,9 @@ The full plan is in `docs/plan.html` and the day-1 checklists are in `docs/week1
 |---|---|---|
 | AST (AudioSet) | BSD-3-Clause | quick genres, music check |
 | CLAP (LAION) | Apache-2.0 | Japanese styles |
+| stream-audio-fingerprint (landmark fingerprinting) | MPL-2.0 | offline library recognition |
+| rusty-chromaprint-wasm (Chromaprint) | MIT | file fingerprints |
+| AcoustID database | free for non-commercial use (CC BY-SA data) | file identification; needs a free key |
 | AudD (song recognition) | commercial service, free trial | opt-in; sends 10 s of audio per identification |
 | LRCLIB (lyrics) | open, free | lyrics text belongs to its rights holders. Display only, don't redistribute |
 | iTunes Search / Apple Music artwork | Apple's terms | album art and genre, display only |
@@ -202,6 +211,8 @@ The full plan is in `docs/plan.html` and the day-1 checklists are in `docs/week1
 ## Known limits
 
 - AudioSet's genre labels come from YouTube and lean towards Western music, so some genres will be confused. The baseline evaluation will measure how much.
+- Library recognition only knows songs you've added. Album art and genre for library songs come from iTunes, and only when the artist and title match exactly.
+- AcoustID identifies whole files; it isn't meant for short mic clips (AudD or the library handle those).
 - MAEST takes about 10–15 s per analysis in the browser (it runs on the CPU, over 30 s of audio), so detailed styles lag a song change by up to about 30 s. The quick genre reacts within a few seconds.
 - Japanese-style detection relies on text descriptions and **hasn't been measured on real Japanese recordings yet**. Expect mistakes, especially between J-pop, K-pop and Western pop.
 - The 4-bit GPU model is less confident than the 8-bit CPU model: it ranks genres the same way, with lower percentages.

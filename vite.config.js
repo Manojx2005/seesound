@@ -10,11 +10,11 @@ const ISOLATION_HEADERS = {
 };
 
 export default defineConfig(({ mode }) => {
-  // Server-side only: AUDD_API_TOKEN is read from .env.local and never bundled into the page
+  // Server-side only: AUDD_API_TOKEN and ACOUSTID_CLIENT_KEY are read from .env.local and never bundled into the page
   // (only VITE_-prefixed variables reach the browser).
   const env = loadEnv(mode, process.cwd(), '');
   return {
-    plugins: [react(), identifyPlugin({ token: env.AUDD_API_TOKEN ?? '' })],
+    plugins: [react(), identifyPlugin({ token: env.AUDD_API_TOKEN ?? '', acoustidKey: env.ACOUSTID_CLIENT_KEY ?? '' })],
     server: { headers: ISOLATION_HEADERS },
     preview: { headers: ISOLATION_HEADERS },
     worker: { format: 'es' },

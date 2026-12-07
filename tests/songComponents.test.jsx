@@ -70,7 +70,7 @@ describe('SongControls', () => {
     expect(s.setEnabled).toHaveBeenCalledWith(true);
     fireEvent.click(screen.getByRole('button', { name: 'Identify now' }));
     expect(s.identifyNow).toHaveBeenCalled();
-    expect(screen.getByText(/Sends 10 s of audio to AudD/)).toBeTruthy();
+    expect(screen.getByText(/10 s of mic audio to AudD/)).toBeTruthy();
   });
 
   test('disables the button when not listening or busy, and shows status, candidate and errors', () => {
@@ -83,5 +83,48 @@ describe('SongControls', () => {
     rerender(<SongControls songId={songId({ status: 'error', error: { message: 'Limit reached' } })} isListening />);
     expect(screen.getByRole('status').textContent).toBe('Limit reached');
     expect(screen.getByRole('status').className).toContain('is-error');
+  });
+});
+
+describe('LibraryPanel', () => {
+  const lib = (overrides = {}) => ({ songs: [], adding: [], error: null, addFiles: vi.fn(), removeSong: vi.fn(), ...overrides });
+
+  test('adds chosen files and explains that songs stay in the browser', async () => {
+    const { LibraryPanel } = await import('../src/components/LibraryPanel.jsx');
+    const library = lib();
+    const { container } = render(<LibraryPanel library={library} />);
+    expect(screen.getByText(/stored only in this browser/)).toBeTruthy();
+    const file = new File(['x'], 'A - B.mp3', { type: 'audio/mpeg' });
+    fireEvent.change(container.querySelector('input[type=file]'), { target: { files: [file] } });
+    expect(library.addFiles).toHaveBeenCalledWith([file]);
+  });
+
+  test('lists songs, removes them, and shows progress, errors and overflow', async () => {
+    const { LibraryPanel } = await import('../src/components/LibraryPanel.jsx');
+    const songs = Array.from({ length: 10 }, (_, i) => ({ id: `s${i}`, title: `Song ${i}`, artist: i === 0 ? 'YOASOBI' : null, durationS: 185 }));
+    const library = lib({ songs, adding: [{ id: 'n', title: 'New' }], error: 'Couldn’t add “Bad”' });
+    render(<LibraryPanel library={library} />);
+    expect(screen.getByText('YOASOBI – Song 0')).toBeTruthy();
+    expect(screen.getAllByText('3:05')).toHaveLength(8);
+    expect(screen.getByText('and 2 more')).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toBe('Adding “New”…');
+    expect(screen.getByRole('alert').textContent).toMatch(/Bad/);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Song 1' }));
+    expect(library.removeSong).toHaveBeenCalledWith('s1');
+  });
+
+  test('ignores an empty file selection', async () => {
+    const { LibraryPanel } = await import('../src/components/LibraryPanel.jsx');
+    const library = lib();
+    const { container } = render(<LibraryPanel library={library} />);
+    fireEvent.change(container.querySelector('input[type=file]'), { target: { files: [] } });
+    expect(library.addFiles).not.toHaveBeenCalled();
+  });
+});
+
+describe('SongCard source', () => {
+  test('says which source identified the song', () => {
+    render(<SongCard match={{ ...match(), source: 'Your library' }} />);
+    expect(screen.getByText('via Your library')).toBeTruthy();
   });
 });

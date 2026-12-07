@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from 'vitest';
-import { identifySamples, lookupItunes } from '../src/song/api.js';
+import { identifySamples, lookupItunes, namesMatch, normalizeName } from '../src/song/api.js';
 import { SONG_ID, confirmsCandidate, hasSongEnded, nextIdentifyAt, songPosition } from '../src/song/schedule.js';
 
 const match = (overrides = {}) => ({
@@ -12,6 +12,7 @@ describe('songPosition', () => {
     expect(songPosition(match(), 98000)).toBe(70);
     expect(songPosition(match({ timecode: null }), 98000)).toBeNull();
     expect(songPosition(null, 0)).toBeNull();
+    expect(songPosition({ ...match(), getPosition: () => 12.5 }, 0)).toBe(12.5);
   });
 });
 
@@ -57,10 +58,28 @@ describe('identifySamples', () => {
   });
 });
 
+describe('name matching', () => {
+  test('ignores case, punctuation and bracketed extras', () => {
+    expect(normalizeName('Plastic Love (feat. X) [Remix]!')).toBe('plastic love');
+    expect(namesMatch('YOASOBI', 'yoasobi')).toBe(true);
+    expect(namesMatch('アイドル', 'アイドル (Idol)')).toBe(true);
+    expect(namesMatch('Test Artist', 'Totally Different')).toBe(false);
+    expect(namesMatch('', 'x')).toBe(false);
+  });
+});
+
 describe('lookupItunes', () => {
+  test('rejects results whose artist or title do not match', async () => {
+    const fetchImpl = async () => ({ ok: true, json: async () => ({ results: [{ artistName: 'Random DJ', trackName: 'Techno Loop Anthem', artworkUrl100: 'https://x/100x100bb.jpg', primaryGenreName: 'Techno' }] }) });
+    expect(await lookupItunes({ artist: 'Test Artist', title: 'Techno Loop' }, fetchImpl)).toEqual({ artwork: null, genres: [] });
+  });
+
   test('returns large artwork and the genre', async () => {
-    const fetchImpl = vi.fn(async () => ({ ok: true, json: async () => ({ results: [{ artworkUrl100: 'https://a/100x100bb.jpg', primaryGenreName: 'J-Pop' }] }) }));
-    expect(await lookupItunes({ artist: 'A', title: 'B' }, fetchImpl)).toEqual({ artwork: 'https://a/600x600bb.jpg', genres: ['J-Pop'] });
+    const fetchImpl = vi.fn(async () => ({ ok: true, json: async () => ({ results: [
+      { artistName: 'Someone Else', trackName: 'B', artworkUrl100: 'https://wrong/100x100bb.jpg', primaryGenreName: 'Techno' },
+      { artistName: 'Mariya Takeuchi', trackName: 'Plastic Love (2021 Remaster)', artworkUrl100: 'https://a/100x100bb.jpg', primaryGenreName: 'J-Pop' },
+    ] }) }));
+    expect(await lookupItunes({ artist: 'Mariya Takeuchi', title: 'Plastic Love' }, fetchImpl)).toEqual({ artwork: 'https://a/600x600bb.jpg', genres: ['J-Pop'] });
   });
 
   test('copes with no results, HTTP errors and network failures', async () => {

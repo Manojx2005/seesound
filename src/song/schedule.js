@@ -36,6 +36,7 @@ export function hasSongEnded(match, now, config = SONG_ID) {
 
 /** Current position in the matched song (s), or null. clipStartedAt = when the sent clip began. */
 export function songPosition(match, now) {
+  if (match?.getPosition) return match.getPosition(); // files: the player knows exactly where it is
   if (!match || match.song.timecode == null) return null;
   return match.song.timecode + (now - match.clipStartedAt) / 1000;
 }

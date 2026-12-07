@@ -20,6 +20,7 @@ export function SongCard({ match }) {
         <p className="song-tags">
           {genre && <span className="chip">{genre.label}</span>}
           {song.link && <a href={song.link} target="_blank" rel="noopener noreferrer">Open song</a>}
+          {match.source && <span className="song-source">via {match.source}</span>}
         </p>
       </div>
     </div>
@@ -81,7 +82,7 @@ export function SongControls({ songId, isListening }) {
         <input type="checkbox" checked={enabled} onChange={(event) => setEnabled(event.target.checked)} />
         <span>Identify songs online</span>
       </label>
-      <p className="empty-note">Sends 10 s of audio to AudD, a music-recognition service, about once per song. Lyrics come from LRCLIB, album art from Apple Music.</p>
+      <p className="empty-note">Songs in your library and audio files (AcoustID) are recognised without this. Switching it on also sends 10 s of mic audio to AudD, an online recognition service, about once per song. Lyrics come from LRCLIB, album art from Apple Music.</p>
       <div className="song-row">
         <button className="btn ghost small" type="button" onClick={identifyNow} disabled={!isListening || status === 'identifying'}>Identify now</button>
         <p className={`song-status${error ? ' is-error' : ''}`} role="status">{statusText}</p>
