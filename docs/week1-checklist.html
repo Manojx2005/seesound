@@ -1,0 +1,297 @@
+<title>Chromesthesia Week 1 Checklist</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a shared to-do sheet for two teammates on day 1
+   IDEA a rehearsal call sheet: each player's part, timed, ending at a finish line
+   PICTURE the two checklists themselves, with live progress bars in the header
+   COLOUR white ground, near-black ink, cobalt (data), gold (UI/UX), vermilion for "today"
+   TYPE Instrument Sans 700 + Instrument Sans
+   LAYOUT laptop: title + progress on top, two equal columns; phone: one column, data first */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121016);--ink:light-dark(#121014,#f3f0ea);--mute:light-dark(#5d5866,#b3adbd);--line:light-dark(#e4e1e8,#2c2833);--panel:light-dark(#f6f5f8,#1b1821);--v:#2a52e0;--c:#d99a00;--a:#e8432e;--v-t:light-dark(#e8edfd,#141d3d);--c-t:light-dark(#fdf3d6,#33280a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Instrument Sans",system-ui,sans-serif;overflow-x:clip;margin:0}
+.band{padding-block:clamp(24px,4vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,4.6vw,48px);line-height:1.05;letter-spacing:-.02em;margin:0 0 12px;max-width:18ch}
+h2{font-size:24px;line-height:1.15;margin:0;letter-spacing:-.01em}
+h3{font-size:17px;margin:26px 0 10px}
+p{margin:0 0 10px}
+code{font:13.5px ui-monospace,Consolas,monospace;background:var(--panel);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+.head{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:28px;align-items:end}
+.lede{font-size:18px;max-width:58ch}
+.when{color:var(--mute);font-size:15px}
+.prog{display:grid;gap:14px}
+.pr{display:grid;grid-template-columns:110px minmax(0,1fr) 64px;gap:12px;align-items:center;font-weight:600}
+.pr b{text-align:right;font-variant-numeric:tabular-nums}
+.track{height:10px;border-radius:10px;background:var(--line);overflow:hidden}
+.fill{height:100%;width:100%;transform-origin:left;transform:scaleX(0);transition:transform .5s cubic-bezier(.16,1,.3,1)}
+.sync{font-size:14px;color:var(--mute);min-height:1.5em}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(20px,3vw,40px)}
+.col{border-top:6px solid var(--k);padding-top:18px}
+.role{display:flex;justify-content:space-between;gap:12px;align-items:baseline;flex-wrap:wrap}
+.role span{color:var(--mute);font-size:15px}
+.finish{background:var(--kt);border-radius:12px;padding:16px 18px;margin-top:16px}
+.finish strong{display:block;margin-bottom:6px}
+.finish ol{margin:0;padding-left:20px}
+.finish li{margin-bottom:4px}
+.list{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.item{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:var(--bg);transition:background .2s}
+.item.done{background:var(--panel)}
+.item.done .t{text-decoration:line-through;text-decoration-color:var(--mute)}
+.item label{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:12px;align-items:start;cursor:pointer}
+.item input{position:absolute;opacity:0;width:1px;height:1px}
+.box{width:26px;height:26px;border-radius:8px;border:2px solid var(--mute);display:grid;place-items:center;transition:background .15s,border-color .15s}
+.box::after{content:"";width:12px;height:7px;border:3px solid #fff;border-top:0;border-right:0;transform:rotate(-45deg) translate(1px,-1px);opacity:0}
+.item input:checked+.box{background:var(--k);border-color:var(--k)}
+.item input:checked+.box::after{opacity:1}
+.item input:focus-visible+.box{outline:3px solid var(--k);outline-offset:2px}
+.item input:disabled+.box{opacity:.5}
+.item label:hover .box{border-color:var(--k)}
+.t{font-weight:600;font-size:16.5px;line-height:1.35}
+.est{font-size:13px;font-weight:600;color:var(--mute);white-space:nowrap;padding-top:3px}
+.desc{margin:8px 0 0 40px;font-size:15px}
+.dw{margin:6px 0 0 40px;font-size:14.5px;color:var(--mute)}
+.dw b{color:var(--ink)}
+.meta{margin:6px 0 0 40px;font-size:13px;color:var(--k);font-weight:600;min-height:0}
+.meta:empty{display:none}
+.day{font-weight:700;color:var(--ink)}
+.agenda{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+.agenda ol,.agenda ul{margin:0;padding-left:20px}
+.agenda li{margin-bottom:6px}
+.alt{background:var(--panel)}
+.data{--k:var(--v);--kt:var(--v-t)}
+.ux{--k:var(--c);--kt:var(--c-t)}
+@media(max-width:860px){.head,.cols,.agenda{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:480px){.desc,.dw,.meta{margin-left:0}.pr{grid-template-columns:84px minmax(0,1fr) 56px}}
+@media(prefers-reduced-motion:reduce){.fill,.item,.box{transition:none}}
+</style>
+
+<section class="band"><div class="wrap head">
+  <div>
+    <h1>Day 1 checklists for Data and UI/UX</h1>
+    <p class="lede">Each person has about 7 hours of tasks today, and each task says what "done" means. The numbered "by the end of today" list in each column is what you show at the end-of-day sync.</p>
+    <p class="when">Monday 7 December 2026 · suggested sync at 18:00 · <a href="https://claude.ai/artifact/EP8SQaqYmhrGehQi118FPg">Full project plan</a></p>
+  </div>
+  <div class="prog" aria-label="Progress on today's tasks">
+    <div class="pr data"><span>Data</span><div class="track"><div class="fill" id="p-data" style="background:var(--v)"></div></div><b id="n-data">0 / 6</b></div>
+    <div class="pr ux"><span>UI/UX</span><div class="track"><div class="fill" id="p-ux" style="background:var(--c)"></div></div><b id="n-ux">0 / 6</b></div>
+    <p class="sync" id="sync" role="status">Connecting to the shared checklist…</p>
+  </div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap cols">
+  <div class="col data" id="col-data"></div>
+  <div class="col ux" id="col-ux"></div>
+</div></section>
+
+<section class="band alt"><div class="wrap agenda">
+  <div>
+    <h2>End-of-day sync (20 minutes)</h2>
+    <ol style="margin-top:12px">
+      <li>Data teammate shows their finish-line items, including the accuracy numbers and the confusion matrix (5 min)</li>
+      <li>UI/UX teammate walks through the research brief, flows and wireframes (5 min)</li>
+      <li>ML lead shows the next prototype step and asks for anything blocking (5 min)</li>
+      <li>Agree tomorrow's top task for each person, and who reviews what (5 min)</li>
+    </ol>
+  </div>
+  <div>
+    <h2>Rules for this week</h2>
+    <ul style="margin-top:12px">
+      <li>Audio and video files go on the shared drive, never in git. The repo holds only manifests, notebooks and reports.</li>
+      <li>Record the source and licence of every clip. Use GTZAN and YouTube clips for internal testing only.</li>
+      <li>Ask before contacting interviewees and don't record anyone without their consent. Keep personal data out of shared files.</li>
+      <li>If you're stuck for more than 30 minutes, post in team chat with what you tried.</li>
+    </ul>
+  </div>
+</div></section>
+
+<script>
+{
+const TASKS = {
+  data: {
+    name: 'Data teammate',
+    focus: 'Measure how good the genre model is, and prepare the data for the vision model',
+    finish: [
+      '<code>data/genre_testset/manifest.csv</code> with at least 60 labelled clips across 8 or more families',
+      'Baseline report: top-1 and top-3 family accuracy, confusion matrix, per-clip results',
+      '<code>data/instrument_classes.md</code> listing 10–12 classes for the detector',
+      '<code>data/concert_sources.csv</code> listing 10 usable concert videos',
+      'A 5-line summary posted in team chat before the sync',
+    ],
+    today: [
+      { id: 'd1', est: '30 min', title: 'Run the prototype and set up Python',
+        desc: 'Get repo access from the ML lead, run <code>npm install</code> then <code>npm run dev</code>, and play 3 songs from different genres. Write down what the app says for each. Create a Python 3.11+ virtual environment and run <code>pip install transformers torch librosa soundfile pandas scikit-learn matplotlib jupyter</code>.',
+        done: 'the prototype runs and a notebook can <code>import transformers</code>.' },
+      { id: 'd2', est: '2.5 h', title: 'Build genre test set v0',
+        desc: 'Take 5 clips per genre from GTZAN (<code>marsyas/gtzan</code> on Hugging Face, 10 genres), plus 5 Electronic and 5 Ambient clips from FMA-small (Creative Commons). Map each source genre to one of our families using <code>data/taxonomy.json</code>, and save that mapping as <code>data/genre_map.csv</code>.',
+        done: '<code>manifest.csv</code> has at least 60 rows with the columns clip_id, file, source, license, true_genre, true_family, duration_s.' },
+      { id: 'd3', est: '2 h', title: 'Run the baseline evaluation',
+        desc: 'In <code>eval/genre_eval.ipynb</code>, run <code>MIT/ast-finetuned-audioset-10-10-0.4593</code> through the transformers audio-classification pipeline with sigmoid scores and every label kept. Use the first 8 seconds of each clip, as the app does. Score each family as the highest score among its genres.',
+        done: 'top-1 and top-3 family accuracy, a confusion-matrix PNG and a per-clip CSV are saved in <code>eval/reports/</code>.' },
+      { id: 'd4', est: '1 h', title: 'Choose instrument classes for the detector',
+        desc: 'Pick 10–12 classes to detect, such as guitar, drum, piano, violin, saxophone, trumpet, microphone and keyboard. For each one, note its Open Images V7 class name, a rough box count, and the matching AudioSet label.',
+        done: 'the table in <code>data/instrument_classes.md</code> has been reviewed by the ML lead.' },
+      { id: 'd5', est: '45 min', title: 'Find concert footage we are allowed to use',
+        desc: 'Find 10 videos: Creative Commons on YouTube or Vimeo, or our own recordings. Cover solo acts to full bands, and both dark and bright stages.',
+        done: '<code>data/concert_sources.csv</code> lists url, license, length, the instruments visible, and lighting.' },
+      { id: 'd6', est: '15 min', title: 'Write the 5-line summary',
+        desc: 'Include the accuracy numbers, the 3 genre pairs the model confuses most, and one surprising result.',
+        done: 'it is posted in team chat before the sync.' },
+    ],
+    week: [
+      { id: 'dw1', day: 'Tue', title: 'Live-noise test set', desc: 'Collect 10 clips recorded at real gigs on a phone mic, with crowd noise. Re-run the evaluation and compare with the studio clips.' },
+      { id: 'dw2', day: 'Wed', title: 'Labelling setup', desc: 'Set up Label Studio or CVAT and write a labelling guide that covers hidden instruments and who counts as "playing". Label the first 100 concert frames.' },
+      { id: 'dw3', day: 'Thu', title: 'Open Images to YOLO', desc: 'Write a FiftyOne script that downloads the chosen classes, converts them to YOLO format and splits train/val/test. Add a dataset card with counts.' },
+      { id: 'dw4', day: 'Fri', title: 'Colour mapping data', desc: 'Turn published note-to-colour scales (Scriabin, Rimsky-Korsakov, Newton) into <code>mapping.json</code>. Draft the synesthete survey together with the UI/UX teammate.' },
+    ],
+  },
+  ux: {
+    name: 'UI/UX teammate',
+    focus: 'Understand how synesthetes describe music, and sketch how the app should feel',
+    finish: [
+      'A one-page chromesthesia research brief: 5 findings, each with what it means for the design',
+      'Interview kit: recruitment post, consent note, 10-question guide',
+      'User flows for concert mode, listen mode and profile setup',
+      'Low-fi wireframes for 4 phone screens, plus a mood board',
+      '5 concrete changes for the current prototype UI',
+    ],
+    today: [
+      { id: 'u1', est: '30 min', title: 'Run the prototype and set up Figma',
+        desc: 'Run the app and read <code>src/App.jsx</code> and <code>src/components/</code>. Create a Figma file called "Chromesthesia Lens" with the pages Research, Flows, Wireframes, Mood board and Components.',
+        done: 'the Figma file is shared with the team.' },
+      { id: 'u2', est: '2 h', title: 'Write the research brief',
+        desc: 'Read Palmer et al. 2013 (PNAS, on music–colour links through emotion), Ward, Huckstep & Tsakanikos 2006 (Cortex, on sound–colour synaesthesia), the Synesthesia Battery site, and interviews with musicians who have chromesthesia. Look for patterns such as pitch and lightness, loudness and brightness, timbre and texture, and colours seen in the mind versus out in the world.',
+        done: 'one page with 5 findings, each followed by what it means for the design.' },
+      { id: 'u3', est: '1 h', title: 'Prepare the interview kit',
+        desc: 'Draft a recruitment post (for example r/synesthesia and university groups), a short consent note, and 10 questions. Examples: guitar versus piano, whether genre changes the colours, where the colours appear. Agree on shared survey questions with the data teammate.',
+        done: 'the drafts are ready for the ML lead to review. Don\'t post anything yet.' },
+      { id: 'u4', est: '1.5 h', title: 'Map the user flows',
+        desc: 'Map three flows. Concert mode: open → allow mic and camera → aim at the stage → see colours on the performers. Listen mode: full-screen visuals from the mic or a file. Profile setup: pick a preset or tune your own. Include the error states: mic blocked, no music detected, model still downloading.',
+        done: '3 flow diagrams are in Figma.' },
+      { id: 'u5', est: '2 h', title: 'Make wireframes and a mood board',
+        desc: 'Make low-fi wireframes for onboarding and permissions, live listening (a redesign of today\'s prototype), the concert camera overlay, and the preset editor. Collect 15–20 references for inspiration, not to copy: abstract painting, stage lighting, music visualisers.',
+        done: '4 phone-size frames and the mood board are in Figma.' },
+      { id: 'u6', est: '30 min', title: 'List prototype UI changes',
+        desc: 'After using the current React prototype, list 5 specific changes: what is unclear, missing or slow to understand.',
+        done: 'the list is posted in team chat before the sync.' },
+    ],
+    week: [
+      { id: 'uw1', day: 'Tue', title: 'Visual direction for presets', desc: 'Design 3 colour presets (for example "Scriabin", "Warm pitch" and "Your palette") as Figma frames, and set the type and motion principles.' },
+      { id: 'uw2', day: 'Wed', title: 'First renderer in React', desc: 'Build <code>src/visual/</code> with a fake MusicFrame generator and a react-three-fiber scene that reacts to genre, loudness and beat.' },
+      { id: 'uw3', day: 'Thu', title: 'Hi-fi listen mode and first interviews', desc: 'Finish the high-fidelity design of listen mode. Run 1–2 synesthete interviews once the kit is approved.' },
+      { id: 'uw4', day: 'Fri', title: 'Connect and test', desc: 'Drive the renderer with real genre output from <code>useGenreListener</code>. Run a quick usability test with 3 people and write up the findings.' },
+    ],
+  },
+};
+
+const ALL = Object.values(TASKS).flatMap((t) => [...t.today, ...t.week]);
+const state = { checks: {}, names: {}, pending: new Set(), db: null, user: null, uid: null, canWrite: true, live: false };
+const $ = (id) => document.getElementById(id);
+
+function itemHtml(task, isWeek) {
+  const est = isWeek ? `<span class="est day">${task.day}</span>` : `<span class="est">${task.est}</span>`;
+  const done = task.done ? `<p class="dw"><b>Done when</b> ${task.done}</p>` : '';
+  return `<li class="item" id="i-${task.id}"><label><input type="checkbox" id="c-${task.id}" data-id="${task.id}"><span class="box" aria-hidden="true"></span><span class="t">${task.title}</span>${est}</label><p class="desc">${task.desc}</p>${done}<p class="meta" id="m-${task.id}"></p></li>`;
+}
+
+function columnHtml(key) {
+  const t = TASKS[key];
+  return `<div class="role"><h2>${t.name}</h2><span>about 7 hours today</span></div>
+    <p style="margin-top:8px">${t.focus}.</p>
+    <div class="finish"><strong>By the end of today</strong><ol>${t.finish.map((f) => `<li>${f}</li>`).join('')}</ol></div>
+    <h3>Today, in order</h3><ul class="list">${t.today.map((x) => itemHtml(x, false)).join('')}</ul>
+    <h3>Rest of the week</h3><ul class="list">${t.week.map((x) => itemHtml(x, true)).join('')}</ul>`;
+}
+
+const timeFmt = (ms) => new Date(ms).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+
+function paintItem(id) {
+  const check = state.checks[id];
+  const isDone = Boolean(check?.done);
+  $(`c-${id}`).checked = isDone;
+  $(`c-${id}`).disabled = !state.canWrite || state.pending.has(id);
+  $(`i-${id}`).classList.toggle('done', isDone);
+  const who = check?.by ? (state.names[check.by] || 'Someone') : 'Someone';
+  $(`m-${id}`).textContent = isDone && check.at ? `Done by ${who} · ${timeFmt(check.at)}` : '';
+}
+
+function paintProgress() {
+  for (const key of Object.keys(TASKS)) {
+    const list = TASKS[key].today;
+    const n = list.filter((x) => state.checks[x.id]?.done).length;
+    $(`n-${key}`).textContent = `${n} / ${list.length}`;
+    $(`p-${key}`).style.transform = `scaleX(${n / list.length})`;
+  }
+}
+
+function paintAll() {
+  ALL.forEach((x) => paintItem(x.id));
+  paintProgress();
+}
+
+function setSync(text) { $('sync').textContent = text; }
+
+async function resolveNames() {
+  if (!state.user) return;
+  const ids = [...new Set(Object.values(state.checks).map((c) => c.by).filter(Boolean))];
+  if (ids.length === 0) return;
+  try {
+    const profiles = await state.user.profiles(ids);
+    ids.forEach((id) => { state.names[id] = profiles?.[id]?.name || ''; });
+    paintAll();
+  } catch (e) { /* names are optional; "Someone" stays */ }
+}
+
+async function toggle(id, isDone) {
+  const previous = state.checks[id];
+  state.checks = { ...state.checks, [id]: { done: isDone, by: state.uid, at: Date.now() } };
+  paintItem(id); paintProgress();
+  if (!state.db) { setSync('These ticks only last until you close the page, because the shared checklist isn\'t available here.'); return; }
+  state.pending.add(id); paintItem(id);
+  try {
+    await state.db.collection('checks').doc(id).set({ done: isDone, by: state.uid, at: Date.now() });
+  } catch (e) {
+    state.checks = { ...state.checks, [id]: previous };
+    if (e?.code === 'invalid_argument') { state.canWrite = false; setSync('You can view this checklist but not tick items. Ask the owner for Contributor access.'); }
+    else setSync('That tick didn\'t save. Check your connection and try again.');
+  } finally {
+    state.pending.delete(id); paintItem(id); paintProgress();
+  }
+}
+
+document.addEventListener('change', (e) => {
+  const id = e.target?.dataset?.id;
+  if (id) toggle(id, e.target.checked);
+});
+
+async function connect() {
+  const use = window.claude?.use;
+  if (!use) { setSync('Open this page on claude.ai to share ticks with the team.'); return; }
+  const [db, user] = await Promise.all([use('db'), use('user')]);
+  state.db = db; state.user = user;
+  if (!db) { setSync('The shared checklist isn\'t available here. Ticks will only last until you close the page.'); return; }
+  if (user) {
+    state.uid = await user.id();
+    const can = await user.can('data.write');
+    if (can === false) { state.canWrite = false; setSync('View only. Ask the owner for Contributor access to tick items.'); paintAll(); }
+  }
+  const timer = setTimeout(() => setSync('Can\'t reach the shared checklist yet, so ticks shown may be out of date.'), 10000);
+  db.collection('checks').onSnapshot((snap) => {
+    const next = {};
+    snap.docs.forEach((d) => { const v = d.data(); if (v && typeof v.done === 'boolean') next[d.id] = { done: v.done, by: typeof v.by === 'string' ? v.by : null, at: Number(v.at) || null }; });
+    state.checks = next;
+    if (!snap.metadata.fromCache) { clearTimeout(timer); if (state.canWrite) setSync('Ticks are shared with everyone who has this page.'); }
+    paintAll();
+    resolveNames();
+  }, () => { clearTimeout(timer); setSync('Lost the connection to the shared checklist. Reload the page to reconnect.'); });
+}
+
+$('col-data').innerHTML = columnHtml('data');
+$('col-ux').innerHTML = columnHtml('ux');
+paintAll();
+connect();
+}
+</script>

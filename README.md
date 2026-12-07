@@ -1,0 +1,175 @@
+# SeeSound
+
+**See music the way people with chromesthesia might.**
+
+Chromesthesia is a form of synesthesia where sounds produce colours. SeeSound listens to music and paints it as colour, live. It's meant for concerts, inside music apps, and anywhere else music is playing. Later it will also use the camera to see which performer is playing which instrument, and put colour around each one.
+
+> **Status: Prototype 0.** The app listens through the microphone or to an audio file and works out what kind of music it is. Everything runs in the browser.
+
+---
+
+## Contents
+
+- [What works today](#what-works-today)
+- [Quick start](#quick-start)
+- [How it works](#how-it-works)
+- [Project structure](#project-structure)
+- [The shared data formats](#the-shared-data-formats)
+- [Roadmap](#roadmap)
+- [Team](#team)
+- [Contributing](#contributing)
+- [Data and privacy rules](#data-and-privacy-rules)
+- [Known limits](#known-limits)
+
+---
+
+## What works today
+
+- **Live genre detection.** Listens through the microphone with the browser's voice processing turned off, or to an audio file you pick.
+- **50 genres in 10 families.** Pop, Rock, Hip hop & R&B, Electronic, Ambient, Jazz & Blues, Classical, Country & Folk, World, and Vocal & Spiritual.
+- **A "music or not" check.** The app says so when it hears sound that isn't music, or when it hears silence.
+- **A colour wash** in the background, coloured by the family it hears. This is a placeholder until the real colour engine exists.
+- **Runs on the device.** No audio leaves the browser.
+
+## Quick start
+
+You need [Node.js](https://nodejs.org/) 20 or newer and Chrome or Edge.
+
+```bash
+git clone https://github.com/manojx2005/seesound.git
+cd seesound
+npm install
+npm run dev          # open http://localhost:5173
+```
+
+The first launch downloads the model (about 91 MB). After that the browser caches it.
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Start the dev server with hot reload |
+| `npm run build` | Make a production build in `dist/` |
+| `npm run preview` | Serve the production build |
+| `npm test` | Run the unit and component tests (Vitest) |
+| `npm run coverage` | Run the tests with a coverage report (needs 80% or more) |
+| `npm run export:taxonomy` | Regenerate `data/taxonomy.json` for the Python evaluation code |
+
+## How it works
+
+```
+ microphone / file
+        │
+        ▼
+ AudioWorklet ── mono blocks of 2048 samples ──►  ring buffer (last 8 s)
+                                                     │  every ~0.75 s, if not silent
+                                                     ▼
+                                          resample to 16 kHz
+                                                     │
+                                                     ▼
+                         Web Worker: AST model (AudioSet, 527 labels, 8-bit)
+                                                     │  sigmoid scores
+                                                     ▼
+                     genre + "Music" scores ─► smoothing ─► summary ─► React UI
+```
+
+- **Model:** the [Audio Spectrogram Transformer](https://huggingface.co/MIT/ast-finetuned-audioset-10-10-0.4593) trained on AudioSet. It runs through [transformers.js](https://huggingface.co/docs/transformers.js) using the 8-bit copy at `Xenova/ast-finetuned-audioset-10-10-0.4593`.
+- **Multi-label scores:** AudioSet clips can have several labels at once, so each label gets its own sigmoid score instead of sharing a softmax. A family is as strong as its strongest genre.
+- **Smoothing:** an exponential moving average stops the genre from flickering between updates.
+- **More labels for free:** the same model also scores instruments (guitar, drums, violin…) and moods (happy, sad, exciting…). These are the next things to add to the output.
+
+## Project structure
+
+```
+src/
+├── audio/          capture (AudioWorklet routing), resampling, ring buffer: no framework code
+├── genre/          genre taxonomy, scoring, smoothing, MusicFrame builder: pure functions
+├── model/          Web Worker that loads and runs the model
+├── hooks/          useGenreListener: connects audio, worker and React state
+├── components/     React UI (Stage, Controls, Scores, Aura)
+├── ui/             pure helpers for UI text and colour strength
+├── App.jsx
+└── main.jsx
+public/
+└── capture-worklet.js   audio-thread processor
+tests/              Vitest unit and component tests, plus the AudioSet label list
+data/               taxonomy.json and dataset manifests (no audio files)
+docs/               project plan and week-1 checklists
+scripts/            build helpers
+```
+
+Planned folders: `src/vision/` (camera models), `src/visual/` (colour renderer), `eval/` (evaluation notebooks and reports) and `design/` (exported design work).
+
+## The shared data formats
+
+Every module talks through two small formats. That way the audio, vision and visual work can happen in parallel using fake data.
+
+```js
+// MusicFrame: what the audio side hears
+{
+  t: 18342.5,                    // ms, performance.now()
+  isMusic: 0.93,
+  genre: { top: "Techno", family: "Electronic",
+           scores: { "Techno": 0.61, "House music": 0.34 } },
+  mood: { "Exciting music": 0.52 },                 // planned
+  instruments: { "Synthesizer": 0.71 },             // planned
+  features: { loudness: 0.72, pitchHz: 220, beat: true }  // planned
+}
+
+// SceneFrame: what the camera sees (planned)
+{
+  t: 18340.0,
+  performers: [
+    { id: 3, box: [0.12, 0.30, 0.18, 0.55],        // x, y, w, h as 0–1 fractions
+      instrument: "Electric guitar", conf: 0.88, playing: true }
+  ]
+}
+```
+
+The genre part of `MusicFrame` is already produced by `toMusicFrame()` in `src/genre/scoring.js`.
+
+## Roadmap
+
+| Phase | Demo | Main work |
+|---|---|---|
+| **0 · Week 1** | Genre from the mic or a file ✅ | Genre prototype, test set and baseline accuracy, research and wireframes |
+| **1 · Weeks 2–4** | Music becomes live colour | Real-time pitch, beat and loudness; instruments and mood; renderer v1 with 3 presets |
+| **2 · Weeks 5–7** | Colour around each player on camera | Instrument and performer detector, "who is playing", tracking, camera overlay |
+| **3 · Weeks 8–10** | Field test at a real gig | Matching sounds to players, phone performance, profile editor, installable web app (PWA) |
+| **4 · Later** | Plug into other apps | JS SDK for music apps, native or AR app |
+
+## Team
+
+| Role | Owns |
+|---|---|
+| **ML and integration** | Audio and vision models, the shared data formats, the repo, the weekly demo |
+| **Data** | Datasets and labelling, evaluation reports, colour-mapping data |
+| **UI/UX** | Synesthesia research and interviews, Figma designs, the React UI and colour renderer, usability tests |
+
+The full plan is in `docs/plan.html` and the day-1 checklists are in `docs/week1-checklist.html`. Open either file in a browser.
+
+## Contributing
+
+1. **Branch from `main`** using `feat/…`, `fix/…`, `data/…` or `design/…`, for example `feat/beat-detection`.
+2. **Write the test first** for any new logic. Keep coverage at 80% or more (`npm run coverage`).
+3. **Commit messages** follow [Conventional Commits](https://www.conventionalcommits.org/): `feat:`, `fix:`, `test:`, `docs:`, `refactor:`, `chore:`, `perf:`.
+4. **Open a pull request** with a short description and a screenshot or clip for anything visual. One other teammate reviews it.
+5. Don't change `MusicFrame` or `SceneFrame` without agreement from all three people.
+
+**Code style:** keep functions small and pure where you can, and never mutate shared data (return new objects). Audio and ML code must not import React.
+
+## Data and privacy rules
+
+- **No audio, video or datasets in git.** Keep them on the team's shared drive, and commit only manifests (`*.csv`), notebooks and reports.
+- **Record the source and licence** of every clip. GTZAN and YouTube clips are for internal evaluation only.
+- **Ask for consent before any interview or recording.** Keep personal data out of the repo.
+- **The camera and mic stay on the device.** Nothing is uploaded, and by default nothing is recorded.
+
+## Known limits
+
+- AudioSet's genre labels come from YouTube and lean towards Western music, so some genres will be confused. The baseline evaluation will measure how much.
+- One analysis takes about 1–4 s on a laptop CPU, so the screen updates every few seconds.
+- Not yet tested with loud, distorted concert audio.
+- Only tested in Chromium browsers so far.
+
+---
+
+*Private project. All rights reserved for now; a licence will be chosen before any public release.*

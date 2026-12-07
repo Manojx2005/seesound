@@ -1,0 +1,205 @@
+<title>Chromesthesia Lens Plan</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a team plan to scan and divide up
+   IDEA a mixing-desk routing sheet: three input channels, each with an owner colour, routed into one output
+   PICTURE the pipeline: audio lane + camera lane feed the colour engine, each lane coloured by its owner
+   COLOUR white ground, near-black ink, vermilion (audio), cobalt (vision), gold (colour and experience)
+   TYPE Instrument Sans 700 display + Instrument Sans text
+   LAYOUT laptop: title + ask on top, pipeline full width beneath; phone: lanes stack vertically */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121016);--ink:light-dark(#121014,#f3f0ea);--mute:light-dark(#5d5866,#b3adbd);--line:light-dark(#e4e1e8,#2c2833);--panel:light-dark(#f6f5f8,#1b1821);--a:#e8432e;--v:#2a52e0;--c:#e6a700;--a-t:light-dark(#fdeae7,#3a1712);--v-t:light-dark(#e8edfd,#141d3d);--c-t:light-dark(#fdf3d6,#33280a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Instrument Sans",system-ui,sans-serif;overflow-x:clip;margin:0}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(34px,5vw,52px);line-height:1.05;letter-spacing:-.02em;margin:0 0 14px;font-weight:700;max-width:16ch}
+h2{font-size:clamp(24px,3vw,30px);line-height:1.1;letter-spacing:-.015em;margin:0 0 14px;font-weight:700}
+h3{font-size:18px;margin:0 0 6px;font-weight:600}
+p{margin:0 0 12px;max-width:70ch}
+.ask{font-size:19px;max-width:62ch;color:var(--ink)}
+.top{display:grid;gap:24px;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);align-items:end}
+.legend{display:grid;gap:8px}
+.who{display:flex;gap:10px;align-items:center;font-weight:600}
+.dot{width:14px;height:14px;border-radius:50%;flex:none}
+.who span:last-child{font-weight:400;color:var(--mute)}
+.pipe{display:grid;grid-template-columns:minmax(0,1fr) 40px minmax(0,1fr) 40px minmax(0,1.1fr);gap:0;margin-top:28px;align-items:stretch}
+.lane{display:grid;gap:10px}
+.st{border-radius:10px;padding:14px 16px;border:1px solid var(--line);background:var(--panel)}
+.st b{display:block;font-size:15px}
+.st small{color:var(--mute);font-size:14px;display:block;line-height:1.4}
+.st.a{background:var(--a-t);border-color:color-mix(in srgb,var(--a) 45%,transparent)}
+.st.v{background:var(--v-t);border-color:color-mix(in srgb,var(--v) 45%,transparent)}
+.st.c{background:var(--c-t);border-color:color-mix(in srgb,var(--c) 55%,transparent)}
+.st.now{box-shadow:inset 4px 0 0 var(--a)}
+.lh{font-weight:700;font-size:14px;display:flex;gap:8px;align-items:center}
+.arrow{display:flex;align-items:center;justify-content:center;color:var(--mute);font-size:22px}
+.contract{font:600 13px/1.3 ui-monospace,Consolas,monospace;padding:8px 10px;border-radius:8px;border:1px dashed var(--mute);text-align:center}
+.out{border-radius:10px;padding:16px;color:#fff;background:linear-gradient(120deg,var(--a),var(--c) 50%,var(--v));font-weight:600}
+.cols3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.card{border-top:4px solid;padding-top:14px}
+.card ul{margin:8px 0 0;padding-left:18px}
+.card li{margin-bottom:6px}
+.card .del{margin-top:12px;padding:10px 12px;background:var(--panel);border-radius:8px;font-size:15px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--mute)}
+td:first-child{white-space:nowrap;font-weight:600}
+pre{background:var(--panel);border-radius:10px;padding:16px;font-size:13.5px;line-height:1.5;overflow-x:auto;margin:0}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+.alt{background:var(--panel)}
+.risk td:first-child{white-space:normal}
+@media(max-width:900px){.pipe{grid-template-columns:minmax(0,1fr)}.arrow{transform:rotate(90deg);height:36px}.top,.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:760px){.cols3{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:8px 6px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;white-space:normal}.stack td::before{content:attr(data-l);color:var(--mute);font-weight:600;flex:none}}
+</style>
+
+<section class="band"><div class="wrap">
+  <div class="top">
+    <div>
+      <h1>Chromesthesia Lens: plan and team split</h1>
+      <p class="ask">The app turns live music into the colours a person with chromesthesia might see. It has three parts: hearing, seeing and drawing. Each teammate owns one. The parts connect through two small data formats, so all three people can start today using fake data.</p>
+    </div>
+    <div class="legend" aria-label="Owners">
+      <div class="who"><span class="dot" style="background:var(--a)"></span>You<span>ML models (audio and vision), integration</span></div>
+      <div class="who"><span class="dot" style="background:var(--v)"></span>Data teammate<span>Datasets, labels, evaluation, mapping data</span></div>
+      <div class="who"><span class="dot" style="background:var(--c)"></span>UI/UX teammate<span>Research, visuals, app experience</span></div>
+      <p style="font-size:14px;color:var(--mute);margin:4px 0 0">Each box in the pipeline is coloured by the person who owns it.</p>
+    </div>
+  </div>
+
+  <div class="pipe" role="img" aria-label="Pipeline: audio lane and camera lane feed the colour engine and renderer">
+    <div class="lane">
+      <div class="lh">Hear</div>
+      <div class="st a"><b>Audio input</b><small>Microphone at a concert, a file, or a music player</small></div>
+      <div class="st a now"><b>Genre and family</b><small>AST model on AudioSet labels. Being built now as the prototype</small></div>
+      <div class="st a"><b>Instruments and mood</b><small>The same model already outputs these labels</small></div>
+      <div class="st a"><b>Real-time features</b><small>Pitch, key, beat, loudness, timbre, every ~20 ms</small></div>
+      <div class="st v"><b>Audio test sets</b><small>Labelled genre clips and real concert recordings to measure accuracy</small></div>
+      <div class="contract">MusicFrame</div>
+    </div>
+    <div class="arrow" aria-hidden="true">→</div>
+    <div class="lane">
+      <div class="lh">See</div>
+      <div class="st v"><b>Instrument dataset</b><small>Open Images instrument classes plus our own labelled concert frames</small></div>
+      <div class="st a"><b>Find performers and instruments</b><small>Fine-tuned YOLO-style detector, exported to ONNX</small></div>
+      <div class="st a"><b>Who is playing</b><small>Pose and hand-on-instrument checks, with a stable ID for each performer</small></div>
+      <div class="st a"><b>Link sound to player</b><small>Match the instruments the audio hears to the ones the camera sees</small></div>
+      <div class="st v"><b>Evaluation</b><small>Accuracy, speed and failure cases for every model version</small></div>
+      <div class="contract">SceneFrame</div>
+    </div>
+    <div class="arrow" aria-hidden="true">→</div>
+    <div class="lane">
+      <div class="lh">Draw</div>
+      <div class="st v"><b>Colour mapping data</b><small>Synesthete surveys and published colour scales, turned into mapping tables</small></div>
+      <div class="st c"><b>Colour mapping design</b><small>Pitch to hue, loudness to brightness, timbre to texture, genre and mood to palette</small></div>
+      <div class="st c"><b>Synesthete profiles</b><small>Presets, plus profiles that real synesthetes tune themselves</small></div>
+      <div class="st c"><b>WebGL renderer</b><small>Full-screen visuals, or colour glowing around each performer on the camera view</small></div>
+      <div class="st c"><b>App shell</b><small>Installable web app (PWA) first, with concert, music-app and file modes</small></div>
+      <div class="out">What a synesthete might see</div>
+    </div>
+  </div>
+</div></section>
+
+<section class="band alt"><div class="wrap">
+  <h2>What each person owns</h2>
+  <div class="cols3">
+    <div class="card" style="border-color:var(--a)">
+      <h3>You: ML models and integration</h3>
+      <p>You build the models that hear and see, and you keep the three parts working together.</p>
+      <ul>
+        <li>Finish the genre prototype: mic and file input, smoothed genre scores, a music/no-music check</li>
+        <li>Turn on instrument and mood scores from the same audio model</li>
+        <li>Add fast audio features (pitch, key, beat, loudness, spectral centroid) with Meyda or Essentia.js</li>
+        <li>Fine-tune a small detector (YOLO nano) on the data teammate's instrument dataset, then add pose-based "who is playing" and tracking</li>
+        <li>Make it all run fast in the browser: ONNX, Web Workers, WebGPU</li>
+        <li>Own the repo, the data formats and the weekly demo</li>
+      </ul>
+      <div class="del"><b>Hand-off:</b> <code>MusicFrame</code> and <code>SceneFrame</code> streams the app can use</div>
+    </div>
+    <div class="card" style="border-color:var(--v)">
+      <h3>Data teammate: datasets and evaluation</h3>
+      <p>They supply the data the models learn from, measure how good the models are, and turn synesthesia research into numbers.</p>
+      <ul>
+        <li>Build the instrument dataset: Open Images classes (guitar, drum, piano, violin, trumpet, saxophone, and more) plus 300–500 labelled frames from real concert videos (Label Studio or CVAT)</li>
+        <li>Build audio test sets: genre clips (GTZAN or FMA) and recordings of real gigs with crowd noise</li>
+        <li>Write evaluation scripts in Python: accuracy, a confusion matrix showing which genres get mixed up, and speed for every model version</li>
+        <li>Turn the synesthesia research and survey answers into colour mapping tables (note → colour, instrument → colour)</li>
+        <li>Record clips that show each model's mistakes, so you know what to fix next</li>
+      </ul>
+      <div class="del"><b>Hand-off:</b> a versioned dataset in YOLO format, a test set, an evaluation report for each model, and <code>mapping.json</code></div>
+    </div>
+    <div class="card" style="border-color:var(--c)">
+      <h3>UI/UX teammate: research and experience</h3>
+      <p>They decide what the music looks like and design and build everything the user sees.</p>
+      <ul>
+        <li>Research chromesthesia: published studies, the Scriabin and Newton colour scales, and interviews with 3–5 synesthetes (they plan the survey together with the data teammate)</li>
+        <li>Design the user flows in Figma: concert mode, music-app mode, file mode, profile editor</li>
+        <li>Build the app in React, with the renderer in react-three-fiber (Three.js) or WebGL shaders, driven only by the two data formats</li>
+        <li>Design colour overlays tied to each performer's box on the camera view</li>
+        <li>Run usability tests and design for accessibility (for example Deaf and hard-of-hearing users at gigs)</li>
+      </ul>
+      <div class="del"><b>Hand-off:</b> Figma designs, plus <code>render(musicFrame, sceneFrame)</code> working with fake data from week 1</div>
+    </div>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap two">
+  <div>
+    <h2>The two data formats</h2>
+    <p>These are agreed in week 1 and change only when all three people agree. Each person writes a fake generator for their own format, so nobody waits on anyone else.</p>
+    <p>Camera boxes use 0–1 coordinates, so the renderer doesn't need to know the video size. <code>t</code> is milliseconds on a shared clock (<code>performance.now()</code>), which lets audio and video frames line up.</p>
+  </div>
+  <pre>// MusicFrame (audio models → renderer)
+{
+  t: 18342.5,
+  isMusic: 0.93,
+  genre: { top: "Techno", family: "Electronic",
+           scores: { "Techno": 0.61, "House music": 0.34 } },
+  mood: { "Exciting music": 0.52, "Happy music": 0.21 },
+  instruments: { "Synthesizer": 0.71, "Drum machine": 0.66 },
+  features: { loudness: 0.72, pitchHz: 220.0, pitchClass: 9,
+              key: "A minor", beat: true, centroidHz: 2450 }
+}
+
+// SceneFrame (vision models → renderer)
+{
+  t: 18340.0,
+  performers: [
+    { id: 3, box: [0.12, 0.30, 0.18, 0.55],
+      instrument: "Electric guitar", conf: 0.88, playing: true }
+  ]
+}</pre>
+</div></section>
+
+<section class="band alt"><div class="wrap">
+  <h2>Roadmap: a working demo at the end of every phase</h2>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>Phase</th><th>Demo</th><th>You (ML)</th><th>Data</th><th>UI/UX</th></tr></thead>
+    <tbody>
+      <tr><td data-l="Phase">0 · Week 1</td><td data-l="Demo">Genre from mic or file</td><td data-l="You (ML)">Genre prototype, repo, data formats</td><td data-l="Data">Genre test set, evaluate the prototype, choose instrument classes</td><td data-l="UI/UX">Chromesthesia research, synesthete interview plan, first Figma flows</td></tr>
+      <tr><td data-l="Phase">1 · Weeks 2–4</td><td data-l="Demo">Music becomes live colour</td><td data-l="You (ML)">Real-time features, instruments, mood</td><td data-l="Data">Label concert frames, first <code>mapping.json</code> from research</td><td data-l="UI/UX">Renderer v1 with real MusicFrames, 3 presets</td></tr>
+      <tr><td data-l="Phase">2 · Weeks 5–7</td><td data-l="Demo">Colours around each player on camera</td><td data-l="You (ML)">Train the detector, who-is-playing, tracking</td><td data-l="Data">Detector evaluation, find failure cases, add data where it fails</td><td data-l="UI/UX">Camera overlay mode, app shell</td></tr>
+      <tr><td data-l="Phase">3 · Weeks 8–10</td><td data-l="Demo">Test at a real gig</td><td data-l="You (ML)">Match sound to player, phone performance</td><td data-l="Data">Analyse gig recordings, survey synesthetes on the presets</td><td data-l="UI/UX">Profile editor, PWA, usability tests</td></tr>
+      <tr><td data-l="Phase">4 · Later</td><td data-l="Demo">Plug into other apps</td><td data-l="You (ML)">JS SDK for music apps</td><td data-l="Data">Usage analytics (opt-in), retraining pipeline</td><td data-l="UI/UX">Native or AR app, sharing clips</td></tr>
+    </tbody>
+  </table></div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>Risks to plan for now</h2>
+  <div class="scroll"><table class="risk">
+    <thead><tr><th>Risk</th><th>What we do about it</th></tr></thead>
+    <tbody>
+      <tr><td>Chromesthesia is different for every person</td><td>Describe the app as "inspired by" or "one person's palette", not as the one true view. Check the presets with real synesthetes and let users build their own.</td></tr>
+      <tr><td>Concert audio is loud and distorted</td><td>Turn off the browser's noise suppression and auto gain. Test with real gig recordings. Lower the confidence score when the mic is clipping.</td></tr>
+      <tr><td>Models are slow or large on phones</td><td>The genre model is about 91 MB and runs in a Web Worker, cached after the first download. Fall back to a server, and test a smaller model in phase 3.</td></tr>
+      <tr><td>Music apps don't share raw audio</td><td>Spotify and Apple Music don't allow audio analysis of their streams. Integrate through the mic, our own player, or partner SDKs.</td></tr>
+      <tr><td>Filming crowds raises privacy issues</td><td>Run all vision on the device, record nothing by default, and track instruments rather than faces.</td></tr>
+    </tbody>
+  </table></div>
+  <p style="margin-top:16px;color:var(--mute);font-size:15px">Repo layout: <code>src/audio</code> and <code>src/vision</code> (you), <code>data/</code> and <code>eval/</code> (data teammate), <code>src/components</code>, <code>src/visual</code> and <code>design/</code> (UI/UX teammate). Stack: React + Vite in the browser, Python for data and training, <code>src/shared/frames.js</code> (owned by all three). Each person writes tests for their own part; you run the integration demo every week.</p>
+</div></section>

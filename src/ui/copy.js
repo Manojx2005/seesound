@@ -1,0 +1,55 @@
+// Pure helpers that turn app state into what the screen says and shows.
+import { displayName } from '../genre/taxonomy.js';
+
+const toMb = (bytes) => (bytes / 1e6).toFixed(0);
+
+/** The small status line above the headline. tone: 'idle' | 'live' | 'error' */
+export function statusLine(model, session) {
+  if (model.status === 'error') return { text: model.error, tone: 'error' };
+  if (model.status === 'loading') {
+    const text = model.total > 0
+      ? `Downloading the listening model… ${toMb(model.loaded)} of ${toMb(model.total)} MB (only the first time)`
+      : 'Loading the listening model…';
+    return { text, tone: 'idle' };
+  }
+  switch (session.status) {
+    case 'starting': return { text: 'Starting audio…', tone: 'idle' };
+    case 'listening': return { text: 'Listening', tone: 'live' };
+    case 'silent': return { text: 'Listening… it’s silent right now', tone: 'live' };
+    case 'ended': return { text: 'The file finished playing', tone: 'idle' };
+    case 'stopped': return { text: 'Stopped', tone: 'idle' };
+    case 'error': return { text: session.error, tone: 'error' };
+    default: return { text: 'Ready', tone: 'idle' };
+  }
+}
+
+/** The big headline and the line under it. */
+export function headline(summary, session) {
+  if (!summary) {
+    if (session.status === 'listening' || session.status === 'silent') {
+      const what = session.source === 'microphone' ? 'live sound' : `“${session.source}”`;
+      return { title: 'Listening…', subtitle: `Collecting a few seconds of ${what}.`, color: null };
+    }
+    return { title: 'Waiting for sound', subtitle: 'Pick a microphone or an audio file to begin.', color: null };
+  }
+  if (summary.state === 'no-music') {
+    return { title: 'No music yet', subtitle: 'I can hear sound, but it doesn’t sound like music.', color: null };
+  }
+  if (summary.state === 'unclear') {
+    return { title: 'Hard to tell', subtitle: 'It’s music, but no genre stands out yet.', color: null };
+  }
+  const names = summary.genres.slice(0, 3).map((g) => displayName(g.label));
+  return { title: summary.topFamily.name, subtitle: names.join(' · '), color: summary.topFamily.color };
+}
+
+/**
+ * How strongly each family's colour glows (0–1). The leader dominates and
+ * weak or absolute-low scores fade out, so the room isn't muddy.
+ */
+export function auraStrengths(families) {
+  const strongest = Math.max(1e-6, ...families.map((f) => f.score));
+  return Object.fromEntries(families.map(({ id, score }) => {
+    const share = score / strongest;
+    return [id, Math.min(1, share ** 2 * Math.min(1, score * 3))];
+  }));
+}

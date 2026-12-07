@@ -1,0 +1,151 @@
+/* Direction: a dark concert hall where the detected genre washes the room in
+   its colour. Instrument Serif for the big genre name, Instrument Sans for data. */
+:root {
+  --bg: #0b0a0f;
+  --ink: #f4f1ea;
+  --mute: #a39fae;
+  --line: rgba(255, 255, 255, 0.12);
+  --panel: rgba(20, 18, 27, 0.72);
+  --accent: #f4f1ea;
+  --radius-lg: 18px;
+  --radius-sm: 10px;
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --slow: 1400ms;
+  --fast: 160ms;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; min-width: 0; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 16px/1.5 "Instrument Sans", system-ui, sans-serif;
+  overflow-x: clip;
+}
+
+/* One glowing field per genre family; JS sets opacity and scale. */
+.aura { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+.blob {
+  position: absolute;
+  width: 70vmax;
+  height: 70vmax;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--c) 0%, transparent 62%);
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(0.6);
+  transition: opacity var(--slow) var(--ease), transform var(--slow) var(--ease);
+  will-change: opacity, transform;
+}
+
+.top, .layout { position: relative; }
+.top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 20px max(5vw, 16px) 0;
+}
+.brand { font: 26px/1 "Instrument Serif", serif; }
+.phase { color: var(--mute); font-size: 14px; }
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(320px, 1fr);
+  gap: clamp(20px, 4vw, 56px);
+  padding: clamp(24px, 5vw, 64px) max(5vw, 16px);
+  max-width: 1400px;
+  margin: 0 auto;
+  min-height: calc(100% - 60px);
+  align-items: center;
+}
+
+.status { color: var(--mute); margin: 0 0 12px; font-weight: 500; }
+.status[data-tone="live"]::before {
+  content: "";
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: #ff4b2b;
+  animation: pulse 1.6s ease-in-out infinite;
+}
+.status[data-tone="error"] { color: #ff8c7a; }
+
+.family {
+  font: clamp(56px, 9vw, 132px)/0.95 "Instrument Serif", serif;
+  letter-spacing: -0.02em;
+  margin: 0;
+  transition: color var(--slow) var(--ease);
+}
+.subgenre { font-size: clamp(18px, 2vw, 22px); color: var(--mute); margin: 18px 0 0; max-width: 34ch; }
+
+.progress { margin-top: 28px; height: 4px; max-width: 420px; background: var(--line); border-radius: 4px; overflow: hidden; }
+.progress-fill { height: 100%; width: 100%; background: var(--ink); transform-origin: left; transform: scaleX(0); transition: transform 300ms linear; }
+
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: 22px;
+  backdrop-filter: blur(18px);
+}
+
+.controls { display: flex; flex-wrap: wrap; gap: 10px; }
+.btn {
+  font: 600 15px/1 "Instrument Sans", sans-serif;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  transition: background var(--fast), transform var(--fast), border-color var(--fast);
+}
+.btn:hover { border-color: rgba(255, 255, 255, 0.4); }
+.btn:active { transform: scale(0.97); }
+.btn:focus-visible, .file:focus-within { outline: 2px solid var(--ink); outline-offset: 3px; }
+.btn.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.btn.primary:hover { background: #fff; }
+.btn:disabled, .file[aria-disabled="true"] { opacity: 0.4; cursor: not-allowed; }
+.file { position: relative; }
+.file input { position: absolute; inset: 0; opacity: 0; cursor: inherit; }
+.player-slot audio { width: 100%; margin-top: 14px; }
+
+.meters { display: grid; gap: 10px; margin: 22px 0 6px; }
+.meter { display: grid; grid-template-columns: 96px minmax(0, 1fr) 40px; align-items: center; gap: 10px; font-size: 14px; color: var(--mute); }
+.meter b { color: var(--ink); font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.track { height: 6px; background: var(--line); border-radius: 6px; overflow: hidden; }
+.fill { height: 100%; width: 100%; background: var(--mute); transform-origin: left; transform: scaleX(0); transition: transform 120ms linear; }
+.fill.music { background: var(--ink); transition-duration: 600ms; }
+
+.list-title { font-size: 15px; font-weight: 600; margin: 22px 0 10px; }
+.genres { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; }
+.genres .empty { color: var(--mute); font-size: 14px; }
+.genre { display: grid; grid-template-columns: minmax(0, 1fr) 44px; gap: 4px 10px; font-size: 15px; }
+.genre-name { display: flex; gap: 8px; align-items: center; }
+.genre-name i { width: 10px; height: 10px; border-radius: 50%; flex: none; background: var(--c); }
+.genre-name small { color: var(--mute); font-size: 13px; }
+.genre b { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.genre .track { grid-column: 1 / -1; height: 4px; }
+.genre .fill { background: var(--c); transition-duration: 600ms; }
+
+.foot { color: var(--mute); font-size: 13px; margin: 20px 0 0; }
+
+@keyframes pulse { 50% { opacity: 0.3; } }
+
+@media (max-width: 860px) {
+  .layout { grid-template-columns: minmax(0, 1fr); align-items: start; }
+  .family { font-size: clamp(48px, 14vw, 88px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .blob, .family, .fill, .progress-fill { transition: none; }
+  .status[data-tone="live"]::before { animation: none; }
+}
