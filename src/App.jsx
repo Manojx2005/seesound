@@ -1,23 +1,35 @@
+import { useEffect } from 'react';
 import { Aura } from './components/Aura.jsx';
 import { Controls } from './components/Controls.jsx';
 import { JapanCard } from './components/JapanCard.jsx';
 import { DeepNote, GenreList, Meters } from './components/Scores.jsx';
+import { Lyrics, SongCard, SongControls } from './components/SongCard.jsx';
 import { Stage } from './components/Stage.jsx';
 import { useGenreListener } from './hooks/useGenreListener.js';
+import { useSongId } from './hooks/useSongId.js';
+import { applySong } from './ui/display.js';
 
 function footText(model, display) {
   const parts = [`Quick genres: AST (AudioSet)${model.runtime ? ` on ${model.runtime}` : ''}`];
   if (display?.ms) parts.push(`${Math.round(display.ms)} ms`);
   if (display?.deepMs) parts.push(`detailed styles: MAEST (Discogs) ${Math.round(display.deepMs)} ms`);
-  parts.push('runs in your browser; audio never leaves your device');
+  parts.push('models run in your browser');
   return parts.join(' · ');
 }
 
 export default function App() {
+  const listener = useGenreListener();
   const {
-    model, deepStatus, styleStatus, session, display, level, player, inputs, inputId, chooseInput, startMicrophone, startFile, stop,
-  } = useGenreListener();
+    model, deepStatus, styleStatus, session, level, player, inputs, inputId, chooseInput, startMicrophone, startFile, stop,
+  } = listener;
   const isActive = ['starting', 'listening', 'silent'].includes(session.status);
+  const isListening = session.status === 'listening' || session.status === 'silent';
+  const songId = useSongId({ getClip: listener.getClip, isListening, sessionKey: listener.sessionKey });
+  const match = songId.match; // only confirmed matches (a first hit is double-checked first)
+  const display = applySong(listener.display, match);
+  const { setSongKnown } = listener;
+
+  useEffect(() => { setSongKnown(Boolean(match)); }, [match, setSongKnown]);
 
   return (
     <>
@@ -29,7 +41,10 @@ export default function App() {
       </header>
 
       <main className="layout">
-        <Stage model={model} session={session} shown={display?.headline ?? null} />
+        <Stage model={model} session={session} shown={display?.headline ?? null}>
+          {match && <SongCard match={match} />}
+          {match && <Lyrics match={match} lyrics={songId.lyrics} color={display?.headline?.color} />}
+        </Stage>
 
         <aside className="panel" aria-label="Controls and scores">
           <Controls
@@ -44,6 +59,7 @@ export default function App() {
             onStop={stop}
           />
           <Meters level={level} gainDb={display?.gainDb ?? 0} music={display?.music} />
+          <SongControls songId={songId} isListening={isListening} />
           <GenreList rows={display?.rows} isDetailed={display?.hasDeep} />
           <DeepNote status={deepStatus} />
           <JapanCard japanese={display?.japanese ?? null} isJapanese={display?.isJapanese ?? false} status={styleStatus} />

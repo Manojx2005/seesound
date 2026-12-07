@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { summarize } from '../src/genre/scoring.js';
 import { summarizeMaest } from '../src/maest/styles.js';
-import { auraFamilies, fuseJapanese, genreRows, headlineCandidate } from '../src/ui/display.js';
+import { applySong, auraFamilies, fuseJapanese, genreRows, headlineCandidate } from '../src/ui/display.js';
 
 const session = { status: 'listening', source: 'microphone' };
 const ast = summarize({ Music: 0.9, 'Electronic music': 0.3, Techno: 0.2, 'Pop music': 0.1 });
@@ -68,5 +68,33 @@ describe('genreRows and auraFamilies', () => {
     const fams = auraFamilies(ast, deep);
     expect(fams.map((f) => f.id)).toEqual(['electronic', 'pop']);
     expect(fams[0].score).toBe(0.6);
+  });
+});
+
+describe('applySong', () => {
+  const display = {
+    headline: { key: 'k', title: 'Electronic', subtitle: 'House · Techno', color: '#00c8ff' },
+    japanese: null, isJapanese: false, aura: [{ id: 'electronic', color: '#00c8ff', score: 0.6 }],
+  };
+
+  test('leaves the display alone without an identified genre', () => {
+    expect(applySong(display, null)).toBe(display);
+    expect(applySong(display, { genre: null })).toBe(display);
+    expect(applySong(null, { genre: { label: 'J-Pop' } })).toBeNull();
+  });
+
+  test('uses the song genre for the title, colour, aura and Japanese verdict', () => {
+    const out = applySong(display, { genre: { label: 'J-Pop', family: { id: 'pop', color: '#ff5fa2' }, isJapanese: true } });
+    expect(out.headline).toEqual({ key: 'k', title: 'J-Pop', subtitle: 'House · Techno', color: '#ff5fa2' });
+    expect(out.japanese).toMatchObject({ japanese: 1, top: { label: 'J-Pop' }, source: 'Song ID' });
+    expect(out.isJapanese).toBe(true);
+    expect(out.aura.map((f) => f.id)).toEqual(['pop', 'electronic']);
+  });
+
+  test('keeps the models\' verdicts for non-Japanese songs without a family', () => {
+    const out = applySong(display, { genre: { label: 'Spoken Word', family: null, isJapanese: false } });
+    expect(out.headline.color).toBe('#00c8ff');
+    expect(out.japanese).toBeNull();
+    expect(out.aura).toBe(display.aura);
   });
 });

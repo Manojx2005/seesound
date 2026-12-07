@@ -26,6 +26,7 @@ Chromesthesia is a form of synesthesia where sounds produce colours. SeeSound li
 ## What works today
 
 - **Live genre detection.** Listens through the microphone with the browser's voice processing turned off, or to an audio file you pick. The first result appears about 3 s after you start, and it updates about every second on a GPU.
+- **Song identification, album art and synced lyrics (opt-in).** Switch on "Identify songs online" and SeeSound sends 10 s of audio to [AudD](https://audd.io), a Shazam-like recognition service. When the song is found, it shows the title, artist and album art (Apple Music), uses the song's store genre (for example "J-Pop") as the headline, and shows **lyrics that follow along** ([LRCLIB](https://lrclib.net)). A first hit is only a *possible match* until a second identification about 6 s later agrees *and* its position in the song moved on by the right amount. That rejects false matches: a synthetic test loop got six different wrong "matches" from AudD, and all were rejected.
 - **Detailed styles with MAEST.** A music-specific model trained on Discogs scores **400 styles** (House, Acid, Boom Bap, Shoegaze, J-pop, City Pop, Kayōkyoku…) over the last 30 s of audio. The quick AudioSet model answers within about 3 s; MAEST then refines the answer in the background about every 10–15 s.
 - **Steady display.** The headline only changes when a new answer has held for 2.5 s. List rows swap only when one style clearly overtakes another. "Japanese" switches on at 55% and off below 40%. Scores are smoothed over time, not per update.
 - **Japanese music detection.** An "Is it Japanese?" score and the likely style: J-pop, anime song, idol pop, J-rock, city pop, Vocaloid, enka, traditional (hōgaku) or taiko. *Not yet measured on real Japanese songs.* See `data/README.md` §8.1.
@@ -58,6 +59,17 @@ The first launch downloads the models: about 51 MB on a computer with WebGPU, or
 | `npm run export:taxonomy` | Regenerate `data/taxonomy.json` for the Python evaluation code |
 | `npm run validate:data` | Check the data team's CSV files |
 | `npm run build:styles` | Recompute the Japanese-style text embeddings after editing `src/style/styles.js` |
+
+### Song identification setup (optional)
+
+AudD works for a few requests without a key. For more, get a free token at [dashboard.audd.io](https://dashboard.audd.io), then:
+
+```bash
+cp .env.example .env.local        # Windows: copy .env.example .env.local
+# put your token after AUDD_API_TOKEN= and restart npm run dev
+```
+
+The token is read only by the dev server (`server/identifyPlugin.js` adds it to requests sent to AudD), so it never reaches the browser or git.
 
 > **Windows PowerShell:** if `npm` says scripts are disabled, use `npm.cmd` (for example `npm.cmd run dev`).
 
@@ -174,7 +186,7 @@ The full plan is in `docs/plan.html` and the day-1 checklists are in `docs/week1
 - **No audio, video or datasets in git.** Keep them on the team's shared drive, and commit only manifests (`*.csv`), notebooks and reports.
 - **Record the source and licence** of every clip. GTZAN and YouTube clips are for internal evaluation only.
 - **Ask for consent before any interview or recording.** Keep personal data out of the repo.
-- **The camera and mic stay on the device.** Nothing is uploaded, and by default nothing is recorded.
+- **The camera and mic stay on the device** unless "Identify songs online" is switched on: then 10 s clips go to AudD for recognition. It's off by default, and nothing is ever recorded or stored.
 
 ## Licences of the models
 
@@ -182,6 +194,9 @@ The full plan is in `docs/plan.html` and the day-1 checklists are in `docs/week1
 |---|---|---|
 | AST (AudioSet) | BSD-3-Clause | quick genres, music check |
 | CLAP (LAION) | Apache-2.0 | Japanese styles |
+| AudD (song recognition) | commercial service, free trial | opt-in; sends 10 s of audio per identification |
+| LRCLIB (lyrics) | open, free | lyrics text belongs to its rights holders. Display only, don't redistribute |
+| iTunes Search / Apple Music artwork | Apple's terms | album art and genre, display only |
 | **MAEST (MTG-UPF)** | **CC BY-NC-SA 4.0** | detailed styles: **non-commercial use only**. Fine for this prototype, but it would need replacing or licensing before any commercial release |
 
 ## Known limits

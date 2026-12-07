@@ -1,26 +1,32 @@
 import react from '@vitejs/plugin-react';
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv } from 'vite';
+import { identifyPlugin } from './server/identifyPlugin.js';
 
 // Cross-origin isolation lets the model run on several CPU threads (SharedArrayBuffer).
-// "credentialless" keeps Google Fonts and the Hugging Face model downloads working.
+// "credentialless" keeps Google Fonts, album art and the model downloads working.
 const ISOLATION_HEADERS = {
   'Cross-Origin-Opener-Policy': 'same-origin',
   'Cross-Origin-Embedder-Policy': 'credentialless',
 };
 
-export default defineConfig({
-  plugins: [react()],
-  server: { headers: ISOLATION_HEADERS },
-  preview: { headers: ISOLATION_HEADERS },
-  worker: { format: 'es' },
-  optimizeDeps: { exclude: ['@huggingface/transformers'] },
-  test: {
-    environment: 'node',
-    include: ['tests/**/*.test.{js,jsx}'],
-    coverage: {
-      provider: 'v8',
-      include: ['scripts/lib/**', 'src/genre/**', 'src/ui/**', 'src/components/**', 'src/audio/resample.js', 'src/audio/ringBuffer.js'],
-      thresholds: { lines: 80, functions: 80, branches: 80 },
+export default defineConfig(({ mode }) => {
+  // Server-side only: AUDD_API_TOKEN is read from .env.local and never bundled into the page
+  // (only VITE_-prefixed variables reach the browser).
+  const env = loadEnv(mode, process.cwd(), '');
+  return {
+    plugins: [react(), identifyPlugin({ token: env.AUDD_API_TOKEN ?? '' })],
+    server: { headers: ISOLATION_HEADERS },
+    preview: { headers: ISOLATION_HEADERS },
+    worker: { format: 'es' },
+    optimizeDeps: { exclude: ['@huggingface/transformers'] },
+    test: {
+      environment: 'node',
+      include: ['tests/**/*.test.{js,jsx}'],
+      coverage: {
+        provider: 'v8',
+        include: ['server/**', 'scripts/lib/**', 'src/genre/**', 'src/ui/**', 'src/song/**', 'src/components/**', 'src/audio/resample.js', 'src/audio/ringBuffer.js'],
+        thresholds: { lines: 80, functions: 80, branches: 80 },
+      },
     },
-  },
+  };
 });

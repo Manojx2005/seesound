@@ -77,3 +77,19 @@ export function auraFamilies(summary, deep) {
   }
   return [...best.values()];
 }
+
+/**
+ * Once a song is identified, its store genre (e.g. "J-Pop") becomes the headline
+ * title and colour, and decides the Japanese verdict. The models' styles stay as the subtitle.
+ * match: { song, genre: { label, family, isJapanese } | null } from useSongId.
+ */
+export function applySong(display, match) {
+  if (!display || !match?.genre) return display;
+  const { label, family, isJapanese } = match.genre;
+  const headline = { ...display.headline, title: label, color: family?.color ?? display.headline.color };
+  const japanese = isJapanese
+    ? { japanese: 1, top: { id: 'song', label }, ranked: [], source: 'Song ID' }
+    : display.japanese;
+  const aura = family ? [{ ...family, score: 1 }, ...(display.aura ?? []).filter((f) => f.id !== family.id)] : display.aura;
+  return { ...display, headline, japanese, isJapanese: isJapanese || display.isJapanese, aura };
+}

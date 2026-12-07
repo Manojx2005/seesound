@@ -19,7 +19,9 @@ const BUFFER_SECONDS = 30; // MAEST listens to the last 30 s
 const FAST_WINDOW_SECONDS = 6; // AST + CLAP use the last 6 s, so they react quickly to a new song
 const MIN_SECONDS = 2; // first fast analysis after this much audio
 const DEEP_MIN_SECONDS = 8; // first MAEST analysis after this much audio
-const DEEP_INTERVAL_MS = 5000; // MAEST at most this often
+const DEEP_INTERVAL_MS = 5000; // MAEST at most this often…
+const DEEP_INTERVAL_KNOWN_MS = 15000; // …and less often once the song is identified (frees the CPU)
+const SONG_CLIP_RATE = 16000; // sample rate of clips sent for song identification
 const TICK_MS = 250;
 const SILENCE_DBFS = -68;
 const SILENT_TICKS = 4; // ~1 s of silence before the status says so (avoids flicker between notes)
@@ -48,13 +50,15 @@ export function useGenreListener() {
   const [display, setDisplay] = useState(null);
   const [level, setLevel] = useState(0);
   const [player, setPlayer] = useState(null);
+  const [sessionKey, setSessionKey] = useState(0); // changes whenever a new source starts
   const { inputs, inputId, setInputId, refreshInputs } = useAudioInputs();
   const live = useRef({
     fastWorker: null, deepWorker: null, engine: null, buffer: null, active: false,
     fastBusy: false, deepBusy: false, isModelReady: false, isStyleReady: false, isDeepReady: false,
-    lastDeepAt: 0, levelFrame: 0, level: 0, run: newRunState(), sessionRef: { status: 'idle', source: null },
+    lastDeepAt: 0, levelFrame: 0, level: 0, run: newRunState(), sessionRef: { status: 'idle', source: null }, deepIntervalMs: DEEP_INTERVAL_MS,
   });
   live.current.sessionRef = session;
+
 
   /** Recompute what the screen shows from the latest model outputs, holding it steady. */
   const publish = useCallback(() => {
@@ -183,7 +187,7 @@ export function useGenreListener() {
       }
 
       const now = performance.now();
-      if (state.isDeepReady && !state.deepBusy && buffer.size >= rate * DEEP_MIN_SECONDS && now - state.lastDeepAt >= DEEP_INTERVAL_MS) {
+      if (state.isDeepReady && !state.deepBusy && buffer.size >= rate * DEEP_MIN_SECONDS && now - state.lastDeepAt >= state.deepIntervalMs) {
         const audio = normalizeLoudness(resample(buffer.latest(rate * BUFFER_SECONDS), rate, AST_RATE)).samples;
         state.deepBusy = true;
         state.lastDeepAt = now;
@@ -218,7 +222,21 @@ export function useGenreListener() {
     state.run = newRunState();
     state.lastDeepAt = 0;
     setDisplay(null);
+    setSessionKey((k) => k + 1);
   };
+
+  /** Run MAEST less often once the song is identified, to keep the CPU free. */
+  const setSongKnown = useCallback((isKnown) => {
+    live.current.deepIntervalMs = isKnown ? DEEP_INTERVAL_KNOWN_MS : DEEP_INTERVAL_MS;
+  }, []);
+
+  /** The last `seconds` of audio at 16 kHz, level-normalised (for song identification), or null if not enough yet. */
+  const getClip = useCallback((seconds) => {
+    const { buffer, engine, active } = live.current;
+    if (!active || !buffer || buffer.size < engine.sampleRate * seconds) return null;
+    const samples = normalizeLoudness(resample(buffer.latest(engine.sampleRate * seconds), engine.sampleRate, SONG_CLIP_RATE)).samples;
+    return { samples, sampleRate: SONG_CLIP_RATE };
+  }, []);
 
   const start = useCallback(async (connect, source) => {
     const state = live.current;
@@ -280,7 +298,7 @@ export function useGenreListener() {
   }, []);
 
   return {
-    model, deepStatus, styleStatus, session, display, level, player,
+    model, deepStatus, styleStatus, session, display, level, player, sessionKey, getClip, setSongKnown,
     inputs, inputId, chooseInput, startMicrophone, startFile, stop,
   };
 }

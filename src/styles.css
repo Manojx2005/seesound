@@ -172,3 +172,25 @@ body {
 .styles li { display: flex; justify-content: space-between; gap: 12px; font-size: 15px; }
 .styles b { font-weight: 600; font-variant-numeric: tabular-nums; }
 .deep-note { margin-top: 10px; }
+
+.song-card { display: flex; gap: 16px; align-items: center; margin-top: 26px; max-width: 520px; }
+.song-art { width: 96px; height: 96px; border-radius: 12px; object-fit: cover; flex: none; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); }
+.song-art-empty { background: linear-gradient(135deg, rgba(255,255,255,0.12), rgba(255,255,255,0.03)); }
+.song-text { min-width: 0; }
+.song-title { margin: 0; font-size: 20px; font-weight: 600; overflow-wrap: anywhere; }
+.song-meta { margin: 2px 0 0; color: var(--mute); font-size: 15px; overflow-wrap: anywhere; }
+.song-tags { margin: 8px 0 0; display: flex; gap: 12px; align-items: center; font-size: 14px; flex-wrap: wrap; }
+.song-tags a { color: var(--ink); }
+.chip { border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; }
+.lyrics { margin-top: 22px; max-width: 34ch; }
+.lyric { margin: 0; font-size: 17px; line-height: 1.45; min-height: 1.45em; color: var(--mute); transition: color var(--slow) var(--ease); }
+.lyric-now { font: clamp(24px, 3vw, 34px)/1.2 "Instrument Serif", serif; margin: 6px 0; }
+.lyric-side { opacity: 0.7; }
+.lyrics-note { color: var(--mute); font-size: 14px; margin: 18px 0 6px; }
+.song-controls { margin-top: 22px; }
+.toggle { display: flex; gap: 10px; align-items: center; font-size: 15px; cursor: pointer; min-height: 32px; }
+.toggle input { width: 18px; height: 18px; accent-color: var(--ink); }
+.song-row { display: flex; gap: 12px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
+.btn.small { min-height: 36px; font-size: 14px; padding: 0 14px; }
+.song-status { margin: 0; font-size: 14px; color: var(--mute); min-width: 0; flex: 1; }
+.song-status.is-error { color: #ff8c7a; }
