@@ -355,7 +355,21 @@ Then open a pull request on GitHub and ask the ML lead to review it.
 
 | Day | Task | Files |
 |---|---|---|
-| Tue | Live-noise test set: 10 clips from real gigs on a phone mic; re-run the evaluation and compare | `data/live_testset/manifest.csv`, new report |
+| Tue | **Japanese test set** (priority). See [8.1](#81-japanese-test-set) | `data/japanese_testset/manifest.csv`, `eval/reports/…-japanese.md` |
+| Tue | Live-noise test set: 10 clips from real gigs on a phone mic; re-run the evaluation and compare. Include 5 recorded **quietly** (far from the speaker, or an external mic at low gain) | `data/live_testset/manifest.csv`, new report |
 | Wed | Labelling: set up Label Studio or CVAT, write a labelling guide, label the first 100 concert frames | `data/labeling_guide.md`, exported labels on the drive |
 | Thu | Open Images download script (FiftyOne) for the chosen classes, converted to YOLO format with train/val/test splits | `scripts/download_open_images.py`, `data/dataset_card.md` |
 | Fri | Colour data: note-to-colour scales (Scriabin, Rimsky-Korsakov, Newton) as data; draft the survey with the UI/UX teammate | `data/mapping.json`, `data/survey_draft.md` |
+
+### 8.1 Japanese test set
+
+The app now says whether music sounds **Japanese**, and which style: J-pop, anime song, idol pop, J-rock, city pop, Vocaloid, enka, traditional (hōgaku) or taiko. This uses a second model, CLAP, which compares the audio with written descriptions of each style. The descriptions are in `src/style/styles.js`. **Nobody has measured this on real Japanese music yet**, so that's your job.
+
+1. Collect **40 Japanese clips**, about 5 per style, plus **40 non-Japanese clips** that could be confused with them: K-pop, C-pop, Western pop and rock, other East Asian traditional music. Record each clip's source and licence as usual.
+2. Create `data/japanese_testset/manifest.csv` with the columns
+   `clip_id,file,source,license,is_japanese,jp_style,duration_s,notes`.
+   Use `is_japanese` = `yes`/`no`. Use `jp_style` = a style `id` from `src/style/styles.js` (`jpop`, `anime`, `idol`, `jrock`, `citypop`, `vocaloid`, `enka`, `hogaku`, `taiko`), or leave it empty for non-Japanese clips.
+3. Measure them. The easiest way is to play each clip in the app and note the **"Is it Japanese?"** percentage and the top style. (A Python version can come later.)
+4. Report: how often it's right about Japanese vs not, which styles it confuses, and which non-Japanese music it wrongly calls Japanese.
+
+If a style is often wrong, suggest better wording for its description, for example adding instruments or tempo. The ML lead then runs `npm run build:styles` to regenerate the text embeddings and re-tests.

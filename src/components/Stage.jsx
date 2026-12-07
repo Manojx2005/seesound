@@ -1,8 +1,8 @@
 import { headline, statusLine } from '../ui/copy.js';
 
-export function Stage({ model, session, summary }) {
+export function Stage({ model, session, summary, japan = null }) {
   const status = statusLine(model, session);
-  const { title, subtitle, color } = headline(summary, session);
+  const { title, subtitle, color } = headline(summary, session, japan);
   const progress = model.total > 0 ? Math.min(1, model.loaded / model.total) : 0;
 
   return (

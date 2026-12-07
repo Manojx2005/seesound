@@ -1,22 +1,31 @@
-// Routes either the microphone or an audio file through a capture worklet.
+// Routes either a microphone or an audio file through a capture worklet.
 // Microphone audio is never sent to the speakers (that would cause feedback);
 // file audio is, so you can hear what is being analysed.
+import { mixToMono } from './loudness.js';
 
-const MIC_CONSTRAINTS = Object.freeze({
-  audio: {
-    // Browser voice processing would distort music, so turn it all off.
-    echoCancellation: false,
-    noiseSuppression: false,
-    autoGainControl: false,
-  },
-});
+// Browser voice processing would distort music and fight quiet signals, so turn it all off.
+const VOICE_PROCESSING_OFF = Object.freeze({ echoCancellation: false, noiseSuppression: false, autoGainControl: false });
+
+/** getUserMedia constraints for a chosen input (or the system default). */
+export function micConstraints(deviceId) {
+  return { audio: { ...VOICE_PROCESSING_OFF, ...(deviceId ? { deviceId: { exact: deviceId } } : {}) } };
+}
+
+/** Audio inputs as [{ id, label }]. Labels are blank until mic permission has been granted once. */
+export async function listAudioInputs() {
+  if (!navigator.mediaDevices?.enumerateDevices) return [];
+  const devices = await navigator.mediaDevices.enumerateDevices();
+  return devices
+    .filter((device) => device.kind === 'audioinput' && device.deviceId)
+    .map((device, i) => ({ id: device.deviceId, label: device.label || `Microphone ${i + 1}` }));
+}
 
 export async function createAudioEngine({ onChunk }) {
   const ctx = new AudioContext();
   await ctx.audioWorklet.addModule(`${import.meta.env.BASE_URL}capture-worklet.js`);
 
-  const capture = new AudioWorkletNode(ctx, 'capture-processor');
-  capture.port.onmessage = (event) => onChunk(event.data);
+  const capture = new AudioWorkletNode(ctx, 'capture-processor', { channelCountMode: 'max' });
+  capture.port.onmessage = (event) => onChunk(mixToMono(event.data));
 
   // A worklet only runs while connected to the output, so feed it into a muted gain.
   const mute = ctx.createGain();
@@ -30,16 +39,18 @@ export async function createAudioEngine({ onChunk }) {
     teardown = () => {};
   }
 
-  async function useMicrophone() {
+  /** Returns the label of the input actually opened. */
+  async function useMicrophone(deviceId = null) {
     stop();
     await ctx.resume();
-    const stream = await navigator.mediaDevices.getUserMedia(MIC_CONSTRAINTS);
+    const stream = await navigator.mediaDevices.getUserMedia(micConstraints(deviceId));
     const source = ctx.createMediaStreamSource(stream);
     source.connect(capture);
     teardown = () => {
       source.disconnect();
       stream.getTracks().forEach((track) => track.stop());
     };
+    return stream.getAudioTracks()[0]?.label ?? '';
   }
 
   /** Returns a new <audio> element (a media element can only be wired up once). */

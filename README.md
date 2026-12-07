@@ -25,7 +25,9 @@ Chromesthesia is a form of synesthesia where sounds produce colours. SeeSound li
 
 ## What works today
 
-- **Live genre detection.** Listens through the microphone with the browser's voice processing turned off, or to an audio file you pick.
+- **Live genre detection.** Listens through the microphone with the browser's voice processing turned off, or to an audio file you pick. The first result appears about 3 s after you start, and it updates about every second on a GPU.
+- **Japanese music detection.** An "Is it Japanese?" score and the likely style: J-pop, anime song, idol pop, J-rock, city pop, Vocaloid, enka, traditional (hōgaku) or taiko. *Not yet measured on real Japanese songs.* See `data/README.md` §8.1.
+- **Quiet and external microphones.** Pick any input, such as a USB or interface mic. Quiet audio is boosted by up to +45 dB before analysis, and still works down to about −65 dBFS. Interfaces that put the mic on only one channel are handled. The level meter shows dB and how much boost was applied.
 - **50 genres in 10 families.** Pop, Rock, Hip hop & R&B, Electronic, Ambient, Jazz & Blues, Classical, Country & Folk, World, and Vocal & Spiritual.
 - **A "music or not" check.** The app says so when it hears sound that isn't music, or when it hears silence.
 - **A colour wash** in the background, coloured by the family it hears. This is a placeholder until the real colour engine exists.
@@ -42,7 +44,7 @@ npm install
 npm run dev          # open http://localhost:5173
 ```
 
-The first launch downloads the model (about 91 MB). After that the browser caches it.
+The first launch downloads the models: about 51 MB on a computer with WebGPU, or 91 MB otherwise, plus 34 MB for Japanese-style detection. After that the browser caches them.
 
 | Command | What it does |
 |---|---|
@@ -52,25 +54,32 @@ The first launch downloads the model (about 91 MB). After that the browser cache
 | `npm test` | Run the unit and component tests (Vitest) |
 | `npm run coverage` | Run the tests with a coverage report (needs 80% or more) |
 | `npm run export:taxonomy` | Regenerate `data/taxonomy.json` for the Python evaluation code |
+| `npm run validate:data` | Check the data team's CSV files |
+| `npm run build:styles` | Recompute the Japanese-style text embeddings after editing `src/style/styles.js` |
+
+> **Windows PowerShell:** if `npm` says scripts are disabled, use `npm.cmd` (for example `npm.cmd run dev`).
 
 ## How it works
 
 ```
- microphone / file
+ microphone (any input) / file
         │
         ▼
- AudioWorklet ── mono blocks of 2048 samples ──►  ring buffer (last 8 s)
-                                                     │  every ~0.75 s, if not silent
+ AudioWorklet ── all channels ──► mix to mono (dominant channel wins) ──► ring buffer (last 6 s)
+                                                     │  as soon as the model is free, if louder than -68 dBFS
                                                      ▼
-                                          resample to 16 kHz
+                              boost to -20 dBFS (max +45 dB) ─► resample to 16 kHz and 48 kHz
                                                      │
                                                      ▼
-                         Web Worker: AST model (AudioSet, 527 labels, 8-bit)
-                                                     │  sigmoid scores
-                                                     ▼
-                     genre + "Music" scores ─► smoothing ─► summary ─► React UI
+              Web Worker ─┬─ AST (AudioSet): WebGPU 4-bit, or CPU 8-bit on 4 threads ─► genre scores ──┐
+                          └─ CLAP audio model (8-bit) ─► audio embedding                                │
+                                     │  compared with stored text embeddings of style descriptions     │
+                                     ▼                                                                  ▼
+                        Japanese-style scores ─► smoothing ─────────────────────────► summary ─► React UI
 ```
 
+- **Speed:** the dev and preview servers send cross-origin isolation headers (COOP/COEP), so the CPU model can use several threads. With WebGPU the genre model runs on the graphics card instead (about 0.7 s per analysis on an integrated GPU, against about 5.6 s on the CPU). If the GPU path fails, it falls back to the CPU automatically.
+- **Japanese styles:** [CLAP](https://huggingface.co/laion/clap-htsat-unfused) matches audio against text. Each style (and some contrasting non-Japanese styles) is described in words in `src/style/styles.js`. Their text embeddings are computed once (`npm run build:styles`), so the browser only loads CLAP's 34 MB audio model.
 - **Model:** the [Audio Spectrogram Transformer](https://huggingface.co/MIT/ast-finetuned-audioset-10-10-0.4593) trained on AudioSet. It runs through [transformers.js](https://huggingface.co/docs/transformers.js) using the 8-bit copy at `Xenova/ast-finetuned-audioset-10-10-0.4593`.
 - **Multi-label scores:** AudioSet clips can have several labels at once, so each label gets its own sigmoid score instead of sharing a softmax. A family is as strong as its strongest genre.
 - **Smoothing:** an exponential moving average stops the genre from flickering between updates.
@@ -166,7 +175,10 @@ The full plan is in `docs/plan.html` and the day-1 checklists are in `docs/week1
 ## Known limits
 
 - AudioSet's genre labels come from YouTube and lean towards Western music, so some genres will be confused. The baseline evaluation will measure how much.
-- One analysis takes about 1–4 s on a laptop CPU, so the screen updates every few seconds.
+- Japanese-style detection relies on text descriptions and **hasn't been measured on real Japanese recordings yet**. Expect mistakes, especially between J-pop, K-pop and Western pop.
+- The 4-bit GPU model is less confident than the 8-bit CPU model: it ranks genres the same way, with lower percentages.
+- Without WebGPU (older browsers, or some laptops), each analysis takes several seconds on the CPU.
+- Cross-origin isolation uses `credentialless`, which Chromium browsers support. Other browsers fall back to a single CPU thread.
 - Not yet tested with loud, distorted concert audio.
 - Only tested in Chromium browsers so far.
 

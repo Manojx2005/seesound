@@ -2,7 +2,7 @@ import { FAMILIES, GENRE_LABELS, MUSIC_LABEL, familyOf } from './taxonomy.js';
 
 export const DEFAULT_THRESHOLDS = Object.freeze({
   music: 0.3, // below this "Music" probability we say no music is playing
-  genre: 0.08, // below this top-genre probability we call the genre unclear
+  genre: 0.05, // below this top-genre probability we call the genre unclear (the 4-bit GPU model scores lower)
 });
 
 export const sigmoid = (x) => 1 / (1 + Math.exp(-x));

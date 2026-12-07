@@ -1,7 +1,7 @@
 import { displayName, familyOf } from '../genre/taxonomy.js';
+import { levelReadout } from '../ui/copy.js';
 
 const TOP_GENRES_SHOWN = 6;
-const LEVEL_GAIN = 4; // mic RMS is usually small; scale it so the meter moves
 const clamp01 = (value) => Math.min(1, Math.max(0, value));
 const percent = (value) => `${Math.round(value * 100)}%`;
 
@@ -13,13 +13,16 @@ function Bar({ value, className = '' }) {
   );
 }
 
-export function Meters({ level, music }) {
+export function Meters({ level, gainDb, music }) {
+  const input = levelReadout(level, gainDb);
   return (
     <div className="meters">
       <div className="meter">
         <span>Input level</span>
-        <Bar value={level * LEVEL_GAIN} />
+        <Bar value={input.fraction} />
+        <b>{input.text}</b>
       </div>
+      {input.hint && <p className="meter-hint" role="status">{input.hint}</p>}
       <div className="meter">
         <span>Is it music?</span>
         <Bar value={music ?? 0} className="music" />

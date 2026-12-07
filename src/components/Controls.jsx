@@ -12,7 +12,19 @@ function Player({ element }) {
   return <div ref={slot} className="player-slot" />;
 }
 
-export function Controls({ isReady, isActive, player, onMicrophone, onFile, onStop }) {
+function MicPicker({ inputs, inputId, onChooseInput }) {
+  return (
+    <label className="mic-select">
+      <span>Microphone</span>
+      <select value={inputId ?? ''} onChange={(event) => onChooseInput(event.target.value)}>
+        <option value="">System default</option>
+        {inputs.map((input) => <option key={input.id} value={input.id}>{input.label}</option>)}
+      </select>
+    </label>
+  );
+}
+
+export function Controls({ isReady, isActive, player, inputs = [], inputId = null, onChooseInput = () => {}, onMicrophone, onFile, onStop }) {
   const handleFile = (event) => {
     const [file] = event.target.files;
     event.target.value = ''; // let the same file be picked again
@@ -31,6 +43,7 @@ export function Controls({ isReady, isActive, player, onMicrophone, onFile, onSt
         </label>
         {isActive && <button className="btn ghost" type="button" onClick={onStop}>Stop</button>}
       </div>
+      {inputs.length > 0 && <MicPicker inputs={inputs} inputId={inputId} onChooseInput={onChooseInput} />}
       <Player element={player} />
     </>
   );

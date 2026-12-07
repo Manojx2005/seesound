@@ -1,4 +1,5 @@
 // Pure helpers that turn app state into what the screen says and shows.
+import { DEFAULT_LOUDNESS } from '../audio/loudness.js';
 import { displayName } from '../genre/taxonomy.js';
 
 const toMb = (bytes) => (bytes / 1e6).toFixed(0);
@@ -33,8 +34,8 @@ export function statusLine(model, session) {
   }
 }
 
-/** The big headline and the line under it. */
-export function headline(summary, session) {
+/** The big headline and the line under it. japan (optional) adds "Japanese · <style>" when likely. */
+export function headline(summary, session, japan = null) {
   if (!summary) {
     if (session.status === 'listening' || session.status === 'silent') {
       const what = session.source === 'microphone' ? 'live sound' : `“${session.source}”`;
@@ -49,7 +50,26 @@ export function headline(summary, session) {
     return { title: 'Hard to tell', subtitle: 'It’s music, but no genre stands out yet.', color: null };
   }
   const names = summary.genres.slice(0, 3).map((g) => displayName(g.label));
-  return { title: summary.topFamily.name, subtitle: names.join(' · '), color: summary.topFamily.color };
+  const parts = japan?.isJapanese && japan.top ? [`Japanese · ${japan.top.label}`, ...names.slice(0, 2)] : names;
+  return { title: summary.topFamily.name, subtitle: parts.join(' · '), color: summary.topFamily.color };
+}
+
+const METER_FLOOR_DB = -80;
+const QUIET_DB = -45;
+
+/**
+ * Input meter: bar fraction on a -80..0 dBFS scale, a dB readout, and a hint
+ * when the input is quiet. level = RMS (0–1); gainDb = boost applied last analysis.
+ */
+export function levelReadout(level, gainDb = 0, maxGainDb = DEFAULT_LOUDNESS.maxGainDb) {
+  const db = level > 0 ? 20 * Math.log10(level) : -Infinity;
+  const fraction = Number.isFinite(db) ? Math.min(1, Math.max(0, (db - METER_FLOOR_DB) / -METER_FLOOR_DB)) : 0;
+  const text = Number.isFinite(db) && db > METER_FLOOR_DB ? `${Math.round(db)} dB` : '–';
+  let hint = null;
+  if (gainDb >= maxGainDb) hint = 'Very quiet: move the mic closer or turn up its gain.';
+  else if (gainDb > 6) hint = `Quiet input, boosted +${Math.round(gainDb)} dB for analysis.`;
+  else if (Number.isFinite(db) && db < QUIET_DB && db > METER_FLOOR_DB) hint = 'Quiet input: it will be boosted for analysis.';
+  return { fraction, text, hint };
 }
 
 /**

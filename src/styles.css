@@ -149,3 +149,25 @@ body {
   .blob, .family, .fill, .progress-fill { transition: none; }
   .status[data-tone="live"]::before { animation: none; }
 }
+
+.mic-select { display: grid; gap: 6px; margin-top: 14px; font-size: 14px; color: var(--mute); }
+.mic-select select {
+  font: 500 15px/1.2 "Instrument Sans", sans-serif;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--ink);
+  width: 100%;
+}
+.mic-select select:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.mic-select option { background: #1b1821; color: var(--ink); }
+.meter-hint { margin: -2px 0 0; font-size: 13px; color: #ffc21a; }
+
+.japan .meter { margin-top: 2px; }
+.japan-fill { background: #ff4d6d; transition-duration: 600ms; }
+.empty-note { color: var(--mute); font-size: 14px; margin: 0; }
+.styles { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }
+.styles li { display: flex; justify-content: space-between; gap: 12px; font-size: 15px; }
+.styles b { font-weight: 600; font-variant-numeric: tabular-nums; }
