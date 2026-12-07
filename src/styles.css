@@ -59,7 +59,11 @@ body {
   max-width: 1400px;
   margin: 0 auto;
   min-height: calc(100% - 60px);
-  align-items: center;
+  /* Top-aligned: centring the headline against the panel made it jump whenever the panel changed height. */
+  align-items: start;
+}
+@media (min-width: 861px) {
+  .stage { position: sticky; top: clamp(24px, 8vh, 96px); }
 }
 
 .status { color: var(--mute); margin: 0 0 12px; font-weight: 500; }
@@ -81,7 +85,8 @@ body {
   margin: 0;
   transition: color var(--slow) var(--ease);
 }
-.subgenre { font-size: clamp(18px, 2vw, 22px); color: var(--mute); margin: 18px 0 0; max-width: 34ch; }
+/* Always two lines tall, so a subtitle that wraps differently never moves what is below it. */
+.subgenre { font-size: clamp(18px, 2vw, 22px); color: var(--mute); margin: 18px 0 0; max-width: 34ch; min-height: 3em; }
 
 .progress { margin-top: 28px; height: 4px; max-width: 420px; background: var(--line); border-radius: 4px; overflow: hidden; }
 .progress-fill { height: 100%; width: 100%; background: var(--ink); transform-origin: left; transform: scaleX(0); transition: transform 300ms linear; }
@@ -119,8 +124,10 @@ body {
 .player-slot audio { width: 100%; margin-top: 14px; }
 
 .meters { display: grid; gap: 10px; margin: 22px 0 6px; }
-.meter { display: grid; grid-template-columns: 96px minmax(0, 1fr) 40px; align-items: center; gap: 10px; font-size: 14px; color: var(--mute); }
-.meter b { color: var(--ink); font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+/* The value column fits the widest readout ("−80 dB") on one line: a 40 px column wrapped "−12 dB" onto two lines
+   whenever the level crossed −10 dB, making the whole panel jump several times a second. */
+.meter { display: grid; grid-template-columns: 96px minmax(0, 1fr) 60px; align-items: center; gap: 10px; font-size: 14px; color: var(--mute); }
+.meter b { color: var(--ink); font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .track { height: 6px; background: var(--line); border-radius: 6px; overflow: hidden; }
 .fill { height: 100%; width: 100%; background: var(--mute); transform-origin: left; transform: scaleX(0); transition: transform 120ms linear; }
 .fill.music { background: var(--ink); transition-duration: 600ms; }
