@@ -26,6 +26,8 @@ Chromesthesia is a form of synesthesia where sounds produce colours. SeeSound li
 ## What works today
 
 - **Live genre detection.** Listens through the microphone with the browser's voice processing turned off, or to an audio file you pick. The first result appears about 3 s after you start, and it updates about every second on a GPU.
+- **Detailed styles with MAEST.** A music-specific model trained on Discogs scores **400 styles** (House, Acid, Boom Bap, Shoegaze, J-pop, City Pop, Kayōkyoku…) over the last 30 s of audio. The quick AudioSet model answers within about 3 s; MAEST then refines the answer in the background about every 10–15 s.
+- **Steady display.** The headline only changes when a new answer has held for 2.5 s. List rows swap only when one style clearly overtakes another. "Japanese" switches on at 55% and off below 40%. Scores are smoothed over time, not per update.
 - **Japanese music detection.** An "Is it Japanese?" score and the likely style: J-pop, anime song, idol pop, J-rock, city pop, Vocaloid, enka, traditional (hōgaku) or taiko. *Not yet measured on real Japanese songs.* See `data/README.md` §8.1.
 - **Quiet and external microphones.** Pick any input, such as a USB or interface mic. Quiet audio is boosted by up to +45 dB before analysis, and still works down to about −65 dBFS. Interfaces that put the mic on only one channel are handled. The level meter shows dB and how much boost was applied.
 - **50 genres in 10 families.** Pop, Rock, Hip hop & R&B, Electronic, Ambient, Jazz & Blues, Classical, Country & Folk, World, and Vocal & Spiritual.
@@ -44,7 +46,7 @@ npm install
 npm run dev          # open http://localhost:5173
 ```
 
-The first launch downloads the models: about 51 MB on a computer with WebGPU, or 91 MB otherwise, plus 34 MB for Japanese-style detection. After that the browser caches them.
+The first launch downloads the models: about 51 MB on a computer with WebGPU, or 91 MB otherwise, then 34 MB for Japanese-style detection and 92 MB for MAEST's detailed styles. Everything works while the later models are still downloading. After that the browser caches them.
 
 | Command | What it does |
 |---|---|
@@ -78,6 +80,8 @@ The first launch downloads the models: about 51 MB on a computer with WebGPU, or
                         Japanese-style scores ─► smoothing ─────────────────────────► summary ─► React UI
 ```
 
+- **MAEST** ([MTG-UPF](https://huggingface.co/mtg-upf/discogs-maest-30s-pw-73e-ts), 8-bit ONNX copy `Xenova/discogs-maest-30s-pw-73e-ts`) runs in its own worker (`src/model/deep.worker.js`). transformers.js has no MAEST preprocessing, so `src/maest/features.js` reimplements it: Hann window, 512-point FFT, hop 256, 96 Slaney mel bands, log10(1 + 10000·x), padded to 30 s. It is tested against a direct DFT and the mel maths. On a synthetic 128 BPM acid-style loop it answers House 59%, Acid 34%, Techno 30%; the AudioSet model only says "Electronic music" 13%.
+- **How the models combine** (`src/ui/display.js`): AudioSet decides "is it music?" and gives the first genre; MAEST's genre and styles replace it once its top style reaches 15%; CLAP and MAEST's J-pop, City Pop and Kayōkyoku scores are combined into the Japanese verdict.
 - **Speed:** the dev and preview servers send cross-origin isolation headers (COOP/COEP), so the CPU model can use several threads. With WebGPU the genre model runs on the graphics card instead (about 0.7 s per analysis on an integrated GPU, against about 5.6 s on the CPU). If the GPU path fails, it falls back to the CPU automatically.
 - **Japanese styles:** [CLAP](https://huggingface.co/laion/clap-htsat-unfused) matches audio against text. Each style (and some contrasting non-Japanese styles) is described in words in `src/style/styles.js`. Their text embeddings are computed once (`npm run build:styles`), so the browser only loads CLAP's 34 MB audio model.
 - **Model:** the [Audio Spectrogram Transformer](https://huggingface.co/MIT/ast-finetuned-audioset-10-10-0.4593) trained on AudioSet. It runs through [transformers.js](https://huggingface.co/docs/transformers.js) using the 8-bit copy at `Xenova/ast-finetuned-audioset-10-10-0.4593`.
@@ -172,9 +176,18 @@ The full plan is in `docs/plan.html` and the day-1 checklists are in `docs/week1
 - **Ask for consent before any interview or recording.** Keep personal data out of the repo.
 - **The camera and mic stay on the device.** Nothing is uploaded, and by default nothing is recorded.
 
+## Licences of the models
+
+| Model | Licence | Use |
+|---|---|---|
+| AST (AudioSet) | BSD-3-Clause | quick genres, music check |
+| CLAP (LAION) | Apache-2.0 | Japanese styles |
+| **MAEST (MTG-UPF)** | **CC BY-NC-SA 4.0** | detailed styles: **non-commercial use only**. Fine for this prototype, but it would need replacing or licensing before any commercial release |
+
 ## Known limits
 
 - AudioSet's genre labels come from YouTube and lean towards Western music, so some genres will be confused. The baseline evaluation will measure how much.
+- MAEST takes about 10–15 s per analysis in the browser (it runs on the CPU, over 30 s of audio), so detailed styles lag a song change by up to about 30 s. The quick genre reacts within a few seconds.
 - Japanese-style detection relies on text descriptions and **hasn't been measured on real Japanese recordings yet**. Expect mistakes, especially between J-pop, K-pop and Western pop.
 - The 4-bit GPU model is less confident than the 8-bit CPU model: it ranks genres the same way, with lower percentages.
 - Without WebGPU (older browsers, or some laptops), each analysis takes several seconds on the CPU.

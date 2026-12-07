@@ -171,3 +171,4 @@ body {
 .styles { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }
 .styles li { display: flex; justify-content: space-between; gap: 12px; font-size: 15px; }
 .styles b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.deep-note { margin-top: 10px; }

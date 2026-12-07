@@ -3,10 +3,11 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { Aura } from '../src/components/Aura.jsx';
 import { Controls } from '../src/components/Controls.jsx';
-import { GenreList, Meters } from '../src/components/Scores.jsx';
+import { DeepNote, GenreList, Meters } from '../src/components/Scores.jsx';
 import { Stage } from '../src/components/Stage.jsx';
 import { FAMILIES } from '../src/genre/taxonomy.js';
 import { summarize } from '../src/genre/scoring.js';
+import { genreRows, headlineCandidate } from '../src/ui/display.js';
 
 afterEach(cleanup);
 
@@ -15,13 +16,13 @@ const listening = { status: 'listening', source: 'microphone', error: null };
 
 describe('Stage', () => {
   test('shows the detected family and a live status', () => {
-    render(<Stage model={ready} session={listening} summary={summarize({ Music: 0.9, Jazz: 0.5 })} />);
+    render(<Stage model={ready} session={listening} shown={headlineCandidate({ summary: summarize({ Music: 0.9, Jazz: 0.5 }), session: listening })} />);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Jazz & Blues');
     expect(screen.getByRole('status').dataset.tone).toBe('live');
   });
 
   test('shows a progress bar while the model downloads', () => {
-    const { container } = render(<Stage model={{ status: 'loading', loaded: 1, total: 2 }} session={{ status: 'idle' }} summary={null} />);
+    const { container } = render(<Stage model={{ status: 'loading', loaded: 1, total: 2 }} session={{ status: 'idle' }} shown={null} />);
     expect(container.querySelector('.progress-fill').style.transform).toBe('scaleX(0.5)');
   });
 });
@@ -58,9 +59,9 @@ describe('Controls', () => {
 
 describe('scores', () => {
   test('GenreList shows a hint before results, then ranked rows', () => {
-    const { rerender } = render(<GenreList genres={undefined} />);
+    const { rerender } = render(<GenreList rows={undefined} />);
     expect(screen.getByText(/Scores appear/)).toBeTruthy();
-    rerender(<GenreList genres={summarize({ Music: 0.9, Techno: 0.6, Jazz: 0.2 }).genres} />);
+    rerender(<GenreList rows={genreRows(summarize({ Music: 0.9, Techno: 0.6, Jazz: 0.2 }), null)} />);
     const rows = screen.getAllByRole('listitem');
     expect(rows[0].textContent).toContain('Techno');
     expect(rows[0].textContent).toContain('60%');
@@ -86,5 +87,26 @@ describe('Aura', () => {
   test('is dark with no results', () => {
     const { container } = render(<Aura families={undefined} />);
     expect([...container.querySelectorAll('.blob')].every((b) => b.style.opacity === '0')).toBe(true);
+  });
+});
+
+describe('GenreList with MAEST styles and DeepNote', () => {
+  test('titles the list "Styles heard" for detailed rows', () => {
+    render(<GenreList rows={[{ label: 'Electronic---House', name: 'House', group: 'Electronic', color: '#00c8ff', score: 0.59 }]} isDetailed />);
+    expect(screen.getByRole('heading', { name: 'Styles heard' })).toBeTruthy();
+    expect(screen.getByRole('listitem').textContent).toBe('HouseElectronic59%');
+  });
+
+  test('DeepNote explains loading, failure, and hides when ready', () => {
+    const { rerender, container } = render(<DeepNote status={{ status: 'waiting', loaded: 0, total: 0 }} />);
+    expect(container.textContent).toMatch(/load after the main model/);
+    rerender(<DeepNote status={{ status: 'loading', loaded: 40e6, total: 92e6 }} />);
+    expect(container.textContent).toMatch(/40 of 92 MB/);
+    rerender(<DeepNote status={{ status: 'loading', loaded: 0, total: 0 }} />);
+    expect(container.textContent).toBe('Loading detailed styles (MAEST)…');
+    rerender(<DeepNote status={{ status: 'error' }} />);
+    expect(container.textContent).toMatch(/couldn’t load/);
+    rerender(<DeepNote status={{ status: 'ready' }} />);
+    expect(container.textContent).toBe('');
   });
 });

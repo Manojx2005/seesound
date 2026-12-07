@@ -1,20 +1,27 @@
 import { Aura } from './components/Aura.jsx';
 import { Controls } from './components/Controls.jsx';
 import { JapanCard } from './components/JapanCard.jsx';
-import { GenreList, Meters } from './components/Scores.jsx';
+import { DeepNote, GenreList, Meters } from './components/Scores.jsx';
 import { Stage } from './components/Stage.jsx';
 import { useGenreListener } from './hooks/useGenreListener.js';
 
+function footText(model, display) {
+  const parts = [`Quick genres: AST (AudioSet)${model.runtime ? ` on ${model.runtime}` : ''}`];
+  if (display?.ms) parts.push(`${Math.round(display.ms)} ms`);
+  if (display?.deepMs) parts.push(`detailed styles: MAEST (Discogs) ${Math.round(display.deepMs)} ms`);
+  parts.push('runs in your browser; audio never leaves your device');
+  return parts.join(' · ');
+}
+
 export default function App() {
   const {
-    model, styleStatus, session, analysis, level, player, inputs, inputId, chooseInput, startMicrophone, startFile, stop,
+    model, deepStatus, styleStatus, session, display, level, player, inputs, inputId, chooseInput, startMicrophone, startFile, stop,
   } = useGenreListener();
-  const summary = analysis?.summary ?? null;
   const isActive = ['starting', 'listening', 'silent'].includes(session.status);
 
   return (
     <>
-      <Aura families={summary?.families} />
+      <Aura families={display?.aura} />
 
       <header className="top">
         <div className="brand">SeeSound</div>
@@ -22,7 +29,7 @@ export default function App() {
       </header>
 
       <main className="layout">
-        <Stage model={model} session={session} summary={summary} japan={analysis?.japan} />
+        <Stage model={model} session={session} shown={display?.headline ?? null} />
 
         <aside className="panel" aria-label="Controls and scores">
           <Controls
@@ -36,14 +43,11 @@ export default function App() {
             onFile={startFile}
             onStop={stop}
           />
-          <Meters level={level} gainDb={analysis?.gainDb ?? 0} music={summary?.music} />
-          <GenreList genres={summary?.genres} />
-          <JapanCard japan={analysis?.japan ?? null} status={styleStatus} />
-          <p className="foot">
-            Model: AST trained on AudioSet{model.runtime ? ` on ${model.runtime}` : ''}
-            {analysis ? ` · last analysis took ${Math.round(analysis.ms)} ms` : ''}
-            {' · runs in your browser; audio never leaves your device.'}
-          </p>
+          <Meters level={level} gainDb={display?.gainDb ?? 0} music={display?.music} />
+          <GenreList rows={display?.rows} isDetailed={display?.hasDeep} />
+          <DeepNote status={deepStatus} />
+          <JapanCard japanese={display?.japanese ?? null} isJapanese={display?.isJapanese ?? false} status={styleStatus} />
+          <p className="foot">{footText(model, display)}</p>
         </aside>
       </main>
     </>

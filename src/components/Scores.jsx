@@ -1,4 +1,3 @@
-import { displayName, familyOf } from '../genre/taxonomy.js';
 import { levelReadout } from '../ui/copy.js';
 
 const TOP_GENRES_SHOWN = 6;
@@ -32,23 +31,34 @@ export function Meters({ level, gainDb, music }) {
   );
 }
 
-export function GenreList({ genres }) {
+/** rows: [{ label, name, group, color, score }]; isDetailed = rows come from MAEST's 400 styles. */
+export function GenreList({ rows, isDetailed = false }) {
   return (
     <>
-      <h2 className="list-title">Genres heard</h2>
+      <h2 className="list-title">{isDetailed ? 'Styles heard' : 'Genres heard'}</h2>
       <ol className="genres">
-        {!genres && <li className="empty">Scores appear after about 3 seconds of audio.</li>}
-        {genres?.slice(0, TOP_GENRES_SHOWN).map(({ label, score }) => {
-          const family = familyOf(label);
-          return (
-            <li key={label} className="genre" style={{ '--c': family.color }}>
-              <span className="genre-name"><i />{displayName(label)}<small>{family.name}</small></span>
-              <b>{percent(score)}</b>
-              <Bar value={score} />
-            </li>
-          );
-        })}
+        {!rows && <li className="empty">Scores appear about 2 seconds after the music starts.</li>}
+        {rows?.slice(0, TOP_GENRES_SHOWN).map(({ label, name, group, color, score }) => (
+          <li key={label} className="genre" style={{ '--c': color }}>
+            <span className="genre-name"><i />{name}<small>{group}</small></span>
+            <b>{percent(score)}</b>
+            <Bar value={score} />
+          </li>
+        ))}
       </ol>
     </>
   );
+}
+
+/** One line about the detailed-style model (MAEST) while it downloads or if it fails. */
+export function DeepNote({ status }) {
+  if (status.status === 'ready') return null;
+  let text = 'Detailed styles (MAEST, 400 styles) load after the main model.';
+  if (status.status === 'loading') {
+    text = status.total > 1e6
+      ? `Loading detailed styles (MAEST)… ${(status.loaded / 1e6).toFixed(0)} of ${(status.total / 1e6).toFixed(0)} MB`
+      : 'Loading detailed styles (MAEST)…';
+  }
+  if (status.status === 'error') text = 'Detailed styles couldn’t load. The quick genre model still works.';
+  return <p className="empty-note deep-note">{text}</p>;
 }

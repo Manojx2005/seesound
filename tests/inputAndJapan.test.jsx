@@ -85,20 +85,25 @@ describe('Controls microphone picker', () => {
 
 describe('JapanCard', () => {
   test('shows loading and error notes before results', () => {
-    const { rerender } = render(<JapanCard japan={null} status="loading" />);
+    const { rerender } = render(<JapanCard japanese={null} isJapanese={false} status="loading" />);
     expect(screen.getByText(/Loading the Japanese-style model/)).toBeTruthy();
-    rerender(<JapanCard japan={null} status="error" />);
+    rerender(<JapanCard japanese={null} isJapanese={false} status="error" />);
     expect(screen.getByText(/couldn’t load/)).toBeTruthy();
-    rerender(<JapanCard japan={null} status="ready" />);
+    rerender(<JapanCard japanese={null} isJapanese={false} status="ready" />);
     expect(screen.getByText(/Appears with the genre scores/)).toBeTruthy();
   });
 
   test('lists the top 3 styles only when the music is likely Japanese', () => {
-    const { rerender } = render(<JapanCard japan={japan(0.8)} status="ready" />);
+    const { rerender } = render(<JapanCard japanese={japan(0.8)} isJapanese status="ready" />);
     expect(screen.getByText('80%')).toBeTruthy();
     expect(screen.getAllByRole('listitem')).toHaveLength(3);
     expect(screen.getAllByRole('listitem')[0].textContent).toBe('Anime song60%');
-    rerender(<JapanCard japan={japan(0.2)} status="ready" />);
+    rerender(<JapanCard japanese={japan(0.2)} isJapanese={false} status="ready" />);
     expect(screen.queryAllByRole('listitem')).toHaveLength(0);
+  });
+
+  test('shows the MAEST style with its source when MAEST found it', () => {
+    render(<JapanCard japanese={{ japanese: 0.6, top: { id: 'maest', label: 'City Pop' }, ranked: [], source: 'MAEST' }} isJapanese status="ready" />);
+    expect(screen.getByRole('listitem').textContent).toBe('City PopMAEST');
   });
 });

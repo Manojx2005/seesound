@@ -1,0 +1,72 @@
+import { describe, expect, test } from 'vitest';
+import { summarize } from '../src/genre/scoring.js';
+import { summarizeMaest } from '../src/maest/styles.js';
+import { auraFamilies, fuseJapanese, genreRows, headlineCandidate } from '../src/ui/display.js';
+
+const session = { status: 'listening', source: 'microphone' };
+const ast = summarize({ Music: 0.9, 'Electronic music': 0.3, Techno: 0.2, 'Pop music': 0.1 });
+const deep = summarizeMaest({ 'Electronic---Techno': 0.6, 'Electronic---Minimal': 0.3, 'Pop---J-pop': 0.25 });
+const clap = { japanese: 0.3, top: { id: 'anime', label: 'Anime song' }, ranked: [] };
+
+describe('fuseJapanese', () => {
+  test('returns null when no model has spoken', () => {
+    expect(fuseJapanese(null, null)).toBeNull();
+    expect(fuseJapanese(null, summarizeMaest({ 'Rock---Punk': 0.5 }))).toBeNull();
+  });
+
+  test('takes the stronger of CLAP and scaled MAEST, with that model\'s label', () => {
+    const fused = fuseJapanese(clap, deep);
+    expect(fused.japanese).toBeCloseTo(0.625);
+    expect(fused).toMatchObject({ source: 'MAEST', top: { label: 'J-pop' } });
+    expect(fuseJapanese({ ...clap, japanese: 0.9 }, deep)).toMatchObject({ source: 'CLAP', top: { label: 'Anime song' } });
+    expect(fuseJapanese(clap, null)).toMatchObject({ japanese: 0.3, source: 'CLAP' });
+  });
+});
+
+describe('headlineCandidate', () => {
+  test('uses the plain states before music is clear', () => {
+    expect(headlineCandidate({ summary: null, session })).toMatchObject({ key: 'state:listening', title: 'Listening…' });
+    expect(headlineCandidate({ summary: summarize({ Music: 0.1 }), session })).toMatchObject({ key: 'state:no-music', title: 'No music yet' });
+  });
+
+  test('uses AST until MAEST is confident, then MAEST', () => {
+    expect(headlineCandidate({ summary: ast, session, deep: null })).toMatchObject({ title: 'Electronic', subtitle: 'Electronic · Techno' });
+    const weak = summarizeMaest({ 'Rock---Punk': 0.1 });
+    expect(headlineCandidate({ summary: ast, session, deep: weak }).key).toMatch(/^ast:/);
+    expect(headlineCandidate({ summary: ast, session, deep })).toMatchObject({ title: 'Electronic', subtitle: 'Techno · Minimal' });
+  });
+
+  test('adds the Japanese style when it is switched on', () => {
+    const japanese = fuseJapanese(clap, deep);
+    const h = headlineCandidate({ summary: ast, session, deep, japanese, isJapanese: true });
+    expect(h.subtitle).toBe('Japanese · J-pop · Techno · Minimal'); // J-pop is not repeated from the style list
+    expect(h.key).toContain('Japanese · J-pop');
+    const astOnly = headlineCandidate({ summary: ast, session, deep: null, japanese: { top: { label: 'Enka' } }, isJapanese: true });
+    expect(astOnly.subtitle.startsWith('Japanese · Enka')).toBe(true);
+  });
+});
+
+describe('headline order', () => {
+  test('follows the steady list order and puts unknown labels last', () => {
+    const order = ['Electronic---Minimal', 'Electronic---Techno'];
+    expect(headlineCandidate({ summary: ast, session, deep, order }).subtitle).toBe('Minimal · Techno');
+    const astOrdered = headlineCandidate({ summary: ast, session, deep: null, order: ['Techno', 'Electronic music'] });
+    expect(astOrdered.subtitle).toBe('Techno · Electronic');
+    expect(astOrdered.key).toBe('ast:electronic|Techno · Electronic');
+  });
+});
+
+describe('genreRows and auraFamilies', () => {
+  test('list MAEST styles when available, AST genres otherwise', () => {
+    expect(genreRows(ast, null)[0]).toMatchObject({ name: 'Electronic', group: 'Electronic' });
+    expect(genreRows(ast, deep)[0]).toMatchObject({ name: 'Techno', group: 'Electronic', score: 0.6 });
+    expect(genreRows(null, null)).toEqual([]);
+  });
+
+  test('aura uses MAEST genre families when available', () => {
+    expect(auraFamilies(ast, null)).toBe(ast.families);
+    const fams = auraFamilies(ast, deep);
+    expect(fams.map((f) => f.id)).toEqual(['electronic', 'pop']);
+    expect(fams[0].score).toBe(0.6);
+  });
+});
