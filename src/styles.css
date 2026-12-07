@@ -163,7 +163,8 @@ body {
 }
 .mic-select select:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .mic-select option { background: #1b1821; color: var(--ink); }
-.meter-hint { margin: -2px 0 0; font-size: 13px; color: #ffc21a; }
+/* One fixed line, always present: a hint appearing or changing length must never move the page. */
+.meter-hint { margin: -2px 0 0; font-size: 13px; line-height: 18px; height: 18px; color: #ffc21a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .japan .meter { margin-top: 2px; }
 .japan-fill { background: #ff4d6d; transition-duration: 600ms; }
@@ -192,7 +193,7 @@ body {
 .toggle input { width: 18px; height: 18px; accent-color: var(--ink); }
 .song-row { display: flex; gap: 12px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
 .btn.small { min-height: 36px; font-size: 14px; padding: 0 14px; }
-.song-status { margin: 0; font-size: 14px; color: var(--mute); min-width: 0; flex: 1; }
+.song-status { margin: 0; font-size: 14px; line-height: 19px; height: 38px; overflow: hidden; color: var(--mute); min-width: 0; flex: 1; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .song-status.is-error { color: #ff8c7a; }
 
 .song-source { color: var(--mute); }

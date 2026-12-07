@@ -12,8 +12,8 @@ function Bar({ value, className = '' }) {
   );
 }
 
-export function Meters({ level, gainDb, music }) {
-  const input = levelReadout(level, gainDb);
+export function Meters({ level, gainDb, isBoosted = false, music }) {
+  const input = levelReadout(level, gainDb, isBoosted);
   return (
     <div className="meters">
       <div className="meter">
@@ -21,7 +21,7 @@ export function Meters({ level, gainDb, music }) {
         <Bar value={input.fraction} />
         <b>{input.text}</b>
       </div>
-      {input.hint && <p className="meter-hint" role="status">{input.hint}</p>}
+      <p className="meter-hint" role="status">{input.hint ?? ''}</p>
       <div className="meter">
         <span>Is it music?</span>
         <Bar value={music ?? 0} className="music" />

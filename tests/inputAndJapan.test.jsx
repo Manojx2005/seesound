@@ -36,9 +36,10 @@ describe('levelReadout', () => {
     expect(levelReadout(0)).toEqual({ fraction: 0, text: '–', hint: null });
   });
 
-  test('explains quiet input and how much it was boosted', () => {
-    expect(levelReadout(0.003).hint).toMatch(/will be boosted/);
-    expect(levelReadout(0.003, 24).hint).toBe('Quiet input, boosted +24 dB for analysis.');
+  test('explains boosting only when the steady flag says so', () => {
+    expect(levelReadout(0.003).hint).toBeNull();
+    expect(levelReadout(0.003, 24, false).hint).toBeNull();
+    expect(levelReadout(0.003, 24, true).hint).toBe('Quiet input, boosted +24 dB for analysis.');
     expect(levelReadout(0.0005, 45).hint).toMatch(/move the mic closer/);
   });
 });
@@ -59,9 +60,11 @@ describe('headline with Japanese styles', () => {
 
 describe('Meters', () => {
   test('shows the dB value and a quiet-input hint', () => {
-    render(<Meters level={0.003} gainDb={24} music={0.5} />);
+    const { rerender } = render(<Meters level={0.003} gainDb={24} isBoosted music={0.5} />);
     expect(screen.getByText('-50 dB')).toBeTruthy();
     expect(screen.getByRole('status').textContent).toMatch(/\+24 dB/);
+    rerender(<Meters level={0.3} gainDb={0} music={0.5} />);
+    expect(screen.getByRole('status').textContent).toBe(''); // the row stays, empty, so nothing below moves
   });
 });
 

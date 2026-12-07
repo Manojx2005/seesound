@@ -55,20 +55,19 @@ export function headline(summary, session, japan = null) {
 }
 
 const METER_FLOOR_DB = -80;
-const QUIET_DB = -45;
 
 /**
  * Input meter: bar fraction on a -80..0 dBFS scale, a dB readout, and a hint
- * when the input is quiet. level = RMS (0–1); gainDb = boost applied last analysis.
+ * about boosting. level = RMS (0–1); gainDb = boost applied by the last analysis;
+ * isBoosted = steady on/off flag (with hysteresis) so the hint doesn't flicker.
  */
-export function levelReadout(level, gainDb = 0, maxGainDb = DEFAULT_LOUDNESS.maxGainDb) {
+export function levelReadout(level, gainDb = 0, isBoosted = false, maxGainDb = DEFAULT_LOUDNESS.maxGainDb) {
   const db = level > 0 ? 20 * Math.log10(level) : -Infinity;
   const fraction = Number.isFinite(db) ? Math.min(1, Math.max(0, (db - METER_FLOOR_DB) / -METER_FLOOR_DB)) : 0;
   const text = Number.isFinite(db) && db > METER_FLOOR_DB ? `${Math.round(db)} dB` : '–';
   let hint = null;
   if (gainDb >= maxGainDb) hint = 'Very quiet: move the mic closer or turn up its gain.';
-  else if (gainDb > 6) hint = `Quiet input, boosted +${Math.round(gainDb)} dB for analysis.`;
-  else if (Number.isFinite(db) && db < QUIET_DB && db > METER_FLOOR_DB) hint = 'Quiet input: it will be boosted for analysis.';
+  else if (isBoosted) hint = `Quiet input, boosted +${Math.round(gainDb)} dB for analysis.`;
   return { fraction, text, hint };
 }
 

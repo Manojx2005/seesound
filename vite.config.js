@@ -1,5 +1,6 @@
 import react from '@vitejs/plugin-react';
 import { defineConfig, loadEnv } from 'vite';
+import { checklistPlugin } from './server/checklistPlugin.js';
 import { identifyPlugin } from './server/identifyPlugin.js';
 
 // Cross-origin isolation lets the model run on several CPU threads (SharedArrayBuffer).
@@ -14,7 +15,7 @@ export default defineConfig(({ mode }) => {
   // (only VITE_-prefixed variables reach the browser).
   const env = loadEnv(mode, process.cwd(), '');
   return {
-    plugins: [react(), identifyPlugin({ token: env.AUDD_API_TOKEN ?? '', acoustidKey: env.ACOUSTID_CLIENT_KEY ?? '' })],
+    plugins: [react(), checklistPlugin(), identifyPlugin({ token: env.AUDD_API_TOKEN ?? '', acoustidKey: env.ACOUSTID_CLIENT_KEY ?? '' })],
     server: { headers: ISOLATION_HEADERS },
     preview: { headers: ISOLATION_HEADERS },
     worker: { format: 'es' },
