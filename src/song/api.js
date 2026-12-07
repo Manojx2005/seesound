@@ -3,7 +3,7 @@ import { encodeWav } from './wav.js';
 
 export const ITUNES_URL = 'https://itunes.apple.com/search';
 
-/** Send a clip to our own server route (/api/identify), which adds the AudD token. */
+/** Send a clip to our own server route (/api/identify), which adds the AudioTag key. */
 export async function identifySamples(samples, sampleRate, fetchImpl = fetch) {
   let response;
   try {

@@ -1,10 +1,10 @@
 // Vite plugin with two server routes, so API keys stay server-side (.env.local):
-//   POST /api/identify  (WAV clip)              → AudD          (AUDD_API_TOKEN, optional)
+//   POST /api/identify  (WAV clip)              → AudioTag      (AUDIOTAG_API_KEY, free account key)
 //   GET  /api/acoustid                            → { enabled }   (is ACOUSTID_CLIENT_KEY set?)
 //   POST /api/acoustid  ({ fingerprint, duration }) → AcoustID     (ACOUSTID_CLIENT_KEY, required)
 // For a hosted deployment, the same functions can run as serverless functions.
 import { lookupFingerprint, validateLookup } from './acoustid.js';
-import { MAX_CLIP_BYTES, identifyClip, isWav } from './audd.js';
+import { MAX_CLIP_BYTES, identifyClip, isWav } from './audiotag.js';
 
 const MAX_JSON_BYTES = 64 * 1024;
 
@@ -33,11 +33,14 @@ const send = (res, status, body) => {
 };
 
 /** Express-style middleware (exported for tests). */
-export function createIdentifyMiddleware({ token = '', identify = identifyClip, now = Date.now } = {}) {
+export function createIdentifyMiddleware({ key = '', identify = identifyClip, now = Date.now } = {}) {
   let lastRequestAt = 0;
   return async function identifyMiddleware(req, res, next) {
     if (req.url !== '/api/identify') return next();
     if (req.method !== 'POST') return send(res, 405, { status: 'error', error: { message: 'Use POST.' } });
+    if (!key) {
+      return send(res, 503, { status: 'error', error: { code: 'key', message: 'Add a free AUDIOTAG_API_KEY to .env.local to identify songs online (see README).' } });
+    }
     if (now() - lastRequestAt < MIN_INTERVAL_MS) {
       return send(res, 429, { status: 'error', error: { message: 'Please wait a few seconds between identifications.' } });
     }
@@ -45,7 +48,7 @@ export function createIdentifyMiddleware({ token = '', identify = identifyClip, 
     try {
       const bytes = await readBody(req, MAX_CLIP_BYTES);
       if (!isWav(bytes)) return send(res, 400, { status: 'error', error: { message: 'Expected a WAV audio clip.' } });
-      return send(res, 200, await identify(bytes, { token }));
+      return send(res, 200, await identify(bytes, { key }));
     } catch (error) {
       const status = error.status ?? 502;
       return send(res, status, { status: 'error', error: { message: status === 413 ? 'Audio clip too large.' : 'Could not reach the recognition service.' } });
@@ -74,8 +77,8 @@ export function createAcoustidMiddleware({ key = '', lookup = lookupFingerprint 
   };
 }
 
-export function identifyPlugin({ token = '', acoustidKey = '' } = {}) {
-  const identify = createIdentifyMiddleware({ token });
+export function identifyPlugin({ audiotagKey = '', acoustidKey = '' } = {}) {
+  const identify = createIdentifyMiddleware({ key: audiotagKey });
   const acoustid = createAcoustidMiddleware({ key: acoustidKey });
   const install = (server) => { server.middlewares.use(identify); server.middlewares.use(acoustid); };
   return { name: 'seesound-identify', configureServer: install, configurePreviewServer: install };

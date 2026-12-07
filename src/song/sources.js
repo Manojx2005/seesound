@@ -3,7 +3,7 @@
 import { lookupItunes } from './api.js';
 import { chromaprintOf } from './chromaprint.js';
 
-export const SOURCES = Object.freeze({ library: 'Your library', acoustid: 'AcoustID', audd: 'AudD' });
+export const SOURCES = Object.freeze({ library: 'Your library', acoustid: 'AcoustID', audiotag: 'AudioTag' });
 
 /** A library match (position = where the clip ENDED in the song) → hit. */
 export function libraryHit(result, clipSeconds, now) {

@@ -16,16 +16,16 @@ const LIBRARY_CLIP_SECONDS = 8;
 const ACOUSTID_RATE = 11025; // Chromaprint works at 11,025 Hz internally
 const readEnabled = () => { try { return localStorage.getItem(ENABLED_KEY) === 'on'; } catch { return false; } };
 const saveEnabled = (on) => { try { localStorage.setItem(ENABLED_KEY, on ? 'on' : 'off'); } catch { /* storage may be blocked */ } };
-const BLOCKING_CODES = new Set([900, 901]); // AudD: invalid token / free limit reached: stop automatic attempts
+const BLOCKING_CODES = new Set(['key', 'quota']); // AudioTag: missing/invalid key or monthly allowance used: stop automatic attempts
 
-// status: 'idle' | 'identifying' | 'candidate' (AudD hit being double-checked) | 'match' | 'no-match' | 'error'
+// status: 'idle' | 'identifying' | 'candidate' (online hit being double-checked) | 'match' | 'no-match' | 'error'
 const initialState = () => ({ status: 'idle', match: null, candidate: null, lyrics: null, error: null, lastAttemptAt: null, noMatchStreak: 0, isBlocked: false });
 
 /**
  * Song identification from three sources, best first:
  * 1. your offline library (landmark fingerprints, on this device),
  * 2. AcoustID for audio files (Chromaprint; needs a free key on the server),
- * 3. AudD online (opt-in: sends 10 s of audio).
+ * 3. AudioTag online (opt-in: sends 12 s of 8 kHz audio).
  * Adds album art, store genre and synced lyrics. getClip(seconds, rate) → { samples, sampleRate } | null.
  * file / player: the audio file being analysed and its <audio> element (null for the mic).
  */
@@ -102,9 +102,9 @@ export function useSongId({ getClip, isListening, sessionKey, library, file = nu
     return () => { cancelled = true; };
   }, [file, player, showMatch]);
 
-  // 3. AudD (online, opt-in). A first hit is a candidate until a second one ~6 s later agrees.
+  // 3. AudioTag (online, opt-in). A first hit is a candidate until a second one ~6 s later names the same song.
   const identify = useCallback(async () => {
-    const clip = getClip(SONG_ID.clipSeconds);
+    const clip = getClip(SONG_ID.clipSeconds, SONG_ID.clipRate);
     if (!clip) {
       setState((s) => ({ ...s, error: { message: `Listen for at least ${SONG_ID.clipSeconds} seconds first.` } }));
       return;
@@ -117,7 +117,7 @@ export function useSongId({ getClip, isListening, sessionKey, library, file = nu
 
     const previous = stateRef.current;
     if (result.status === 'match') {
-      const hit = { song: result.song, source: SOURCES.audd, identifiedAt: Date.now(), clipStartedAt: startedAt - SONG_ID.clipSeconds * 1000 };
+      const hit = { song: result.song, source: SOURCES.audiotag, identifiedAt: Date.now(), clipStartedAt: startedAt - SONG_ID.clipSeconds * 1000 };
       if (confirmsCandidate(previous.candidate, hit) || confirmsCandidate(previous.match, hit)) {
         showMatch(hit, requestId);
         return;
@@ -137,7 +137,7 @@ export function useSongId({ getClip, isListening, sessionKey, library, file = nu
     }
   }, [getClip, showMatch]);
 
-  // Automatic AudD identification while listening (skipped while the library has the song).
+  // Automatic online identification while listening (skipped while the library has the song).
   useEffect(() => {
     if (!enabled || !isListening) return undefined;
     const timer = setInterval(() => {

@@ -40,17 +40,20 @@ export function Lyrics({ match, lyrics, color }) {
 
   if (!lyrics) return null;
   if (lyrics.instrumental) return <p className="lyrics-note">Instrumental: no lyrics.</p>;
-  if (synced.length === 0) {
-    if (lyrics.plain.length === 0) return null;
+  const position = songPosition(match, now);
+  if (synced.length === 0 || position == null) {
+    const untimed = lyrics.plain.length ? lyrics.plain : synced.filter((l) => l.text);
+    if (untimed.length === 0) return null;
+    const note = synced.length === 0
+      ? 'These lyrics aren’t timed, so they can’t follow along.'
+      : 'This song was found without its position, so the lyrics can’t follow along.';
     return (
       <div className="lyrics">
-        <p className="lyrics-note">These lyrics aren’t timed, so they can’t follow along.</p>
-        <p className="lyric">{lyrics.plain[0].text}</p>
+        <p className="lyrics-note">{note}</p>
+        <p className="lyric">{untimed[0].text}</p>
       </div>
     );
   }
-
-  const position = songPosition(match, now);
   const index = position == null ? -1 : lineIndexAt(synced, position);
   const line = (i) => (i >= 0 && i < synced.length ? synced[i].text || '♪' : '');
   return (
@@ -82,7 +85,7 @@ export function SongControls({ songId, isListening }) {
         <input type="checkbox" checked={enabled} onChange={(event) => setEnabled(event.target.checked)} />
         <span>Identify songs online</span>
       </label>
-      <p className="empty-note">Songs in your library and audio files (AcoustID) are recognised without this. Switching it on also sends 10 s of mic audio to AudD, an online recognition service, about once per song. Lyrics come from LRCLIB, album art from Apple Music.</p>
+      <p className="empty-note">Songs in your library and audio files (AcoustID) are recognised without this. Switching it on also sends 12 s of mic audio to AudioTag, a free online recognition service, a couple of times per song. Lyrics come from LRCLIB, album art from Apple Music.</p>
       <div className="song-row">
         <button className="btn ghost small" type="button" onClick={identifyNow} disabled={!isListening || status === 'identifying'}>Identify now</button>
         <p className={`song-status${error ? ' is-error' : ''}`} role="status">{statusText}</p>

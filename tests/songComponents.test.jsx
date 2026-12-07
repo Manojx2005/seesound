@@ -53,6 +53,13 @@ describe('Lyrics', () => {
     expect(now().textContent).toBe('♪'); // empty LRC line = instrumental break
   });
 
+  test('without a song position (AudioTag), shows the lyrics untimed instead of a stuck note', () => {
+    const lyrics = { synced: [{ time: 5, text: '' }, { time: 6, text: 'first words' }], plain: [], instrumental: false };
+    const { container } = render(<Lyrics match={match({ timecode: null })} lyrics={lyrics} />);
+    expect(container.textContent).toMatch(/without its position/);
+    expect(container.textContent).toMatch(/first words/);
+  });
+
   test('shows a note symbol before the first line', () => {
     const lyrics = { synced: [{ time: 100, text: 'later' }], plain: [], instrumental: false };
     const { container } = render(<Lyrics match={match()} lyrics={lyrics} />);
@@ -70,7 +77,7 @@ describe('SongControls', () => {
     expect(s.setEnabled).toHaveBeenCalledWith(true);
     fireEvent.click(screen.getByRole('button', { name: 'Identify now' }));
     expect(s.identifyNow).toHaveBeenCalled();
-    expect(screen.getByText(/10 s of mic audio to AudD/)).toBeTruthy();
+    expect(screen.getByText(/12 s of mic audio to AudioTag/)).toBeTruthy();
   });
 
   test('disables the button when not listening or busy, and shows status, candidate and errors', () => {
