@@ -1,7 +1,8 @@
 // When to (re-)identify the song, and where we are in it. Pure functions.
 
 export const SONG_ID = Object.freeze({
-  clipSeconds: 10, // audio sent per identification
+  clipSeconds: 12, // audio sent per identification (AudioTag: at least 5 s, 15–30 s ideal)
+  clipRate: 8000, // AudioTag's native format: 8 kHz mono WAV (smaller upload, faster answer)
   retryNoMatchMs: 20000, // try again soon after "no match" (maybe the intro was too quiet)…
   maxQuickRetries: 3, // …a few times, then slow down to save the free quota
   slowRetryMs: 60000,

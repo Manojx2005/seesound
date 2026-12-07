@@ -8,7 +8,7 @@ import { summarizeMaest } from '../maest/styles.js';
 import styleEmbeddings from '../style/styleEmbeddings.json';
 import { japaneseSummary, loadStyleVectors, scoreStyles } from '../style/styles.js';
 import { auraFamilies, fuseJapanese, genreRows, headlineCandidate } from '../ui/display.js';
-import { emaAlpha, hysteresis, stableOrder, stickyChoice } from '../ui/stabilize.js';
+import { emaAlpha, hysteresis, meterLevel, stableOrder, stickyChoice } from '../ui/stabilize.js';
 import { useAudioInputs } from './useAudioInputs.js';
 
 const AST_RATE = 16000; // AST and MAEST expect 16 kHz mono
@@ -27,13 +27,14 @@ const SILENCE_DBFS = -68;
 const SILENT_TICKS = 4; // ~1 s of silence before the status says so (avoids flicker between notes)
 const TAU = Object.freeze({ fast: 2500, style: 3500, deep: 6000 }); // smoothing time constants (ms)
 const JAPANESE_SWITCH = Object.freeze({ on: 0.55, off: 0.4 });
+const BOOST_SWITCH = Object.freeze({ on: 9, off: 4 }); // dB of boost before the "quiet input" hint shows / hides
 const ORDER_MARGIN = 0.04; // list rows swap only when one beats the other by 4 points
 
 function newRunState() {
   return {
     fast: null, fastAt: 0, style: null, styleAt: 0, deep: null, deepAt: 0,
     summary: null, japan: null, deepSummary: null,
-    headline: null, rowOrder: [], isJapanese: false, silentTicks: 0, gainDb: 0, ms: null, deepMs: null,
+    headline: null, rowOrder: [], isJapanese: false, isBoosted: false, silentTicks: 0, gainDb: 0, ms: null, deepMs: null,
   };
 }
 
@@ -56,7 +57,7 @@ export function useGenreListener() {
   const live = useRef({
     fastWorker: null, deepWorker: null, engine: null, buffer: null, active: false,
     fastBusy: false, deepBusy: false, isModelReady: false, isStyleReady: false, isDeepReady: false,
-    lastDeepAt: 0, levelFrame: 0, level: 0, run: newRunState(), sessionRef: { status: 'idle', source: null }, deepIntervalMs: DEEP_INTERVAL_MS,
+    lastDeepAt: 0, levelFrame: 0, level: 0, shownLevel: 0, shownAt: 0, run: newRunState(), sessionRef: { status: 'idle', source: null }, deepIntervalMs: DEEP_INTERVAL_MS,
   });
   live.current.sessionRef = session;
 
@@ -69,6 +70,7 @@ export function useGenreListener() {
     const now = performance.now();
     const japanese = fuseJapanese(run.japan, run.deepSummary);
     run.isJapanese = hysteresis(run.isJapanese, japanese?.japanese ?? 0, JAPANESE_SWITCH);
+    run.isBoosted = hysteresis(run.isBoosted, run.gainDb, BOOST_SWITCH);
     const rows = stableOrder(run.rowOrder, genreRows(run.summary, run.deepSummary), ORDER_MARGIN);
     run.rowOrder = rows.map((r) => r.label);
     const candidate = headlineCandidate({
@@ -84,6 +86,7 @@ export function useGenreListener() {
       music: run.summary.music,
       frame: toMusicFrame(now, run.summary),
       gainDb: run.gainDb,
+      isBoosted: run.isBoosted,
       ms: run.ms,
       deepMs: run.deepMs,
       hasDeep: Boolean(run.deepSummary),
@@ -206,9 +209,11 @@ export function useGenreListener() {
         state.buffer.push(chunk);
         state.level = rms(chunk);
         // Coalesce ~20 chunks/s into at most one render per frame.
-        state.levelFrame ||= requestAnimationFrame(() => {
+        state.levelFrame ||= requestAnimationFrame((now) => {
           state.levelFrame = 0;
-          setLevel(state.level);
+          state.shownLevel = meterLevel(state.shownLevel, state.level, now - state.shownAt);
+          state.shownAt = now;
+          setLevel(state.shownLevel);
         });
       },
     });

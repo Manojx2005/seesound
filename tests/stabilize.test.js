@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { HOLD_MS, emaAlpha, hysteresis, stableOrder, stickyChoice } from '../src/ui/stabilize.js';
+import { HOLD_MS, emaAlpha, hysteresis, meterLevel, stableOrder, stickyChoice } from '../src/ui/stabilize.js';
 
 describe('emaAlpha', () => {
   test('grows with elapsed time and is 1 for no history', () => {
@@ -68,5 +68,16 @@ describe('stableOrder', () => {
     const out = stableOrder(['Rock', 'Jazz'], input);
     expect(out.map((i) => i.label)).toEqual(['Jazz']);
     expect(out).not.toBe(input);
+  });
+});
+
+describe('meterLevel', () => {
+  test('rises instantly and falls back smoothly', () => {
+    expect(meterLevel(0.1, 0.5, 16)).toBe(0.5);
+    const after = meterLevel(0.5, 0.01, 100, 350);
+    expect(after).toBeCloseTo(0.5 * Math.exp(-100 / 350));
+    expect(after).toBeGreaterThan(0.3);
+    expect(meterLevel(0.5, 0.01, 10000)).toBe(0.01);
+    expect(meterLevel(0.5, 0.2, -5)).toBe(0.5);
   });
 });

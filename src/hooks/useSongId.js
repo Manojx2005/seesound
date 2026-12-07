@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { decodeFile } from '../audio/decode.js';
 import { LANDMARK_RATE } from '../library/landmark.js';
-import { identifySamples } from '../song/api.js';
+import { DEFAULT_ONLINE, fetchOnlineConfig, identifySamples } from '../song/api.js';
 import { initChromaprint } from '../song/chromaprint.js';
 import { songGenreInfo } from '../song/genres.js';
 import { fetchLyrics } from '../song/lyrics.js';
-import { SONG_ID, confirmsCandidate, hasSongEnded, nextIdentifyAt } from '../song/schedule.js';
+import { confirmsCandidate, hasSongEnded, nextIdentifyAt } from '../song/schedule.js';
 import { SOURCES, acoustidEnabled, enrichSong, identifyWithAcoustid, libraryHit } from '../song/sources.js';
 import chromaprintWasmUrl from 'rusty-chromaprint-wasm/dist/rusty_chromaprint_wasm_bg.wasm?url';
 
@@ -16,16 +16,16 @@ const LIBRARY_CLIP_SECONDS = 8;
 const ACOUSTID_RATE = 11025; // Chromaprint works at 11,025 Hz internally
 const readEnabled = () => { try { return localStorage.getItem(ENABLED_KEY) === 'on'; } catch { return false; } };
 const saveEnabled = (on) => { try { localStorage.setItem(ENABLED_KEY, on ? 'on' : 'off'); } catch { /* storage may be blocked */ } };
-const BLOCKING_CODES = new Set([900, 901]); // AudD: invalid token / free limit reached: stop automatic attempts
+const BLOCKING_CODES = new Set(['key', 'quota']); // missing/invalid key or monthly allowance used: stop automatic attempts
 
-// status: 'idle' | 'identifying' | 'candidate' (AudD hit being double-checked) | 'match' | 'no-match' | 'error'
+// status: 'idle' | 'identifying' | 'candidate' (online hit being double-checked) | 'match' | 'no-match' | 'error'
 const initialState = () => ({ status: 'idle', match: null, candidate: null, lyrics: null, error: null, lastAttemptAt: null, noMatchStreak: 0, isBlocked: false });
 
 /**
  * Song identification from three sources, best first:
  * 1. your offline library (landmark fingerprints, on this device),
  * 2. AcoustID for audio files (Chromaprint; needs a free key on the server),
- * 3. AudD online (opt-in: sends 10 s of audio).
+ * 3. Shazam or AudioTag online, whichever the server has a key for (opt-in: sends a short clip).
  * Adds album art, store genre and synced lyrics. getClip(seconds, rate) → { samples, sampleRate } | null.
  * file / player: the audio file being analysed and its <audio> element (null for the mic).
  */
@@ -37,6 +37,13 @@ export function useSongId({ getClip, isListening, sessionKey, library, file = nu
   const requestRef = useRef(0);
   const libraryCandidate = useRef(null);
   const matchLibrary = library.match; // stable (useCallback), unlike the library object itself
+  const [online, setOnline] = useState(DEFAULT_ONLINE); // the server's recognition service and its clip format
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchOnlineConfig().then((config) => { if (!cancelled) setOnline(config); });
+    return () => { cancelled = true; };
+  }, []);
 
   // A new source means a new song: forget the old one.
   useEffect(() => {
@@ -102,11 +109,12 @@ export function useSongId({ getClip, isListening, sessionKey, library, file = nu
     return () => { cancelled = true; };
   }, [file, player, showMatch]);
 
-  // 3. AudD (online, opt-in). A first hit is a candidate until a second one ~6 s later agrees.
+  // 3. Online (Shazam or AudioTag, opt-in). A first hit is a candidate until a second one ~6 s later names the same song.
   const identify = useCallback(async () => {
-    const clip = getClip(SONG_ID.clipSeconds);
+    const { clipSeconds, clipRate } = online;
+    const clip = getClip(clipSeconds, clipRate);
     if (!clip) {
-      setState((s) => ({ ...s, error: { message: `Listen for at least ${SONG_ID.clipSeconds} seconds first.` } }));
+      setState((s) => ({ ...s, error: { message: `Listen for at least ${clipSeconds} seconds first.` } }));
       return;
     }
     const requestId = ++requestRef.current;
@@ -117,7 +125,7 @@ export function useSongId({ getClip, isListening, sessionKey, library, file = nu
 
     const previous = stateRef.current;
     if (result.status === 'match') {
-      const hit = { song: result.song, source: SOURCES.audd, identifiedAt: Date.now(), clipStartedAt: startedAt - SONG_ID.clipSeconds * 1000 };
+      const hit = { song: result.song, source: online.provider ?? SOURCES.audiotag, identifiedAt: Date.now(), clipStartedAt: startedAt - clipSeconds * 1000 };
       if (confirmsCandidate(previous.candidate, hit) || confirmsCandidate(previous.match, hit)) {
         showMatch(hit, requestId);
         return;
@@ -135,18 +143,18 @@ export function useSongId({ getClip, isListening, sessionKey, library, file = nu
       const code = result.error?.code;
       setState((s) => ({ ...s, status: 'error', error: result.error ?? { message: 'Identification failed.' }, isBlocked: s.isBlocked || BLOCKING_CODES.has(code) }));
     }
-  }, [getClip, showMatch]);
+  }, [getClip, showMatch, online]);
 
-  // Automatic AudD identification while listening (skipped while the library has the song).
+  // Automatic online identification while listening (skipped while the library has the song).
   useEffect(() => {
     if (!enabled || !isListening) return undefined;
     const timer = setInterval(() => {
       if (stateRef.current.match?.source === SOURCES.library) return;
       const at = nextIdentifyAt({ ...stateRef.current, enabled });
-      if (at !== null && Date.now() >= at && getClip(SONG_ID.clipSeconds)) identify();
+      if (at !== null && Date.now() >= at && getClip(online.clipSeconds)) identify();
     }, CHECK_MS);
     return () => clearInterval(timer);
-  }, [enabled, isListening, identify, getClip]);
+  }, [enabled, isListening, identify, getClip, online.clipSeconds]);
 
   const setEnabled = useCallback((on) => {
     saveEnabled(on);
@@ -154,5 +162,5 @@ export function useSongId({ getClip, isListening, sessionKey, library, file = nu
     if (on) setState((s) => ({ ...s, isBlocked: false }));
   }, []);
 
-  return { enabled, setEnabled, identifyNow: identify, ...state };
+  return { enabled, setEnabled, identifyNow: identify, online, ...state };
 }

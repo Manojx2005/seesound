@@ -28,7 +28,12 @@ code{font:13.5px ui-monospace,Consolas,monospace;background:var(--panel);padding
 .pr b{text-align:right;font-variant-numeric:tabular-nums}
 .track{height:10px;border-radius:10px;background:var(--line);overflow:hidden}
 .fill{height:100%;width:100%;transform-origin:left;transform:scaleX(0);transition:transform .5s cubic-bezier(.16,1,.3,1)}
-.sync{font-size:14px;color:var(--mute);min-height:1.5em}
+.sync{font-size:14px;color:var(--mute);min-height:3em}
+.sync.warn{color:light-dark(#9a3412,#fdba74)}
+.who{display:grid;grid-template-columns:110px minmax(0,1fr);gap:12px;align-items:center;font-weight:600}
+.who input{font:16px "Instrument Sans",system-ui,sans-serif;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+.who input:focus-visible{outline:3px solid var(--v);outline-offset:1px}
+.who input.need{border-color:var(--a)}
 .cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(20px,3vw,40px)}
 .col{border-top:6px solid var(--k);padding-top:18px}
 .role{display:flex;justify-content:space-between;gap:12px;align-items:baseline;flex-wrap:wrap}
@@ -73,12 +78,13 @@ code{font:13.5px ui-monospace,Consolas,monospace;background:var(--panel);padding
   <div>
     <h1>Day 1 checklists for Data and UI/UX</h1>
     <p class="lede">Each person has about 7 hours of tasks today, and each task says what "done" means. The numbered "by the end of today" list in each column is what you show at the end-of-day sync.</p>
-    <p class="when">Monday 7 December 2026 · suggested sync at 18:00 · <a href="https://claude.ai/artifact/EP8SQaqYmhrGehQi118FPg">Full project plan</a></p>
+    <p class="when">Monday 7 December 2026 · suggested sync at 18:00 · <a href="plan.html">Full project plan</a></p>
   </div>
   <div class="prog" aria-label="Progress on today's tasks">
     <div class="pr data"><span>Data</span><div class="track"><div class="fill" id="p-data" style="background:var(--v)"></div></div><b id="n-data">0 / 6</b></div>
     <div class="pr ux"><span>UI/UX</span><div class="track"><div class="fill" id="p-ux" style="background:var(--c)"></div></div><b id="n-ux">0 / 6</b></div>
-    <p class="sync" id="sync" role="status">Connecting to the shared checklist…</p>
+    <label class="who" for="who-name"><span>Your name</span><input id="who-name" type="text" maxlength="40" autocomplete="name" placeholder="So the team knows who ticked it"></label>
+    <p class="sync" id="sync" role="status">Loading saved progress…</p>
   </div>
 </div></section>
 
@@ -188,8 +194,16 @@ const TASKS = {
 };
 
 const ALL = Object.values(TASKS).flatMap((t) => [...t.today, ...t.week]);
-const state = { checks: {}, names: {}, pending: new Set(), db: null, user: null, uid: null, canWrite: true, live: false };
+const API = '/api/checklist';
+const NAME_KEY = 'seesound.checklist.name';
+const LOCAL_KEY = 'seesound.checklist.progress';
+const POLL_MS = 15000; // pick up teammates' ticks on the same dev server
+const state = { checks: {}, mode: 'loading', pending: new Set() }; // mode: 'repo' (saved in the project) | 'browser' (this browser only)
 const $ = (id) => document.getElementById(id);
+const store = {
+  get: (key) => { try { return localStorage.getItem(key); } catch { return null; } },
+  set: (key, value) => { try { localStorage.setItem(key, value); } catch { /* storage may be blocked */ } },
+};
 
 function itemHtml(task, isWeek) {
   const est = isWeek ? `<span class="est day">${task.day}</span>` : `<span class="est">${task.est}</span>`;
@@ -206,16 +220,15 @@ function columnHtml(key) {
     <h3>Rest of the week</h3><ul class="list">${t.week.map((x) => itemHtml(x, true)).join('')}</ul>`;
 }
 
-const timeFmt = (ms) => new Date(ms).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+const timeFmt = (iso) => (iso ? new Date(iso).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : '');
 
 function paintItem(id) {
   const check = state.checks[id];
   const isDone = Boolean(check?.done);
   $(`c-${id}`).checked = isDone;
-  $(`c-${id}`).disabled = !state.canWrite || state.pending.has(id);
+  $(`c-${id}`).disabled = state.mode === 'loading' || state.pending.has(id);
   $(`i-${id}`).classList.toggle('done', isDone);
-  const who = check?.by ? (state.names[check.by] || 'Someone') : 'Someone';
-  $(`m-${id}`).textContent = isDone && check.at ? `Done by ${who} · ${timeFmt(check.at)}` : '';
+  $(`m-${id}`).textContent = isDone ? `Done by ${check.by || 'someone'}${check.at ? ` · ${timeFmt(check.at)}` : ''}` : '';
 }
 
 function paintProgress() {
@@ -232,33 +245,47 @@ function paintAll() {
   paintProgress();
 }
 
-function setSync(text) { $('sync').textContent = text; }
+function setSync(text, isWarning = false) {
+  $('sync').textContent = text;
+  $('sync').classList.toggle('warn', isWarning);
+}
 
-async function resolveNames() {
-  if (!state.user) return;
-  const ids = [...new Set(Object.values(state.checks).map((c) => c.by).filter(Boolean))];
-  if (ids.length === 0) return;
-  try {
-    const profiles = await state.user.profiles(ids);
-    ids.forEach((id) => { state.names[id] = profiles?.[id]?.name || ''; });
-    paintAll();
-  } catch (e) { /* names are optional; "Someone" stays */ }
+const REPO_NOTE = 'Ticks are saved to docs/checklist-progress.json in the project. When you’re done, commit that file and push (or open a pull request) so the ML lead can confirm.';
+const BROWSER_NOTE = 'Saved in this browser only. To save ticks to the project, run “npm.cmd run dev” and open http://localhost:5173/docs/week1-checklist.html instead.';
+
+async function saveTick(id, done, name) {
+  if (state.mode === 'browser') {
+    state.checks = { ...state.checks, [id]: { done, by: name, at: new Date().toISOString() } };
+    store.set(LOCAL_KEY, JSON.stringify(state.checks));
+    return;
+  }
+  const response = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, done, name }) });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(body.error || `HTTP ${response.status}`);
+  state.checks = body.progress ?? state.checks;
 }
 
 async function toggle(id, isDone) {
-  const previous = state.checks[id];
-  state.checks = { ...state.checks, [id]: { done: isDone, by: state.uid, at: Date.now() } };
-  paintItem(id); paintProgress();
-  if (!state.db) { setSync('These ticks only last until you close the page, because the shared checklist isn\'t available here.'); return; }
-  state.pending.add(id); paintItem(id);
+  const nameInput = $('who-name');
+  const name = nameInput.value.trim();
+  if (!name) {
+    paintItem(id); // undo the click
+    nameInput.classList.add('need');
+    nameInput.focus();
+    setSync('Enter your name first, so the team knows who did each task.', true);
+    return;
+  }
+  store.set(NAME_KEY, name);
+  state.pending.add(id);
+  paintItem(id);
   try {
-    await state.db.collection('checks').doc(id).set({ done: isDone, by: state.uid, at: Date.now() });
-  } catch (e) {
-    state.checks = { ...state.checks, [id]: previous };
-    if (e?.code === 'invalid_argument') { state.canWrite = false; setSync('You can view this checklist but not tick items. Ask the owner for Contributor access.'); }
-    else setSync('That tick didn\'t save. Check your connection and try again.');
+    await saveTick(id, isDone, name);
+    setSync(state.mode === 'repo' ? REPO_NOTE : BROWSER_NOTE, state.mode !== 'repo');
+  } catch (error) {
+    setSync(`That tick didn’t save: ${error.message}`, true);
   } finally {
-    state.pending.delete(id); paintItem(id); paintProgress();
+    state.pending.delete(id);
+    paintAll();
   }
 }
 
@@ -266,32 +293,36 @@ document.addEventListener('change', (e) => {
   const id = e.target?.dataset?.id;
   if (id) toggle(id, e.target.checked);
 });
+$('who-name').addEventListener('input', (e) => e.target.classList.remove('need'));
 
-async function connect() {
-  const use = window.claude?.use;
-  if (!use) { setSync('Open this page on claude.ai to share ticks with the team.'); return; }
-  const [db, user] = await Promise.all([use('db'), use('user')]);
-  state.db = db; state.user = user;
-  if (!db) { setSync('The shared checklist isn\'t available here. Ticks will only last until you close the page.'); return; }
-  if (user) {
-    state.uid = await user.id();
-    const can = await user.can('data.write');
-    if (can === false) { state.canWrite = false; setSync('View only. Ask the owner for Contributor access to tick items.'); paintAll(); }
+async function loadFromRepo() {
+  const response = await fetch(API, { cache: 'no-store' });
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return (await response.json()).progress ?? {};
+}
+
+async function start() {
+  $('who-name').value = store.get(NAME_KEY) ?? '';
+  try {
+    if (!location.protocol.startsWith('http')) throw new Error('opened as a file');
+    state.checks = await loadFromRepo();
+    state.mode = 'repo';
+    setSync(REPO_NOTE);
+    setInterval(async () => {
+      if (state.pending.size) return;
+      try { state.checks = await loadFromRepo(); paintAll(); } catch { /* keep what we have */ }
+    }, POLL_MS);
+  } catch {
+    try { state.checks = JSON.parse(store.get(LOCAL_KEY) ?? '{}') ?? {}; } catch { state.checks = {}; }
+    state.mode = 'browser';
+    setSync(BROWSER_NOTE, true);
   }
-  const timer = setTimeout(() => setSync('Can\'t reach the shared checklist yet, so ticks shown may be out of date.'), 10000);
-  db.collection('checks').onSnapshot((snap) => {
-    const next = {};
-    snap.docs.forEach((d) => { const v = d.data(); if (v && typeof v.done === 'boolean') next[d.id] = { done: v.done, by: typeof v.by === 'string' ? v.by : null, at: Number(v.at) || null }; });
-    state.checks = next;
-    if (!snap.metadata.fromCache) { clearTimeout(timer); if (state.canWrite) setSync('Ticks are shared with everyone who has this page.'); }
-    paintAll();
-    resolveNames();
-  }, () => { clearTimeout(timer); setSync('Lost the connection to the shared checklist. Reload the page to reconnect.'); });
+  paintAll();
 }
 
 $('col-data').innerHTML = columnHtml('data');
 $('col-ux').innerHTML = columnHtml('ux');
 paintAll();
-connect();
+start();
 }
 </script>

@@ -63,7 +63,7 @@ export default function App() {
             onFile={startFile}
             onStop={stop}
           />
-          <Meters level={level} gainDb={display?.gainDb ?? 0} music={display?.music} />
+          <Meters level={level} gainDb={display?.gainDb ?? 0} isBoosted={display?.isBoosted ?? false} music={display?.music} />
           <SongControls songId={songId} isListening={isListening} />
           <LibraryPanel library={library} />
           <GenreList rows={display?.rows} isDetailed={display?.hasDeep} />

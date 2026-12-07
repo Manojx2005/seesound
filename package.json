@@ -10,7 +10,8 @@
     "coverage": "vitest run --coverage",
     "export:taxonomy": "node scripts/export-taxonomy.js",
     "validate:data": "node scripts/validate-data.js",
-    "build:styles": "node scripts/build-style-embeddings.js"
+    "build:styles": "node scripts/build-style-embeddings.js",
+    "checklist": "node scripts/checklist-status.js"
   },
   "license": "UNLICENSED",
   "type": "module",

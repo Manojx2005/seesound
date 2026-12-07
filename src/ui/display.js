@@ -41,19 +41,23 @@ function inOrder(items, order) {
  * The key is the whole visible text, so any change has to persist before it is shown.
  */
 export function headlineCandidate({ summary, session, deep, japanese, isJapanese, order = null }) {
-  if (!summary || summary.state !== 'music') {
+  // MAEST hearing music with a confident genre beats the quick model's doubts.
+  const deepKnows = useDeep(deep);
+  if (!summary || summary.state === 'no-music' || (summary.state === 'unclear' && !deepKnows && !summary.topGenre)) {
     const plain = headline(summary, session);
     return { key: `state:${summary?.state ?? session.status}`, ...plain };
   }
   const prefix = isJapanese && japanese?.top ? [`Japanese · ${japanese.top.label}`] : [];
-  if (useDeep(deep)) {
+  if (deepKnows) {
     const lead = deep.genres[0];
     const styles = inOrder(deep.styles, order).map((s) => s.style).filter((style) => !(prefix.length && style === japanese.top.label));
     const subtitle = [...prefix, ...styles.slice(0, HEADLINE_STYLES)].join(' · ');
     return { key: `maest:${lead.genre}|${subtitle}`, title: lead.genre, subtitle, color: lead.family?.color ?? null };
   }
+  // The quick model's best guess. When it is below its confidence line, say so instead of hiding it.
+  const hedge = summary.state === 'unclear' ? ['Not certain yet'] : [];
   const names = inOrder(summary.genres, order).slice(0, HEADLINE_STYLES).map((g) => displayName(g.label));
-  const subtitle = [...prefix, ...names].join(' · ');
+  const subtitle = [...hedge, ...prefix, ...names].join(' · ');
   return { key: `ast:${summary.topFamily.id}|${subtitle}`, title: summary.topFamily.name, subtitle, color: summary.topFamily.color };
 }
 
@@ -86,7 +90,10 @@ export function auraFamilies(summary, deep) {
 export function applySong(display, match) {
   if (!display || !match?.genre) return display;
   const { label, family, isJapanese } = match.genre;
-  const headline = { ...display.headline, title: label, color: family?.color ?? display.headline.color };
+  // A plain state line ("No music yet", "Hard to tell") makes no sense under a known song's genre.
+  const isPlainState = display.headline.key?.startsWith('state:');
+  const subtitle = isPlainState ? [match.song.title, match.song.artist].filter(Boolean).join(' · ') : display.headline.subtitle;
+  const headline = { ...display.headline, title: label, subtitle, color: family?.color ?? display.headline.color };
   const japanese = isJapanese
     ? { japanese: 1, top: { id: 'song', label }, ranked: [], source: 'Song ID' }
     : display.japanese;

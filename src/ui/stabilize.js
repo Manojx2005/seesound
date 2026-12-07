@@ -24,6 +24,16 @@ export function stickyChoice(state, key, value, now, holdMs = HOLD_MS) {
   return state;
 }
 
+/**
+ * VU-meter behaviour for the input level: rises instantly, falls back smoothly,
+ * so the bar doesn't jitter with every audio block. Returns the level to show.
+ */
+export function meterLevel(previous, next, elapsedMs, releaseMs = 350) {
+  if (next >= previous) return next;
+  const decayed = previous * Math.exp(-Math.max(0, elapsedMs) / releaseMs);
+  return Math.max(next, decayed);
+}
+
 /** On/off switch with separate thresholds, so a value hovering near one line can't flip it. */
 export function hysteresis(isOn, value, { on, off }) {
   return isOn ? value >= off : value >= on;
