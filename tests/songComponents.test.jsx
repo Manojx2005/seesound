@@ -77,7 +77,12 @@ describe('SongControls', () => {
     expect(s.setEnabled).toHaveBeenCalledWith(true);
     fireEvent.click(screen.getByRole('button', { name: 'Identify now' }));
     expect(s.identifyNow).toHaveBeenCalled();
-    expect(screen.getByText(/12 s of mic audio to AudioTag/)).toBeTruthy();
+    expect(screen.getByText(/12 s of mic audio to an online recognition service/)).toBeTruthy();
+  });
+
+  test('names the provider and clip length the server chose', () => {
+    render(<SongControls songId={songId({ online: { enabled: true, provider: 'Shazam', clipSeconds: 5, clipRate: 44100 } })} isListening />);
+    expect(screen.getByText(/5 s of mic audio to Shazam/)).toBeTruthy();
   });
 
   test('disables the button when not listening or busy, and shows status, candidate and errors', () => {

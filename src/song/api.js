@@ -1,9 +1,32 @@
 // Browser side of song identification and metadata lookups.
+import { SONG_ID } from './schedule.js';
 import { encodeWav } from './wav.js';
 
 export const ITUNES_URL = 'https://itunes.apple.com/search';
 
-/** Send a clip to our own server route (/api/identify), which adds the AudioTag key. */
+// Used until the server answers (or when it can't be reached): AudioTag's clip format.
+export const DEFAULT_ONLINE = Object.freeze({ enabled: false, provider: null, clipSeconds: SONG_ID.clipSeconds, clipRate: SONG_ID.clipRate });
+
+const positiveNumber = (value, fallback) => (Number.isFinite(value) && value > 0 ? value : fallback);
+
+/** Ask our server which recognition service it uses and what clip it wants: { enabled, provider, clipSeconds, clipRate }. */
+export async function fetchOnlineConfig(fetchImpl = fetch) {
+  try {
+    const response = await fetchImpl('/api/identify');
+    if (!response.ok) return DEFAULT_ONLINE;
+    const json = await response.json();
+    return {
+      enabled: json.enabled === true,
+      provider: typeof json.provider === 'string' ? json.provider : null,
+      clipSeconds: positiveNumber(json.clipSeconds, DEFAULT_ONLINE.clipSeconds),
+      clipRate: positiveNumber(json.clipRate, DEFAULT_ONLINE.clipRate),
+    };
+  } catch {
+    return DEFAULT_ONLINE;
+  }
+}
+
+/** Send a clip to our own server route (/api/identify), which adds the recognition service's key. */
 export async function identifySamples(samples, sampleRate, fetchImpl = fetch) {
   let response;
   try {

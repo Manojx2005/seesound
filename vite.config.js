@@ -11,11 +11,11 @@ const ISOLATION_HEADERS = {
 };
 
 export default defineConfig(({ mode }) => {
-  // Server-side only: AUDIOTAG_API_KEY and ACOUSTID_CLIENT_KEY are read from .env.local and never bundled into the page
+  // Server-side only: SHAZAM_RAPIDAPI_KEY, AUDIOTAG_API_KEY and ACOUSTID_CLIENT_KEY are read from .env.local and never bundled into the page
   // (only VITE_-prefixed variables reach the browser).
   const env = loadEnv(mode, process.cwd(), '');
   return {
-    plugins: [react(), checklistPlugin(), identifyPlugin({ audiotagKey: env.AUDIOTAG_API_KEY ?? '', acoustidKey: env.ACOUSTID_CLIENT_KEY ?? '' })],
+    plugins: [react(), checklistPlugin(), identifyPlugin({ shazamKey: env.SHAZAM_RAPIDAPI_KEY ?? '', audiotagKey: env.AUDIOTAG_API_KEY ?? '', acoustidKey: env.ACOUSTID_CLIENT_KEY ?? '' })],
     server: { headers: ISOLATION_HEADERS },
     preview: { headers: ISOLATION_HEADERS },
     worker: { format: 'es' },

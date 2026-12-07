@@ -28,7 +28,7 @@ Chromesthesia is a form of synesthesia where sounds produce colours. SeeSound li
 - **Live genre detection.** Listens through the microphone with the browser's voice processing turned off, or to an audio file you pick. The first result appears about 3 s after you start, and it updates about every second on a GPU.
 - **Offline song recognition from your own library (open source).** Add songs, for example a band's setlist before a gig, and SeeSound recognises them from the mic **offline, privately and with no limits**, using open-source landmark fingerprinting (the Shazam method). Songs are fingerprinted and stored only in this browser (IndexedDB). It also knows the position in the song, so lyrics stay in sync. Tested in Chrome: a library song played through the mic at about −60 dBFS was recognised and confirmed in about 15 s.
 - **Audio files identified with Chromaprint + AcoustID (open source).** For "Analyse an audio file", SeeSound computes an open-source Chromaprint fingerprint in the browser (WASM) and looks it up in the open AcoustID/MusicBrainz database. That needs a free `ACOUSTID_CLIENT_KEY`. Lyrics follow the file's exact play position.
-- **Song identification, album art and synced lyrics (opt-in online fallback).** Switch on "Identify songs online" and SeeSound sends 12 s of 8 kHz audio to [AudioTag](https://audiotag.info), a recognition service that's **free for non-commercial use** (3 hours of audio a month, roughly 1,000 identifications). When the song is found, it shows the title, artist and album art (Apple Music), uses the song's store genre (for example "J-Pop") as the headline, and shows the lyrics ([LRCLIB](https://lrclib.net)). A first hit is only a *possible match* until a second identification about 6 s later names the same song, which guards against false matches on repetitive beats. AudioTag doesn't report the position in the song, so its lyrics are shown untimed; library and AcoustID matches give synced lyrics.
+- **Song identification, album art and synced lyrics (opt-in online fallback).** Switch on "Identify songs online" and SeeSound sends a short mic clip to whichever service the server has a key for: **Shazam** (via the unofficial [apidojo Shazam API on RapidAPI](https://rapidapi.com/apidojo/api/shazam), free Basic plan of about 500 requests a month; 5 s of 44.1 kHz audio) or [AudioTag](https://audiotag.info) (**free for non-commercial use**, 3 hours of audio a month, roughly 1,000 identifications; 12 s of 8 kHz audio). Shazam is used when both keys are set. When the song is found, it shows the title, artist and album art (Apple Music), uses the song's store genre (for example "J-Pop") as the headline, and shows the lyrics ([LRCLIB](https://lrclib.net)). A first hit is only a *possible match* until a second identification about 6 s later names the same song, which guards against false matches on repetitive beats. Shazam reports the position in the song, so its lyrics stay in sync (as do library and AcoustID matches); AudioTag doesn't, so its lyrics are shown untimed.
 - **Detailed styles with MAEST.** A music-specific model trained on Discogs scores **400 styles** (House, Acid, Boom Bap, Shoegaze, J-pop, City Pop, Kayōkyoku…) over the last 30 s of audio. The quick AudioSet model answers within about 3 s; MAEST then refines the answer in the background about every 10–15 s.
 - **Steady display.** The headline only changes when a new answer has held for 2.5 s. List rows swap only when one style clearly overtakes another. "Japanese" switches on at 55% and off below 40%. Scores are smoothed over time, not per update.
 - **Japanese music detection.** An "Is it Japanese?" score and the likely style: J-pop, anime song, idol pop, J-rock, city pop, Vocaloid, enka, traditional (hōgaku) or taiko. *Not yet measured on real Japanese songs.* See `data/README.md` §8.1.
@@ -68,14 +68,17 @@ Recognition from **your library** needs no setup: use "Add songs…" in the pane
 
 **AcoustID** (audio files): create a free application key at [acoustid.org/new-application](https://acoustid.org/new-application) and set `ACOUSTID_CLIENT_KEY` in `.env.local`.
 
-**AudioTag** (online, any song from the mic): sign up for free at [audiotag.info](https://audiotag.info), create a key at [user.audiotag.info](https://user.audiotag.info) under "API keys", then:
+**Online, any song from the mic** — set one of these (Shazam wins if both are set):
+
+- **Shazam** (recommended: faster, short clips, synced lyrics): sign up at [rapidapi.com](https://rapidapi.com), subscribe to the free Basic plan of the [Shazam API by apidojo](https://rapidapi.com/apidojo/api/shazam), and copy your `X-RapidAPI-Key` into `SHAZAM_RAPIDAPI_KEY`. It's an unofficial wrapper, not an Apple product, so it may change or disappear.
+- **AudioTag**: sign up for free at [audiotag.info](https://audiotag.info), create a key at [user.audiotag.info](https://user.audiotag.info) under "API keys", and put it in `AUDIOTAG_API_KEY`.
 
 ```bash
 cp .env.example .env.local        # Windows: copy .env.example .env.local
-# put your key after AUDIOTAG_API_KEY= and restart npm run dev
+# fill in SHAZAM_RAPIDAPI_KEY= and/or AUDIOTAG_API_KEY=, then restart npm run dev
 ```
 
-The keys are read only by the dev server (`server/identifyPlugin.js` adds them to requests sent to AudioTag and AcoustID), so they never reach the browser or git. AudioTag doesn't allow browser calls anyway (it sends no CORS headers); the server route uploads the clip and polls for the result.
+The keys are read only by the dev server (`server/identifyPlugin.js` adds them to requests sent to Shazam, AudioTag and AcoustID), so they never reach the browser or git. `GET /api/identify` tells the page which service is active and what clip to record (length and sample rate), never the key. AudioTag doesn't allow browser calls anyway (it sends no CORS headers); the server route uploads the clip and polls for the result.
 
 > **Windows PowerShell:** if `npm` says scripts are disabled, use `npm.cmd` (for example `npm.cmd run dev`).
 
@@ -192,7 +195,7 @@ The full plan is in `docs/plan.html` and the day-1 checklists are in `docs/week1
 - **No audio, video or datasets in git.** Keep them on the team's shared drive, and commit only manifests (`*.csv`), notebooks and reports.
 - **Record the source and licence** of every clip. GTZAN and YouTube clips are for internal evaluation only.
 - **Ask for consent before any interview or recording.** Keep personal data out of the repo.
-- **The camera and mic stay on the device** unless "Identify songs online" is switched on: then 12 s clips go to AudioTag for recognition. It's off by default, and nothing is ever recorded or stored.
+- **The camera and mic stay on the device** unless "Identify songs online" is switched on: then short clips (5 s for Shazam, 12 s for AudioTag) go to the configured service for recognition. It's off by default, and nothing is ever recorded or stored.
 
 ## Licences of the models
 
@@ -203,6 +206,7 @@ The full plan is in `docs/plan.html` and the day-1 checklists are in `docs/week1
 | stream-audio-fingerprint (landmark fingerprinting) | MPL-2.0 | offline library recognition |
 | rusty-chromaprint-wasm (Chromaprint) | MIT | file fingerprints |
 | AcoustID database | free for non-commercial use (CC BY-SA data) | file identification; needs a free key |
+| Shazam API by apidojo (RapidAPI, unofficial) | RapidAPI terms; free Basic plan ≈ 500 requests a month | opt-in; sends 5 s of audio per identification |
 | AudioTag (song recognition) | free for non-commercial use (3 h of audio a month) | opt-in; sends 12 s of audio per identification |
 | LRCLIB (lyrics) | open, free | lyrics text belongs to its rights holders. Display only, don't redistribute |
 | iTunes Search / Apple Music artwork | Apple's terms | album art and genre, display only |
@@ -212,7 +216,7 @@ The full plan is in `docs/plan.html` and the day-1 checklists are in `docs/week1
 
 - AudioSet's genre labels come from YouTube and lean towards Western music, so some genres will be confused. The baseline evaluation will measure how much.
 - Library recognition only knows songs you've added. Album art and genre for library songs come from iTunes, and only when the artist and title match exactly.
-- AcoustID identifies whole files; it isn't meant for short mic clips (AudioTag or the library handle those).
+- AcoustID identifies whole files; it isn't meant for short mic clips (Shazam, AudioTag or the library handle those).
 - MAEST takes about 10–15 s per analysis in the browser (it runs on the CPU, over 30 s of audio), so detailed styles lag a song change by up to about 30 s. The quick genre reacts within a few seconds.
 - Japanese-style detection relies on text descriptions and **hasn't been measured on real Japanese recordings yet**. Expect mistakes, especially between J-pop, K-pop and Western pop.
 - The 4-bit GPU model is less confident than the 8-bit CPU model: it ranks genres the same way, with lower percentages.

@@ -2,6 +2,7 @@ import { Readable } from 'node:stream';
 import { describe, expect, test, vi } from 'vitest';
 import { POLL, describeError, identifyClip, isWav, parseResult } from '../server/audiotag.js';
 import { createIdentifyMiddleware } from '../server/identifyPlugin.js';
+import { PROVIDERS } from '../server/providers.js';
 import { encodeWav } from '../src/song/wav.js';
 
 // Shapes from AudioTag's API document (rev 2.5).
@@ -92,18 +93,27 @@ describe('identify route', () => {
   };
   const wav = () => encodeWav(new Float32Array(8000 * 6), 8000);
 
-  test('explains a missing key, rejects non-POST and passes other URLs through', async () => {
-    const noKey = await call(createIdentifyMiddleware({ key: '' }), { body: wav() });
+  const provider = (overrides = {}) => ({ ...PROVIDERS.audiotag, key: 'k', ...overrides });
+
+  test('explains a missing key, rejects other methods and passes other URLs through', async () => {
+    const noKey = await call(createIdentifyMiddleware({ provider: null }), { body: wav() });
     expect(noKey.status).toBe(503);
-    expect(noKey.json.error.message).toMatch(/AUDIOTAG_API_KEY/);
-    expect((await call(createIdentifyMiddleware({ key: 'k' }), { method: 'GET' })).status).toBe(405);
-    expect((await call(createIdentifyMiddleware({ key: 'k' }), { url: '/x' })).next).toHaveBeenCalled();
+    expect(noKey.json.error.message).toMatch(/SHAZAM_RAPIDAPI_KEY.*AUDIOTAG_API_KEY/);
+    expect((await call(createIdentifyMiddleware({ provider: provider() }), { method: 'PUT' })).status).toBe(405);
+    expect((await call(createIdentifyMiddleware({ provider: provider() }), { url: '/x' })).next).toHaveBeenCalled();
+  });
+
+  test('GET tells the browser the provider and clip format, never the key', async () => {
+    const on = await call(createIdentifyMiddleware({ provider: provider({ key: 'secret' }) }), { method: 'GET' });
+    expect(on.json).toEqual({ enabled: true, provider: 'AudioTag', clipSeconds: 12, clipRate: 8000 });
+    expect(JSON.stringify(on.json)).not.toMatch(/secret/);
+    expect((await call(createIdentifyMiddleware({ provider: null }), { method: 'GET' })).json).toEqual({ enabled: false, provider: null });
   });
 
   test('forwards a WAV with the server-side key, rejects non-WAV and rate-limits', async () => {
     let clock = 10000;
     const identify = vi.fn(async () => ({ status: 'no-match' }));
-    const mw = createIdentifyMiddleware({ key: 'secret', identify, now: () => clock });
+    const mw = createIdentifyMiddleware({ provider: provider({ key: 'secret', identify }), now: () => clock });
     expect((await call(mw, { body: wav() })).json).toEqual({ status: 'no-match' });
     expect(identify.mock.calls[0][1]).toEqual({ key: 'secret' });
     expect((await call(mw, { body: wav() })).status).toBe(429);
@@ -112,7 +122,7 @@ describe('identify route', () => {
   });
 
   test('turns failures into a friendly 502', async () => {
-    const mw = createIdentifyMiddleware({ key: 'k', identify: async () => { throw new Error('down'); }, now: () => 99999 });
+    const mw = createIdentifyMiddleware({ provider: provider({ identify: async () => { throw new Error('down'); } }), now: () => 99999 });
     const { status, json } = await call(mw, { body: wav() });
     expect(status).toBe(502);
     expect(json.error.message).toMatch(/Could not reach/);

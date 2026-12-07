@@ -75,7 +75,9 @@ const STATUS_TEXT = {
 
 /** Opt-in switch, manual button and status for online song identification. */
 export function SongControls({ songId, isListening }) {
-  const { enabled, setEnabled, identifyNow, status, error, candidate } = songId;
+  const { enabled, setEnabled, identifyNow, status, error, candidate, online } = songId;
+  const service = online?.provider ?? 'an online recognition service';
+  const clipSeconds = online?.clipSeconds ?? 12;
   const candidateText = status === 'candidate' && candidate ? `Possible match: “${candidate.song.title}” by ${candidate.song.artist}. Double-checking…` : null;
   const statusText = error?.message ?? candidateText ?? STATUS_TEXT[status] ?? '';
   return (
@@ -85,7 +87,7 @@ export function SongControls({ songId, isListening }) {
         <input type="checkbox" checked={enabled} onChange={(event) => setEnabled(event.target.checked)} />
         <span>Identify songs online</span>
       </label>
-      <p className="empty-note">Songs in your library and audio files (AcoustID) are recognised without this. Switching it on also sends 12 s of mic audio to AudioTag, a free online recognition service, a couple of times per song. Lyrics come from LRCLIB, album art from Apple Music.</p>
+      <p className="empty-note">Songs in your library and audio files (AcoustID) are recognised without this. Switching it on also sends {clipSeconds} s of mic audio to {service} (free tier) a couple of times per song. Lyrics come from LRCLIB, album art from Apple Music.</p>
       <div className="song-row">
         <button className="btn ghost small" type="button" onClick={identifyNow} disabled={!isListening || status === 'identifying'}>Identify now</button>
         <p className={`song-status${error ? ' is-error' : ''}`} role="status">{statusText}</p>

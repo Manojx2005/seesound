@@ -1,10 +1,12 @@
 // Vite plugin with two server routes, so API keys stay server-side (.env.local):
-//   POST /api/identify  (WAV clip)              → AudioTag      (AUDIOTAG_API_KEY, free account key)
+//   GET  /api/identify                            → which provider and clip format to use
+//   POST /api/identify  (WAV clip)              → Shazam via RapidAPI (SHAZAM_RAPIDAPI_KEY) or AudioTag (AUDIOTAG_API_KEY)
 //   GET  /api/acoustid                            → { enabled }   (is ACOUSTID_CLIENT_KEY set?)
 //   POST /api/acoustid  ({ fingerprint, duration }) → AcoustID     (ACOUSTID_CLIENT_KEY, required)
 // For a hosted deployment, the same functions can run as serverless functions.
 import { lookupFingerprint, validateLookup } from './acoustid.js';
-import { MAX_CLIP_BYTES, identifyClip, isWav } from './audiotag.js';
+import { MAX_CLIP_BYTES, isWav } from './audiotag.js';
+import { pickProvider, publicConfig } from './providers.js';
 
 const MAX_JSON_BYTES = 64 * 1024;
 
@@ -32,14 +34,18 @@ const send = (res, status, body) => {
   res.end(JSON.stringify(body));
 };
 
-/** Express-style middleware (exported for tests). */
-export function createIdentifyMiddleware({ key = '', identify = identifyClip, now = Date.now } = {}) {
+/**
+ * Express-style middleware (exported for tests).
+ * provider: { name, key, clipSeconds, clipRate, identify } from pickProvider(), or null.
+ */
+export function createIdentifyMiddleware({ provider = null, now = Date.now } = {}) {
   let lastRequestAt = 0;
   return async function identifyMiddleware(req, res, next) {
     if (req.url !== '/api/identify') return next();
-    if (req.method !== 'POST') return send(res, 405, { status: 'error', error: { message: 'Use POST.' } });
-    if (!key) {
-      return send(res, 503, { status: 'error', error: { code: 'key', message: 'Add a free AUDIOTAG_API_KEY to .env.local to identify songs online (see README).' } });
+    if (req.method === 'GET') return send(res, 200, publicConfig(provider));
+    if (req.method !== 'POST') return send(res, 405, { status: 'error', error: { message: 'Use GET or POST.' } });
+    if (!provider) {
+      return send(res, 503, { status: 'error', error: { code: 'key', message: 'Add a free SHAZAM_RAPIDAPI_KEY (or AUDIOTAG_API_KEY) to .env.local to identify songs online (see README).' } });
     }
     if (now() - lastRequestAt < MIN_INTERVAL_MS) {
       return send(res, 429, { status: 'error', error: { message: 'Please wait a few seconds between identifications.' } });
@@ -48,7 +54,7 @@ export function createIdentifyMiddleware({ key = '', identify = identifyClip, no
     try {
       const bytes = await readBody(req, MAX_CLIP_BYTES);
       if (!isWav(bytes)) return send(res, 400, { status: 'error', error: { message: 'Expected a WAV audio clip.' } });
-      return send(res, 200, await identify(bytes, { key }));
+      return send(res, 200, await provider.identify(bytes, { key: provider.key }));
     } catch (error) {
       const status = error.status ?? 502;
       return send(res, status, { status: 'error', error: { message: status === 413 ? 'Audio clip too large.' : 'Could not reach the recognition service.' } });
@@ -77,8 +83,8 @@ export function createAcoustidMiddleware({ key = '', lookup = lookupFingerprint 
   };
 }
 
-export function identifyPlugin({ audiotagKey = '', acoustidKey = '' } = {}) {
-  const identify = createIdentifyMiddleware({ key: audiotagKey });
+export function identifyPlugin({ shazamKey = '', audiotagKey = '', acoustidKey = '' } = {}) {
+  const identify = createIdentifyMiddleware({ provider: pickProvider({ shazamKey, audiotagKey }) });
   const acoustid = createAcoustidMiddleware({ key: acoustidKey });
   const install = (server) => { server.middlewares.use(identify); server.middlewares.use(acoustid); };
   return { name: 'seesound-identify', configureServer: install, configurePreviewServer: install };
