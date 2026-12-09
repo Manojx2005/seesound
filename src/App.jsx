@@ -82,6 +82,7 @@ export default function App() {
             onStop={stop}
           />
           <SoundInspector lens={lens} stopLive={stop} />
+          <a className="btn lens-lab-link" href={import.meta.env.BASE_URL + 'sound-lab.html'}>Review lab</a>
           <Meters level={level} gainDb={display?.gainDb ?? 0} isBoosted={display?.isBoosted ?? false} music={display?.music} />
           <HarmonyCard harmony={harmony} isListening={isListening} isFlashOn={isFlashOn} onFlashChange={setFlash} />
           <SongControls songId={songId} isListening={isListening} />

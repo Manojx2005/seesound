@@ -1,5 +1,22 @@
+import { ROLES } from '../review.js';
+
 const digits = (value) => Number.isFinite(value) ? value.toFixed(3) : '—';
 const table = (rows) => rows.map((row) => '| ' + row.join(' | ') + ' |').join('\n');
+
+export function markdownReviews(reviews) {
+  const format = (n) => Number.isFinite(n) ? Math.round(n * 100) + '%' : '—';
+  const columns = ['Parameter', 'Role', 'Agreement', 'Correct', 'Wrong', 'Not sure', 'Review sessions'];
+  const row = (id, role, values) =>
+    [id, role, format(values.agreement), values.correct, values.wrong, values.unsure, values.sessions];
+  const summary = Object.entries(reviews.parameters).map(([id, counts]) => row(id, 'All roles', counts));
+  const breakdown = Object.entries(reviews.roles).flatMap(([role, { parameters }]) =>
+    Object.entries(parameters).map(([id, counts]) => row(id, ROLES[role], counts)));
+  return [
+    '## Expert reviews',
+    reviews.sessions + ' imported sessions counted. ' + (reviews.rejected ?? 0) + ' invalid JSON files skipped. Agreement uses Correct and Wrong verdicts. Not sure is shown separately.',
+    table([columns, columns.map(() => '---'), ...summary, ...breakdown]),
+  ].join('\n\n');
+}
 
 export function markdownReport(report) {
   const { rows, conditions, date, costs, rate, hops } = report;
@@ -19,6 +36,7 @@ export function markdownReport(report) {
     'Errors use clean ground truth. Gain changes therefore increase absolute loudness error by design. A dash indicates missing observations or a parameter requiring annotated audio. Relative errors and accuracy are fractions. The machine-readable report contains case observations and failure categories.',
     'Loudness uses generated mono equivalents of the [EBU Tech 3341](https://tech.ebu.ch/docs/tech/tech3341.pdf) case 1 and 2 levels. Unit tests also generate the periodic short-term and momentary checks from cases 9 and 12. Cases 3–7 specify integrated or multichannel checks outside this mono momentary/short-term suite. Pure-tone centroid and synthetic percussion probes are preliminary checks. Fixed external references, corpus and dataset targets, and expert agreement remain pending.',
   ];
+  if (report.reviews) parts.push(markdownReviews(report.reviews));
   return parts.join('\n\n') + '\n';
 }
 

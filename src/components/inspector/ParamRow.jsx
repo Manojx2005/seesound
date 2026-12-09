@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { PITCH_NAMES } from '../../harmony/chroma.js';
 import { VERDICTS, sameReviewRow } from '../../sound/review.js';
+import { referenceComparison } from '../../sound/references.js';
 
 const EMPTY = [];
 const emptySnapshot = () => EMPTY;
@@ -86,6 +87,7 @@ export function ParamRow({ param, store, frozen, reviewing, verdicts, onRecord }
   } : null;
   const saved = reviewing && row ? verdicts.find((item) => sameReviewRow(row, item)) : null;
   const expected = snapshot?.expected?.[param.id];
+  const comparison = expected ? referenceComparison(snapshot.clip, param.id, sample?.raw, snapshot.elapsed) : null;
   return <li className="lens-row" ref={ref}>
     <div className="lens-row-heading">
       <strong title={param.explain}>{param.label}</strong>
@@ -95,7 +97,11 @@ export function ParamRow({ param, store, frozen, reviewing, verdicts, onRecord }
       <span>{formatReading(sample?.raw, param.unit, param.kind)}</span>
       <span className="lens-confidence">{sample?.raw != null ? percent(sample.conf) + ' confidence' : '— confidence'}</span>
     </div>
-    {expected && <div className="lens-expected">Expected {expected}</div>}
+    {expected && <div className="lens-expected">Expected {expected}
+      {comparison !== null && <span className="lens-reference-result" data-matches={comparison}>
+        {comparison ? '✓ Matches' : '✗ Differs'}
+      </span>}
+    </div>}
     <div className="lens-trends">
       <meter min="0" max="1" value={value ?? 0} aria-label={param.label + ' normalised level'} />
       <Sparkline history={visible ? history : EMPTY} id={param.id} plot={param.plot} />

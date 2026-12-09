@@ -40,3 +40,43 @@ export const REFERENCES = Object.freeze([
     expected: { 'harmony.chord': 'Cmaj7/E at the end', 'harmony.key': 'C major', 'pitch.bass': '40 MIDI at the end' },
   },
 ]);
+
+const near = (target, tolerance) => (value) => typeof value === 'number' && Math.abs(value - target) <= tolerance;
+const pitchClasses = (...expected) => (values) => Array.isArray(values)
+  && values.map((power, index) => ({ power, index })).sort((a, b) => b.power - a.power)
+    .slice(0, expected.length).every(({ power, index }) => power > 0 && expected.includes(index));
+const noteNames = (...expected) => (value) => value?.names?.length === expected.length
+  && expected.every((name) => value.names.some(({ letter }) => letter === name));
+const calibratedLevel = {
+  'level.loudnessMomentary': [.55, near(-23, .1)],
+  'level.loudnessShortTerm': [3.08, near(-23, .1)],
+};
+const CHECKS = {
+  'reference/a4-440': {
+    'pitch.classes[12]': [.25, pitchClasses(9)], 'tuning.offsetCents': [.6, near(0, 3)],
+    'timbre.spectralCentroid': [.25, near(440, 8.8)], 'timbre.richness': [.25, (value) => value?.count === 1],
+    'notes.name': [1.7, noteNames('A4')], 'pitch.height': [.6, near(69, 1)],
+  },
+  'reference/c-major': {
+    'pitch.classes[12]': [.45, pitchClasses(0, 4, 7)], 'harmony.chord': [.8, (value) => value?.symbol === 'C:maj'],
+    'notes.name': [1.7, noteNames('C4', 'E4', 'G4')],
+  },
+  'reference/click-120': { 'rhythm.tempo': [4, near(120, 4.8)], 'rhythm.onsetRate': [2.5, near(2, .2)] },
+  'reference/lufs-minus-23': { ...calibratedLevel, 'timbre.spectralCentroid': [.25, near(1000, 20)] },
+  'reference/a4-432': {
+    'pitch.classes[12]': [.25, pitchClasses(9)], 'tuning.offsetCents': [.6, near(tuningCents(432), 3)],
+    'timbre.spectralCentroid': [.25, near(432, 8.64)],
+  },
+  'reference/harmony-cadence': {
+    'harmony.chord': [6.5, (value) => value?.symbol === 'C:maj7/3'],
+    'harmony.key': [6.5, (value) => value?.tonic === 0 && value.mode === 'major'],
+    'pitch.bass': [6.5, near(40, 1)],
+  },
+};
+
+/** Returns null for unscored learning moments, including the reference's warm-up. */
+export function referenceComparison(clip, id, raw, elapsed) {
+  const check = CHECKS[clip]?.[id];
+  if (!check || !Number.isFinite(elapsed) || elapsed < check[0] || raw == null) return null;
+  return Boolean(check[1](raw));
+}

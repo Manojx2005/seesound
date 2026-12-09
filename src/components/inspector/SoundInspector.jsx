@@ -6,6 +6,7 @@ import { ROLES, createReview, recordVerdict } from '../../sound/review.js';
 import { ParamRow } from './ParamRow.jsx';
 import { NoteRoll } from './NoteRoll.jsx';
 import { ChordKeyStrip } from './ChordKeyStrip.jsx';
+import { downloadReview } from './download.js';
 
 const groups = {
   level: 'Loudness', rhythm: 'Rhythm', harmony: 'Harmony', pitch: 'Pitch', timbre: 'Timbre',
@@ -25,15 +26,6 @@ function decorateStore(store) {
       return decorated.get(history);
     },
   };
-}
-
-function downloadReview(review) {
-  const url = URL.createObjectURL(new Blob([JSON.stringify(review, null, 2) + '\n'], { type: 'application/json' }));
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = 'seesound-review-' + review.date + '.json';
-  anchor.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function ParameterGroup({ id, label, params, ...rowProps }) {
@@ -56,9 +48,9 @@ function FreezeControls({ store, frozen, onFreeze }) {
   </>;
 }
 
-export const SoundInspector = memo(function SoundInspector({ lens, stopLive, saveReview = downloadReview }) {
+export const SoundInspector = memo(function SoundInspector({ lens, stopLive, saveReview = downloadReview, inline = false }) {
   const [open, setOpen] = useState(false);
-  const [reviewing, setReviewing] = useState(false);
+  const [reviewing, setReviewing] = useState(inline);
   const [frozen, setFrozen] = useState(null);
   const [role, setRole] = useState('');
   const [verdicts, setVerdicts] = useState([]);
@@ -91,7 +83,7 @@ export const SoundInspector = memo(function SoundInspector({ lens, stopLive, sav
   };
 
   const onKey = (event) => {
-    if (event.key === 'Escape') { setOpen(false); anchor.current.focus(); }
+    if (event.key === 'Escape' && !inline) { setOpen(false); anchor.current.focus(); }
     if (event.target.closest('input, select, textarea, [contenteditable]') || event.repeat || event.altKey || event.ctrlKey || event.metaKey) return;
     if (event.key.toLowerCase() === 'm' && reviewing && store.snapshot().length) {
       event.preventDefault();
@@ -99,14 +91,12 @@ export const SoundInspector = memo(function SoundInspector({ lens, stopLive, sav
     }
   };
 
-  return <>
-    <button className="btn lens-launch" type="button" ref={anchor} aria-expanded={open} aria-controls="sound-inspector"
-      onClick={() => setOpen(!open)}>Sound details</button>
-    {open && createPortal(<section className="lens-drawer" id="sound-inspector" aria-label="Sound inspector" onKeyDown={onKey}>
+  const inspector = <section className={inline ? 'lens-drawer lens-inline' : 'lens-drawer'}
+    id="sound-inspector" aria-label="Sound inspector" onKeyDown={onKey}>
       <div className="lens-toolbar">
         <div className="lens-actions">
           <h2>Sound details</h2>
-          <button className="lens-button" type="button" ref={closeButton} onClick={() => { setOpen(false); anchor.current.focus(); }}>Close</button>
+          {!inline && <button className="lens-button" type="button" ref={closeButton} onClick={() => { setOpen(false); anchor.current.focus(); }}>Close</button>}
         </div>
         <div className="lens-actions">
           <FreezeControls store={store} frozen={frozen} onFreeze={freeze} />
@@ -121,6 +111,8 @@ export const SoundInspector = memo(function SoundInspector({ lens, stopLive, sav
         {error && <p role="alert">{error}</p>}
         {reviewing && <>
           <div className="lens-actions">
+            {inline && <button className="lens-button" type="button" aria-keyshortcuts="M"
+              onClick={() => { const history = store.snapshot(); if (history.length) setFrozen(history); }}>Mark moment</button>}
             <label>Reviewer role <select value={role} onChange={(event) => setRole(event.target.value)}>
               <option value="">Choose a role</option>
               {Object.entries(ROLES).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
@@ -135,6 +127,12 @@ export const SoundInspector = memo(function SoundInspector({ lens, stopLive, sav
         {groupRows.map(([id, label, params]) => <ParameterGroup key={id} id={id} label={label} params={params}
           store={store} frozen={frozen} reviewing={reviewing} verdicts={verdicts} onRecord={record} />)}
       </div>
-    </section>, document.body)}
+    </section>;
+
+  if (inline) return inspector;
+  return <>
+    <button className="btn lens-launch" type="button" ref={anchor} aria-expanded={open} aria-controls="sound-inspector"
+      onClick={() => setOpen(!open)}>Sound details</button>
+    {open && createPortal(inspector, document.body)}
   </>;
 });

@@ -18,6 +18,7 @@
 * { box-sizing: border-box; min-width: 0; }
 
 .lens-launch { margin: 12px 0; }
+.lens-lab-link { margin-left: 8px; text-decoration: none; }
 .lens-drawer {
   position: fixed;
   z-index: 15;
@@ -58,6 +59,9 @@
 .lens-button:disabled { cursor: default; opacity: .55; }
 .lens-button[aria-pressed="true"] { background: #daccf5; color: #1b1428; }
 .lens-drawer :focus-visible { outline: 2px solid #e1c9ff; outline-offset: 2px; }
+.lens-inline { position: static; box-shadow: none; overflow: clip; }
+.lens-inline .lens-toolbar { position: sticky; top: 0; z-index: 1; }
+.lens-inline .lens-groups { overflow: visible; }
 .lens-groups {
   display: grid;
   flex: 1 1 auto;
@@ -88,6 +92,8 @@
 .lens-confidence { flex-shrink: 0; color: var(--mute); font-size: 12px; }
 .lens-badge { max-width: 56%; color: #dacaf7; font-size: 11px; border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; text-align: end; }
 .lens-expected { color: #dacaf7; margin-top: 2px; }
+.lens-reference-result { margin-left: 8px; color: #ffb5a5; }
+.lens-reference-result[data-matches="true"] { color: #92e3bb; }
 .lens-trends { display: flex; align-items: center; gap: 12px; height: 25px; color: #cbb2f5; }
 .lens-trends meter { width: min(34%, 136px); accent-color: #cbb2f5; }
 .lens-spark { width: min(100px, 55%); height: 22px; }

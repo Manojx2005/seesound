@@ -18,6 +18,7 @@ export default defineConfig(({ mode }) => {
     plugins: [react(), checklistPlugin(), identifyPlugin({ shazamKey: env.SHAZAM_RAPIDAPI_KEY ?? '', audiotagKey: env.AUDIOTAG_API_KEY ?? '', acoustidKey: env.ACOUSTID_CLIENT_KEY ?? '' })],
     server: { headers: ISOLATION_HEADERS },
     preview: { headers: ISOLATION_HEADERS },
+    build: { rollupOptions: { input: ['index.html', 'sound-lab.html'] } },
     worker: { format: 'es' },
     optimizeDeps: { exclude: ['@huggingface/transformers', 'onnxruntime-web/wasm'] },
     test: {
