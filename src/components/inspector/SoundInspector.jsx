@@ -7,7 +7,7 @@ import { ParamRow } from './ParamRow.jsx';
 
 const groups = {
   level: 'Loudness', rhythm: 'Rhythm', harmony: 'Harmony', pitch: 'Pitch', timbre: 'Timbre',
-  emotion: 'Emotion', style: 'Style', instrument: 'Instruments', voice: 'Voice',
+  style: 'Style', emotion: 'Emotion', voice: 'Voice', instrument: 'Instruments',
 };
 const groupRows = Object.entries(groups).map(([id, label]) => [id, label, PARAMETERS.filter((param) => param.section === id)]);
 const referenceById = new Map(REFERENCES.map((clip) => [clip.id, clip]));
@@ -35,8 +35,8 @@ function downloadReview(review) {
 }
 
 function ParameterGroup({ id, label, params, ...rowProps }) {
-  const [open, setOpen] = useState(id === 'level' || id === 'pitch');
-  return <details className="lens-group" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
+  const [open, setOpen] = useState(true);
+  return <details className="lens-group" data-section={id} open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
     <summary>{label}</summary>
     {open && <ul>{params.map((param) => <ParamRow param={param} key={param.id} {...rowProps} />)}</ul>}
   </details>;

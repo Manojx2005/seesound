@@ -21,7 +21,7 @@
 .lens-drawer {
   position: fixed;
   z-index: 15;
-  inset: 12px 12px 12px max(12px, calc(100% - 532px));
+  inset: clamp(10px, 2vw, 24px) max(10px, calc((100% - 1360px) / 2));
   display: flex;
   flex-direction: column;
   background: #15121d;
@@ -31,9 +31,20 @@
   font-size: 14px;
   overflow: hidden;
 }
-.lens-toolbar { padding: 12px 16px; border-bottom: 1px solid var(--line); overflow: auto; max-height: 55%; }
-.lens-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-bottom: 6px; }
-.lens-actions h2 { margin: 0 auto 0 0; font: 26px "Instrument Serif", serif; }
+.lens-toolbar {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+  padding: 14px clamp(12px, 2vw, 24px);
+  background: #1a1624;
+  border-bottom: 1px solid var(--line);
+  overflow: auto;
+  max-height: 55%;
+}
+.lens-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
+.lens-actions:first-child { width: 100%; justify-content: space-between; }
+.lens-actions h2 { margin: 0; font: 30px "Instrument Serif", serif; }
 .lens-button, .lens-drawer select, .lens-drawer input {
   font: inherit;
   border: 1px solid #6a6177;
@@ -47,24 +58,57 @@
 .lens-button:disabled { cursor: default; opacity: .55; }
 .lens-button[aria-pressed="true"] { background: #daccf5; color: #1b1428; }
 .lens-drawer :focus-visible { outline: 2px solid #e1c9ff; outline-offset: 2px; }
-.lens-groups { overflow: auto; overscroll-behavior: contain; padding: 4px 16px 12px; }
-.lens-group { border-bottom: 1px solid var(--line); }
-.lens-group > summary { font-weight: 650; cursor: pointer; padding: 10px 0; }
-.lens-group ul { list-style: none; padding: 0; margin: 0; }
-.lens-row { padding: 10px 0; border-top: 1px solid var(--line); }
+.lens-groups {
+  display: grid;
+  flex: 1 1 auto;
+  min-height: 0;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  align-content: start;
+  gap: 12px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: clamp(10px, 1.8vw, 20px);
+}
+.lens-group {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+.lens-group > summary {
+  font: 23px/1.2 "Instrument Serif", serif;
+  cursor: pointer;
+  padding: 11px 14px;
+}
+.lens-group ul { list-style: none; padding: 0 12px; margin: 0; }
+.lens-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; padding: 9px 2px; border-top: 1px solid var(--line); }
+.lens-row-heading, .lens-reading, .lens-expected, .lens-verdict, .lens-help[open] { grid-column: 1 / -1; }
 .lens-row-heading, .lens-reading { display: flex; gap: 8px; align-items: baseline; justify-content: space-between; }
 .lens-reading { font-variant-numeric: tabular-nums; margin-top: 5px; }
 .lens-confidence { flex-shrink: 0; color: var(--mute); font-size: 12px; }
-.lens-badge { color: #dacaf7; font-size: 11px; border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; text-align: end; }
+.lens-badge { max-width: 56%; color: #dacaf7; font-size: 11px; border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; text-align: end; }
 .lens-expected { color: #dacaf7; margin-top: 2px; }
-.lens-trends { display: flex; align-items: center; gap: 14px; height: 28px; color: #cbb2f5; }
+.lens-trends { display: flex; align-items: center; gap: 12px; height: 25px; color: #cbb2f5; }
 .lens-trends meter { width: min(34%, 136px); accent-color: #cbb2f5; }
-.lens-spark { width: 100px; height: 24px; }
-.lens-help summary { width: fit-content; cursor: pointer; color: #dacaf7; padding: 2px 6px; }
+.lens-spark { width: min(100px, 55%); height: 22px; }
+.lens-help { align-self: center; }
+.lens-help summary { width: fit-content; cursor: pointer; color: #dacaf7; padding: 2px 6px; margin-left: auto; }
 .lens-help p, .lens-review-hint { color: var(--mute); margin: 4px 0; }
+.lens-review-hint { flex-basis: 100%; }
 .lens-verdict { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
 .lens-review-fields { display: grid; width: 100%; gap: 4px; }
 .lens-review-fields label { display: grid; grid-template-columns: 80px 1fr; align-items: center; gap: 8px; }
+@media (min-width: 640px) {
+  .lens-groups { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lens-group[data-section="instrument"] { grid-column: 1 / -1; }
+  .lens-group[data-section="instrument"] ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 20px; }
+}
+@media (min-width: 1000px) {
+  .lens-groups { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .lens-group[data-section="voice"] { grid-column: span 2; }
+  .lens-group[data-section="voice"] ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 20px; }
+  .lens-group[data-section="instrument"] ul { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
 html, body { height: 100%; }
 body {
   margin: 0;

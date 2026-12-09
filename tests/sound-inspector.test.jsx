@@ -21,6 +21,10 @@ it('opens collapsed, compares a reference, freezes by key and records a correcti
   render(<SoundInspector lens={{ store, playReference }} stopLive={stop} saveReview={save} />);
   expect(screen.queryByText('Signal level')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Sound details' }));
+  // One overview exposes DSP and model rows without opening individual groups.
+  for (const label of ['Spectral brightness', 'Chord', 'Tempo', 'Happy music', 'Acoustic guitar', 'Singing']) {
+    expect(screen.getByText(label, { exact: true })).toBeTruthy();
+  }
   fireEvent.change(screen.getByLabelText('Reference clip'), { target: { value: 'reference/a4-440' } });
   fireEvent.click(screen.getByRole('button', { name: 'Play reference' }));
   expect(stop).toHaveBeenCalledOnce();

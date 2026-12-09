@@ -8,6 +8,8 @@ const ignore = () => () => {};
 const number = new Intl.NumberFormat('en', { maximumFractionDigits: 2, useGrouping: false });
 const fmt = (value) => number.format(value).replace('-', '−');
 const percent = (value) => Math.round(100 * value) + '%';
+const rowVisibility = new WeakMap();
+let observer;
 
 export function formatReading(raw, unit) {
   if (raw === null || raw === undefined) return '—';
@@ -37,12 +39,19 @@ function Sparkline({ history, id, plot }) {
 }
 
 function useInView(ref) {
-  const [visible, setVisible] = useState(true);
+  const [visible, setVisible] = useState(!globalThis.IntersectionObserver);
   useEffect(() => {
     if (!globalThis.IntersectionObserver) return undefined;
-    const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting));
-    observer.observe(ref.current);
-    return () => observer.disconnect();
+    observer ??= new IntersectionObserver((entries) => {
+      for (const entry of entries) rowVisibility.get(entry.target)?.(entry.isIntersecting);
+    });
+    const row = ref.current;
+    rowVisibility.set(row, setVisible);
+    observer.observe(row);
+    return () => {
+      observer.unobserve(row);
+      rowVisibility.delete(row);
+    };
   }, [ref]);
   return visible;
 }
@@ -88,7 +97,7 @@ export function ParamRow({ param, store, frozen, reviewing, verdicts, onRecord }
     {expected && <div className="lens-expected">Expected {expected}</div>}
     <div className="lens-trends">
       <meter min="0" max="1" value={value ?? 0} aria-label={param.label + ' normalised level'} />
-      <Sparkline history={history} id={param.id} plot={param.plot} />
+      <Sparkline history={visible ? history : EMPTY} id={param.id} plot={param.plot} />
     </div>
     <details className="lens-help">
       <summary aria-label={'About ' + param.label}>?</summary>
