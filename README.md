@@ -65,12 +65,15 @@ The first launch downloads the models: about 51 MB on a computer with WebGPU, or
 | `npm run eval:notes` | Benchmark spectral note estimates against generated scores |
 | `npm run eval:notes -- --model path/to/nmp.onnx` | Benchmark Basic Pitch ONNX with the same scores and degradations |
 | `npm run eval:harmony` | Benchmark chords, bass, key profiles and other harmony measures on generated progressions |
+| `npm run eval:rhythm` | Benchmark tempo, beat accuracy and onset-grid measures with generated rhythms |
 | `npm run eval:sound -- --reviews path/to/reviews` | Merge role and parameter agreement into the current synthetic report |
 | `npm run export:taxonomy` | Regenerate `data/taxonomy.json` for the Python evaluation code |
 | `npm run validate:data` | Check the data team's CSV files |
 | `npm run build:styles` | Recompute the Japanese-style text embeddings after editing `src/style/styles.js` |
 
 The [local note corpus setup](eval/sound_bench/README.md) covers MIDI export, optional SoundFont rendering, and evaluation of a rendered manifest.
+
+To evaluate local Ballroom or GTZAN-Rhythm files, use `npm run eval:rhythm -- --corpus path/to/manifest.json`. The manifest uses the same local 48 kHz PCM format as the note bench, with `bpm` and sorted `beats` in seconds for each clip.
 
 ### Song identification setup (optional)
 

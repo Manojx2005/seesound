@@ -17,6 +17,10 @@ export function formatReading(raw, unit, kind) {
   if (kind === 'events') return raw.length ? raw.map(({ name }) => name.letter + ' / ' + name.fixedDo).join(' · ') : 'No notes';
   if (Array.isArray(raw)) return raw.map((value, pc) => PITCH_NAMES[pc] + ' ' + percent(value)).join(' · ');
   if (typeof raw === 'number') return fmt(raw) + (unit ? ' ' + unit : '');
+  if ('bpm' in raw) {
+    const alternatives = (raw.alternatives ?? []).map(({ bpm }) => Math.round(bpm)).join(' / ');
+    return fmt(raw.bpm) + ' ' + unit + (alternatives ? ' · alternative ' + alternatives + ' BPM' : '');
+  }
   if ('hnr' in raw) return fmt(raw.hnr) + ' ' + unit + ' · ' + percent(raw.fraction) + ' harmonic energy';
   if ('tristimulus' in raw) {
     const name = raw.count === 1 ? 'harmonic' : 'harmonics';

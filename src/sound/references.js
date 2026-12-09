@@ -26,6 +26,10 @@ export const REFERENCES = Object.freeze([
     expected: { 'rhythm.tempo': '120 BPM', 'rhythm.onsetRate': '2 events/s' },
   },
   {
+    id: 'reference/click-180', label: '180 BPM click track', samples: (rate) => clicks(180, 9, rate),
+    expected: { 'rhythm.tempo': '180 BPM', 'rhythm.onsetRate': '3 events/s' },
+  },
+  {
     id: 'reference/lufs-minus-23', label: '−23 LUFS at 1 kHz', samples: (rate) => calibration(-23, 5, rate),
     expected: { 'level.loudnessMomentary': '−23 LUFS', 'level.loudnessShortTerm': '−23 LUFS',
       'timbre.spectralCentroid': '1000 Hz' },
@@ -61,7 +65,8 @@ const CHECKS = {
     'pitch.classes[12]': [.45, pitchClasses(0, 4, 7)], 'harmony.chord': [.8, (value) => value?.symbol === 'C:maj'],
     'notes.name': [1.7, noteNames('C4', 'E4', 'G4')],
   },
-  'reference/click-120': { 'rhythm.tempo': [4, near(120, 4.8)], 'rhythm.onsetRate': [2.5, near(2, .2)] },
+  'reference/click-120': { 'rhythm.tempo': [4, (value) => near(120, 4.8)(value?.bpm ?? value)], 'rhythm.onsetRate': [2.5, near(2, .2)] },
+  'reference/click-180': { 'rhythm.tempo': [4, (value) => near(180, 7.2)(value?.bpm ?? value)], 'rhythm.onsetRate': [2.5, near(3, .3)] },
   'reference/lufs-minus-23': { ...calibratedLevel, 'timbre.spectralCentroid': [.25, near(1000, 20)] },
   'reference/a4-432': {
     'pitch.classes[12]': [.25, pitchClasses(9)], 'tuning.offsetCents': [.6, near(tuningCents(432), 3)],

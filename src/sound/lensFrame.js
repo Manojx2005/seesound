@@ -5,7 +5,7 @@ const clamp = (x) => Math.max(0, Math.min(1, x));
 export function normalise(description, raw) {
   if (raw === null || !description.range) return null;
   const [min, max] = description.range;
-  const scalar = Array.isArray(raw) ? Math.max(...raw) : typeof raw === 'object' ? raw.hnr ?? raw.count ?? raw.rise : raw;
+  const scalar = Array.isArray(raw) ? Math.max(...raw) : typeof raw === 'object' ? raw.hnr ?? raw.count ?? raw.rise ?? raw.bpm : raw;
   if (!Number.isFinite(scalar)) return null;
   return description.scale === 'log'
     ? clamp(Math.log(Math.max(min, scalar) / min) / Math.log(max / min))

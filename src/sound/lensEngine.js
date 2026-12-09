@@ -14,15 +14,27 @@ const reading = (raw, conf = raw === null ? 0 : 1) => ({ raw, conf });
 
 export function trackerValues(before, events) {
   return events.reduce((values, event) => {
+    if (event.type === 'beat-strength') return { ...values, 'rhythm.beatStrength': reading(event.strength) };
+    if (event.type !== 'tick' && event.type !== 'beat') return values;
     const chord = event.chord?.isClear ? event.chord : null;
     return {
       ...values,
       'harmony.chord': reading(chord, chord?.score ?? 0),
       'harmony.key': reading(event.key, event.key?.confidence ?? 0),
-      'rhythm.tempo': reading(event.bpm),
+      ...(event.type === 'tick' ? pulseReadings(event) : {}),
       ...(event.type === 'beat' ? { 'rhythm.beat': reading({ time: event.time }) } : {}),
     };
   }, before);
+}
+
+function pulseReadings({ bpm, pulse }) {
+  const confidence = pulse?.strength ?? (bpm === null ? 0 : 1);
+  return {
+    'rhythm.tempo': reading(bpm === null ? null : { bpm, alternatives: pulse?.alternatives ?? [] }, confidence),
+    'rhythm.pulseClarity': reading(pulse?.clarity ?? null, confidence),
+    'rhythm.syncopation': reading(pulse?.syncopation ?? null, confidence),
+    ...(bpm === null ? { 'rhythm.beatStrength': reading(null) } : {}),
+  };
 }
 
 export function createLensEngine({ sampleRate, profile = null }) {

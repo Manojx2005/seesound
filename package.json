@@ -14,7 +14,8 @@
     "checklist": "node scripts/checklist-status.js",
     "eval:sound": "node scripts/eval-sound.js",
     "eval:notes": "node scripts/eval-notes.js",
-    "eval:harmony": "node scripts/eval-harmony.js"
+    "eval:harmony": "node scripts/eval-harmony.js",
+    "eval:rhythm": "node scripts/eval-rhythm.js"
   },
   "license": "UNLICENSED",
   "type": "module",

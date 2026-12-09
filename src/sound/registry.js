@@ -2,6 +2,7 @@ import { AST_HEADS } from './extractors/semantic.js';
 import verification from './verification.json' with { type: 'json' };
 import noteVerification from './notes/verification.json' with { type: 'json' };
 import harmonyVerification from './harmony/verification.json' with { type: 'json' };
+import rhythmVerification from './verificationRhythm.json' with { type: 'json' };
 
 const timbre = ['Reuter et al. 2025', 'Ward et al. 2006'];
 const level = ['Motoki, Marks & Velasco 2023'];
@@ -12,7 +13,7 @@ const tonality = ['Curwen 2022', 'Ward et al. 2006'];
 function parameter(id, group, label, explain, unit, range, method, options = {}) {
   const { kind = 'scalar', scale = 'linear', rate = 'hop', source = 'dsp', inducer = group, section = group,
     visual = [], research = [], plot = 'normalised', priority = 'P0' } = options;
-  const tests = harmonyVerification[id] ?? noteVerification[id] ?? verification[id];
+  const tests = rhythmVerification[id] ?? harmonyVerification[id] ?? noteVerification[id] ?? verification[id];
   return Object.freeze({
     id, group, section, label, explain, unit, kind, range: Object.freeze(range), scale, rate, source,
     inducer: Object.freeze([inducer]), visual: Object.freeze(visual), priority, method, plot,
@@ -33,7 +34,8 @@ export const PARAMETERS = Object.freeze([
   parameter('rhythm.beat', 'rhythm', 'Beat', 'Where the regular pulse lands in this source.', 's', null,
     'Tempo and phase from spectral flux, with lookahead.', { ...motion, kind: 'category', rate: 'beat', source: 'tracker', plot: 'confidence' }),
   parameter('rhythm.tempo', 'rhythm', 'Tempo', 'Estimated speed of the pulse.', 'BPM', [60, 180],
-    'Autocorrelation of the last eight seconds of onsets.', { ...motion, rate: '0.5s', source: 'tracker' }),
+    'Autocorrelation and onset coverage on each metrical level. The display shows plausible half- and double-time alternatives.',
+    { ...motion, rate: '0.5s', source: 'tracker' }),
   parameter('harmony.chord', 'harmony', 'Chord', 'The chord that best fits the current notes, including extensions and the note in the bass.', '', null,
     'Tuning-corrected chroma and bass evidence, matched to triads, sevenths, suspended and power chords with a one-second Viterbi window.',
     { ...harmonic, kind: 'category', plot: 'confidence' }),
@@ -61,6 +63,15 @@ export const PARAMETERS = Object.freeze([
     'Count within 40 dB of the strongest detected harmonic. Tristimulus groups are fundamental, harmonics 2–4, and harmonics 5+.', tone),
   parameter('rhythm.onsetRate', 'rhythm', 'Onset rate', 'How often a new sound starts or a hit arrives.', 'events/s', [0, 12],
     'Adaptive positive spectral-flux peaks counted over two seconds.', { ...motion, rate: '0.5s' }),
+  parameter('rhythm.pulseClarity', 'rhythm', 'Pulse clarity', 'How clearly sound onsets line up with a regular pulse.', '', [0, 1],
+    'Normalised autocorrelation strength at the chosen tempo, downweighted when predicted beats lack onsets.',
+    { ...motion, rate: '0.5s', source: 'tracker', priority: 'P1' }),
+  parameter('rhythm.beatStrength', 'rhythm', 'Beat strength', 'How hard the most recent measured beat hits.', '', [0, 1],
+    'Short-window signal energy near the beat, relative to the strongest recent hit. Updates just after each predicted beat.',
+    { ...motion, rate: 'beat', source: 'tracker', priority: 'P1' }),
+  parameter('rhythm.syncopation', 'rhythm', 'Syncopation', 'How much onset energy lands between beats.', '', [0, 1],
+    'The fraction of onset energy outside the chosen beat grid.',
+    { ...motion, rate: '0.5s', source: 'tracker', priority: 'P1' }),
   parameter('tuning.offsetCents', 'pitch', 'Tuning offset', 'How far the pitches sit above or below the nearest notes with A set to 440 Hz.', 'cents', [-50, 50],
     'Circular mean of confident spectral peaks over up to 24 seconds, with 1 cent hysteresis.', { ...pitchOptions, rate: '0.5s' }),
   parameter('notes.events', 'notes', 'Note events', 'Which notes are sounding or just ended, and when they started.', 'notes', null,

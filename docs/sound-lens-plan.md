@@ -530,6 +530,9 @@ Aim for at least 2 per role.
 
 ## 17. Status log (newest first)
 
+- 2026-12-09 · Phase 5 updates tempo selection with onset coverage, beat-grid occupancy, accent consistency and a tempo prior. The synthetic 180 BPM reference now reads about 180 BPM and shows about 90 BPM as an alternative. The inspector adds pulse clarity, beat strength and syncopation.
+  - Generated clean tempo Acc1 and Acc2 were both 1.000, beat F1 was 0.953, and beat-strength correlation was 0.947 against isolated per-hit energy. At 3 s reverb, tempo Acc1 fell to 0.909 and the syncopation ordering reversed. Clean tracker cost was 706 µs per 2048-sample chunk, of which about 8 µs was tempo and grid scoring. Ballroom and GTZAN-Rhythm validation remain pending. [Rhythm report](../eval/sound/2026-12-09/rhythm.md)
+
 - 2026-12-09 · Phase 4 adds the standalone **Sound review lab**. It uses the same local capture and inspector, checks generated references against known values, and supports marker freeze, role-only verdicts, import, export, and a consent-controlled LensFrame recorder with JSON and CSV downloads. Chromium verified reference checking, marking a moment, review export, CSV export, and reimporting the same review without double-counting it.
   - `npm run eval:sound -- --reviews <dir>` merges agreement per parameter and role into the synthetic report. “Not sure” stays visible and is excluded from the Correct/Wrong denominator. Imported counts represent anonymous sessions. An expert-checked badge still requires confirmed independent reviewers. Physical microphone capture and the live expert study remain unverified.
 

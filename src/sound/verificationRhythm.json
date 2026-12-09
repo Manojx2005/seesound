@@ -1,0 +1,32 @@
+{
+  "rhythm.tempo": {
+    "status": "tested",
+    "checks": [
+      "Synthetic tempo Acc1 1.000"
+    ]
+  },
+  "rhythm.beat": {
+    "status": "tested",
+    "checks": [
+      "Synthetic beat F1 0.953"
+    ]
+  },
+  "rhythm.pulseClarity": {
+    "status": "tested",
+    "checks": [
+      "Synthetic clarity ordering 1.000"
+    ]
+  },
+  "rhythm.beatStrength": {
+    "status": "tested",
+    "checks": [
+      "Synthetic accent correlation 0.947"
+    ]
+  },
+  "rhythm.syncopation": {
+    "status": "tested",
+    "checks": [
+      "Synthetic off-grid ordering 1.000"
+    ]
+  }
+}

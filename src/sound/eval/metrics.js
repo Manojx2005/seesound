@@ -34,10 +34,11 @@ function score(id, expected, trace) {
       return { observed: latest?.label ?? null, value: sharedCategory(latest, expected), cause };
     }
     case 'rhythm.tempo': {
-      const ratio = latest / expected;
-      const cause = latest === null ? 'Pulse unavailable' : ratio < 0.52 && ratio > 0.48 ? 'Half-time'
+      const bpm = latest?.bpm ?? latest;
+      const ratio = bpm / expected;
+      const cause = bpm === null ? 'Pulse unavailable' : ratio < 0.52 && ratio > 0.48 ? 'Half-time'
         : ratio < 2.08 && ratio > 1.92 ? 'Double-time' : 'Tempo outside ±4%';
-      return { observed: latest, value: Number(Math.abs(ratio - 1) <= 0.04), cause };
+      return { observed: bpm, value: Number(Math.abs(ratio - 1) <= 0.04), cause };
     }
     case 'rhythm.beat': {
       const found = [...new Set(trace.flatMap((frame) => get(frame, id)?.time ?? []))];

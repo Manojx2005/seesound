@@ -62,7 +62,7 @@ it('ignores obsolete chunks and publishes from the worker at no more than 15 fps
 });
 
 it('generates each local reference at the capture rate', () => {
-  expect(REFERENCES).toHaveLength(6);
+  expect(REFERENCES).toHaveLength(7);
   for (const clip of REFERENCES) {
     const samples = clip.samples(11025);
     expect(samples.length).toBeGreaterThanOrEqual(5 * 11025);

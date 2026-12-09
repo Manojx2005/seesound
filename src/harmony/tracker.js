@@ -11,7 +11,8 @@
 import { hannWindow, magnitudeSpectrum } from '../audio/fft.js';
 import { DEFAULT_LOUDNESS, fromDbfs } from '../audio/loudness.js';
 import { logCompress, spectralFlux } from '../rhythm/onset.js';
-import { beatPhase, estimateTempo } from '../rhythm/tempo.js';
+import { estimateTempo } from '../rhythm/tempo.js';
+import { energyNearBeat } from '../rhythm/grid.js';
 import { matchChord } from './chords.js';
 import { chromaFromSpectrum, chromaMap, normalizeChroma } from './chroma.js';
 import { estimateKey } from './key.js';
@@ -61,7 +62,7 @@ const mean = (values) => values.reduce((a, b) => a + b, 0) / (values.length || 1
 const TARGET_LEVEL = fromDbfs(DEFAULT_LOUDNESS.targetDbfs);
 const MAX_GAIN = fromDbfs(DEFAULT_LOUDNESS.maxGainDb);
 
-export function createHarmonyTracker({ sampleRate, config = TRACKER }) {
+export function createHarmonyTracker({ sampleRate, config = TRACKER, measure = (_, task) => task() }) {
   const factor = Math.max(1, Math.round(sampleRate / config.targetRate));
   const rate = sampleRate / factor;
   const frameRate = rate / config.hop;
@@ -85,7 +86,7 @@ export function createHarmonyTracker({ sampleRate, config = TRACKER }) {
     decimateSum: 0, decimateCount: 0, sinceHop: 0, frame: 0,
     previousLog: null, envelope: [], level: null,
     beatChroma: new Float64Array(12), keyChroma: new Float64Array(12), recentChroma: new Float64Array(12),
-    key: null, beat: null, lastEmitted: null,
+    key: null, beat: null, lastEmitted: null, strengthQueue: [], energy: [], hopEnergy: 0,
   });
   s = fresh();
 
@@ -117,34 +118,51 @@ export function createHarmonyTracker({ sampleRate, config = TRACKER }) {
   /** Re-estimate tempo and phase; the next beat is the first predicted one not yet announced. */
   function updateTempo() {
     const isPulsing = s.envelope.length >= minHistory && mean(s.envelope) >= config.minOnsetStrength;
-    const tempo = isPulsing ? estimateTempo(s.envelope, frameRate) : null;
+    const dynamics = s.energy.slice(-s.envelope.length);
+    const tempo = isPulsing ? measure('tempo and grid', () => estimateTempo(s.envelope, frameRate, undefined, dynamics)) : null;
     if (!tempo) {
       s.beat = null;
       return;
     }
-    const lastBeat = s.frame - (s.envelope.length - 1 - beatPhase(s.envelope, tempo.period));
+    const lastBeat = s.frame - (s.envelope.length - 1 - tempo.phase);
     const notBefore = Math.max(s.lastEmitted === null ? -Infinity : s.lastEmitted + tempo.period / 2, s.frame + lookaheadFrames - 1);
     let next = lastBeat;
     while (next <= notBefore) next += tempo.period;
-    s.beat = { bpm: tempo.bpm, period: tempo.period, next };
+    s.beat = { ...tempo, next, peakScale: measure('beat strength', () => energyNearBeat(s.energy, 0, s.energy.length)) };
+  }
+
+  function measureAnnouncedBeat(events) {
+    const onset = s.strengthQueue[0];
+    if (!onset || s.frame < onset.at + 2) return;
+    s.strengthQueue.shift();
+    const index = s.energy.length - 1 + onset.at - s.frame;
+    if (onset.peakScale > 0) {
+      const strength = measure('beat strength', () => Math.min(1, energyNearBeat(s.energy, index) / onset.peakScale));
+      events.push({ type: 'beat-strength', time: onset.at / frameRate, strength });
+    }
   }
 
   function onHop(events) {
     s.frame += 1;
+    s.energy.push(Math.sqrt(s.hopEnergy / config.hop));
+    if (s.energy.length > maxHistory) s.energy.shift();
+    s.hopEnergy = 0;
     analyseOnset();
     analyseChroma();
+    measureAnnouncedBeat(events);
     if (s.frame % config.tempoEveryHops === 0) {
       updateTempo();
       s.key = estimateKey(normalizeChroma(s.keyChroma));
       const chord = chordOf(s.recentChroma);
-      events.push({ type: 'tick', time: s.frame / frameRate, bpm: s.beat?.bpm ?? null, chord, key: s.key });
+      events.push({ type: 'tick', time: s.frame / frameRate, bpm: s.beat?.bpm ?? null, chord, key: s.key, pulse: s.beat });
     }
     if (s.beat && s.frame + lookaheadFrames >= s.beat.next) {
-      const { bpm, period, next } = s.beat;
+      const { bpm, period, next, peakScale } = s.beat;
       events.push({ type: 'beat', time: next / frameRate, bpm, chord: chordOf(s.beatChroma), key: s.key });
       s.beatChroma = new Float64Array(12);
       s.lastEmitted = next;
-      s.beat = { bpm, period, next: next + period };
+      s.strengthQueue.push({ at: next, peakScale });
+      s.beat = { ...s.beat, next: next + period };
     }
   }
 
@@ -152,10 +170,12 @@ export function createHarmonyTracker({ sampleRate, config = TRACKER }) {
   function push(chunk) {
     const events = [];
     for (let i = 0; i < chunk.length; i += 1) {
-      s.decimateSum += chunk[i];
+      s.decimateSum += Number.isFinite(chunk[i]) ? chunk[i] : 0;
       s.decimateCount += 1;
       if (s.decimateCount < factor) continue;
-      samples.push(s.decimateSum / factor); // box average: a cheap low-pass before decimating
+      const mono = s.decimateSum / factor; // box average before decimating
+      samples.push(mono);
+      s.hopEnergy += mono * mono;
       s.decimateSum = 0;
       s.decimateCount = 0;
       s.sinceHop += 1;
