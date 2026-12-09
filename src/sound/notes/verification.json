@@ -1,0 +1,20 @@
+{
+  "notes.events": {
+    "status": "tested",
+    "checks": [
+      "Synthetic onset F1 1.000"
+    ]
+  },
+  "notes.name": {
+    "status": "tested",
+    "checks": [
+      "Matched spelling 1.000"
+    ]
+  },
+  "pitch.height": {
+    "status": "tested",
+    "checks": [
+      "Synthetic error 0.234 semitones"
+    ]
+  }
+}

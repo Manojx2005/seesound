@@ -1,5 +1,6 @@
 import { AST_HEADS } from './extractors/semantic.js';
 import verification from './verification.json' with { type: 'json' };
+import noteVerification from './notes/verification.json' with { type: 'json' };
 
 const timbre = ['Reuter et al. 2025', 'Ward et al. 2006'];
 const level = ['Motoki, Marks & Velasco 2023'];
@@ -10,7 +11,7 @@ const tonality = ['Curwen 2022', 'Ward et al. 2006'];
 function parameter(id, group, label, explain, unit, range, method, options = {}) {
   const { kind = 'scalar', scale = 'linear', rate = 'hop', source = 'dsp', inducer = group, section = group,
     visual = [], research = [], plot = 'normalised' } = options;
-  const tests = verification[id];
+  const tests = noteVerification[id] ?? verification[id];
   return Object.freeze({
     id, group, section, label, explain, unit, kind, range: Object.freeze(range), scale, rate, source,
     inducer: Object.freeze([inducer]), visual: Object.freeze(visual), priority: 'P0', method, plot,
@@ -60,6 +61,15 @@ export const PARAMETERS = Object.freeze([
     'Adaptive positive spectral-flux peaks counted over two seconds.', { ...motion, rate: '0.5s' }),
   parameter('tuning.offsetCents', 'pitch', 'Tuning offset', 'How far the pitches sit above or below the nearest notes with A set to 440 Hz.', 'cents', [-50, 50],
     'Circular mean of confident spectral peaks over up to 24 seconds, with 1 cent hysteresis.', { ...pitchOptions, rate: '0.5s' }),
+  parameter('notes.events', 'notes', 'Note events', 'Which notes are sounding or just ended, and when they started.', 'notes', null,
+    'Basic Pitch with overlapping windows, tuning correction and hysteresis. Spectral estimates are used if the model is unavailable.',
+    { ...pitchOptions, source: 'notes', rate: 'model', kind: 'events', plot: 'confidence' }),
+  parameter('notes.name', 'notes', 'Note names', 'The names of the sounding notes, spelled for the key.', '', null,
+    'Line of fifths with melodic direction for ties. Without a clear key, names use sharps and have lower spelling confidence.',
+    { ...pitchOptions, source: 'notes', rate: 'model', kind: 'category', plot: 'confidence' }),
+  parameter('pitch.height', 'pitch', 'Pitch height', 'How high or low the pitches sit across octaves.', 'MIDI', [21, 108],
+    'Loudness-weighted average of active notes. A lower-confidence spectral pitch estimate fills in while notes are unavailable.',
+    { ...pitchOptions, source: 'notes', rate: '0.5s', visual: ['lightness', 'height', 'size'] }),
   ...AST_HEADS.map(({ id, group, label, labels }) => {
     const mood = group === 'mood';
     const category = mood ? 'emotion' : group === 'instrument' ? 'timbre' : 'context';

@@ -12,13 +12,15 @@
     "validate:data": "node scripts/validate-data.js",
     "build:styles": "node scripts/build-style-embeddings.js",
     "checklist": "node scripts/checklist-status.js",
-    "eval:sound": "node scripts/eval-sound.js"
+    "eval:sound": "node scripts/eval-sound.js",
+    "eval:notes": "node scripts/eval-notes.js"
   },
   "license": "UNLICENSED",
   "type": "module",
   "dependencies": {
     "@huggingface/transformers": "^4.3.2",
     "@qgustavor/stream-audio-fingerprint": "^2.1.2",
+    "onnxruntime-web": "1.31.0-dev.20260914-8d85527a0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "rusty-chromaprint-wasm": "^0.1.5"

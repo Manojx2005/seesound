@@ -40,6 +40,18 @@ export default function App() {
   const { setSongKnown } = listener;
 
   useEffect(() => { setSongKnown(Boolean(match)); }, [match, setSongKnown]);
+  useEffect(() => {
+    if (session.status === 'stopped') lens.finishLive();
+  }, [session.status, lens.finishLive]);
+  useEffect(() => {
+    if (!player) return undefined;
+    player.addEventListener('ended', lens.finishLive);
+    player.addEventListener('play', lens.replayLive);
+    return () => {
+      player.removeEventListener('ended', lens.finishLive);
+      player.removeEventListener('play', lens.replayLive);
+    };
+  }, [player, lens.finishLive, lens.replayLive]);
 
   return (
     <>

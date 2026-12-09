@@ -35,13 +35,17 @@ function validRaw(description, raw) {
   if (raw === null) return true;
   if (description.kind === 'vector') return Array.isArray(raw) && raw.length === 12 && raw.every(fraction);
   if (description.kind === 'category') return typeof raw === 'object' && !Array.isArray(raw) && isJson(raw);
+  if (description.kind === 'events') return Array.isArray(raw) && raw.every(validNote);
   return isJson(raw) && normalise(description, raw) !== null;
 }
 
 function validNote(note) {
   return typeof note?.id === 'string' && Number.isFinite(note.t0) && note.t0 >= 0
     && (note.t1 === null || Number.isFinite(note.t1) && note.t1 >= note.t0)
-    && Number.isInteger(note.midi) && fraction(note.conf) && isJson(note);
+    && Number.isInteger(note.midi) && note.midi >= 0 && note.midi <= 127
+    && Number.isFinite(note.cents) && note.pitchClass === note.midi % 12 && Number.isInteger(note.octave)
+    && typeof note.name?.letter === 'string' && typeof note.name.fixedDo === 'string'
+    && fraction(note.conf) && fraction(note.velocity) && isJson(note);
 }
 
 export function isLensFrame(frame) {

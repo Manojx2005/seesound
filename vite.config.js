@@ -19,7 +19,7 @@ export default defineConfig(({ mode }) => {
     server: { headers: ISOLATION_HEADERS },
     preview: { headers: ISOLATION_HEADERS },
     worker: { format: 'es' },
-    optimizeDeps: { exclude: ['@huggingface/transformers'] },
+    optimizeDeps: { exclude: ['@huggingface/transformers', 'onnxruntime-web/wasm'] },
     test: {
       environment: 'node',
       include: ['tests/**/*.test.{js,jsx}'],

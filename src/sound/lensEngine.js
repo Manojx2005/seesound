@@ -6,6 +6,7 @@ import { onsetRate, onsetSpectrum, onsetStep } from './extractors/rhythm.js';
 import { semanticValues } from './extractors/semantic.js';
 import { harmonicity, periodicity, richness, spectralCentroid } from './extractors/timbre.js';
 import { tuningEstimate, tuningObservation } from './extractors/tuning.js';
+import { noteReadings, spectralPitchHeight } from './notes/noteValues.js';
 
 const reading = (raw, conf = raw === null ? 0 : 1) => ({ raw, conf });
 
@@ -44,6 +45,9 @@ export function createLensEngine({ sampleRate, profile = null }) {
   let tuning = reading(null);
   let lastTuning = -Infinity;
   let peakPercussion = -Infinity;
+  let noteEvents = [];
+  let spellingKey = null;
+  let pitchHeight = reading(null);
 
   const measure = profile ? (id, task) => {
     const started = performance.now();
@@ -82,6 +86,7 @@ export function createLensEngine({ sampleRate, profile = null }) {
     const levels = measure('loudness', () => meter.push(window.subarray(FFT_SIZE - HOP_SIZE)));
     const period = measure('periodicity', () => periodicity(frame));
     pitchFrame(frame, time, publishSlow);
+    if (publishSlow) pitchHeight = measure('pitch.height spectral', () => spectralPitchHeight(frame, tuning.raw ?? 0));
     const onset = measure('rhythm.onsetRate', () => {
       const spectrum = onsetSpectrum(frame.spectrum);
       onsets = onsetStep(spectrum, lastSpectrum, time, onsets);
@@ -104,7 +109,8 @@ export function createLensEngine({ sampleRate, profile = null }) {
   }
 
   function frame(t = hop * HOP_SIZE / sampleRate * 1000) {
-    return toLensFrame(t, { ...dsp, ...tracker, ...model });
+    const notes = noteEvents.filter(({ t0, t1 }) => t0 <= t && (t1 === null || t1 >= t - 1000));
+    return toLensFrame(t, { ...dsp, ...tracker, ...model, ...noteReadings(notes, spellingKey, pitchHeight) }, notes);
   }
 
   // Private streaming buffers only. Capture data and published frames are never mutated.
@@ -132,5 +138,14 @@ export function createLensEngine({ sampleRate, profile = null }) {
     }));
   }
 
-  return { push, receiveModel, frame };
+  function noteContext() {
+    return { key: tracker['harmony.key']?.raw ?? null, tuning: tuning.raw ?? 0 };
+  }
+
+  function receiveNotes(events, key = noteContext().key) {
+    noteEvents = [...events];
+    spellingKey = key;
+  }
+
+  return { push, receiveModel, receiveNotes, noteContext, frame };
 }

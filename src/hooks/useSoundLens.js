@@ -48,12 +48,13 @@ export function useSoundLens() {
     if (!port) return;
     if (stream.current?.run !== run || stream.current?.sampleRate !== sampleRate) {
       const trackHere = clip !== LIVE;
-      stream.current = { run, sampleRate, elapsed: 0, model: null };
+      stream.current = { run, sampleRate, elapsed: 0, model: null, clip };
       generation.current += 1;
       publish(EMPTY);
       port.postMessage({ type: 'reset', generation: generation.current, sampleRate, trackHere });
     }
     const current = stream.current;
+    if (current.finished) return;
     current.elapsed += samples.length / sampleRate;
     port.postMessage({
       type: 'chunk', generation: generation.current, samples, events, clip,
@@ -75,6 +76,18 @@ export function useSoundLens() {
     send(samples, meta);
   }, [send, stopReference]);
 
+  const finishLive = useCallback(() => {
+    const current = stream.current;
+    if (current?.clip === LIVE && !current.finished) {
+      current.finished = true;
+      worker.current?.postMessage({ type: 'finish', generation: generation.current });
+    }
+  }, []);
+
+  const replayLive = useCallback(() => {
+    if (stream.current?.clip === LIVE && stream.current.finished) stream.current = null;
+  }, []);
+
   const playReference = useCallback(async (clip) => {
     stopReference();
     const state = reference.current;
@@ -94,12 +107,15 @@ export function useSoundLens() {
       state.run = {};
       state.clip = clip.id;
       state.active = true;
-      await engine.useBuffer(clip.samples(engine.sampleRate), () => request === state.request);
+      await engine.useBuffer(clip.samples(engine.sampleRate), () => request === state.request, () => {
+        if (request === state.request) worker.current?.postMessage({ type: 'finish', generation: generation.current });
+      });
     } catch (error) {
       if (request === state.request) stopReference();
       throw error;
     }
   }, [send, stopReference]);
 
-  return useMemo(() => ({ onChunk, store, playReference, stopReference }), [onChunk, store, playReference, stopReference]);
+  return useMemo(() => ({ onChunk, store, playReference, stopReference, finishLive, replayLive }),
+    [onChunk, store, playReference, stopReference, finishLive, replayLive]);
 }
