@@ -25,7 +25,7 @@ export default defineConfig(({ mode }) => {
       include: ['tests/**/*.test.{js,jsx}'],
       coverage: {
         provider: 'v8',
-        include: ['server/**', 'scripts/lib/**', 'src/genre/**', 'src/ui/**', 'src/song/**', 'src/components/**', 'src/audio/resample.js', 'src/audio/ringBuffer.js'],
+        include: ['server/**', 'scripts/lib/**', 'src/genre/**', 'src/ui/**', 'src/song/**', 'src/components/**', 'src/audio/resample.js', 'src/audio/ringBuffer.js', 'src/sound/**', 'src/sound-lab/**'],
         thresholds: { lines: 80, functions: 80, branches: 80 },
       },
     },

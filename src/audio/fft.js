@@ -6,7 +6,7 @@ export function hannWindow(length) {
 }
 
 /** In-place iterative radix-2 FFT. re/im lengths must be the same power of two. */
-export function fft(re, im) {
+export function fft(re, im, rotations = null) {
   const n = re.length;
   if (n & (n - 1)) throw new RangeError('FFT size must be a power of two');
   for (let i = 1, j = 0; i < n; i += 1) {
@@ -20,10 +20,11 @@ export function fft(re, im) {
   }
   for (let size = 2; size <= n; size <<= 1) {
     const step = (-2 * Math.PI) / size;
+    const table = rotations?.[size];
     for (let start = 0; start < n; start += size) {
       for (let k = 0; k < size / 2; k += 1) {
-        const wr = Math.cos(step * k);
-        const wi = Math.sin(step * k);
+        const wr = table ? table.real[k] : Math.cos(step * k);
+        const wi = table ? table.imag[k] : Math.sin(step * k);
         const a = start + k;
         const b = a + size / 2;
         const tr = re[b] * wr - im[b] * wi;
@@ -37,13 +38,26 @@ export function fft(re, im) {
   }
 }
 
+/** Optional twiddle cache for streams that reuse the same FFT size on every hop. */
+export function fftRotations(length) {
+  const rotations = {};
+  for (let size = 2; size <= length; size <<= 1) {
+    const step = (-2 * Math.PI) / size;
+    rotations[size] = {
+      real: Float64Array.from({ length: size / 2 }, (_, k) => Math.cos(step * k)),
+      imag: Float64Array.from({ length: size / 2 }, (_, k) => Math.sin(step * k)),
+    };
+  }
+  return rotations;
+}
+
 /** Magnitude spectrum (n/2 + 1 bins) of a frame times a window of the same power-of-two length. */
-export function magnitudeSpectrum(frame, window) {
+export function magnitudeSpectrum(frame, window, rotations) {
   const n = window.length;
   const re = new Float64Array(n);
   const im = new Float64Array(n);
   for (let i = 0; i < n; i += 1) re[i] = frame[i] * window[i];
-  fft(re, im);
+  fft(re, im, rotations);
   const bins = n / 2 + 1;
   const out = new Float64Array(bins);
   for (let k = 0; k < bins; k += 1) out[k] = Math.hypot(re[k], im[k]);

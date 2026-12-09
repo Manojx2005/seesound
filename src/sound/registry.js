@@ -1,0 +1,77 @@
+import { AST_HEADS } from './extractors/semantic.js';
+import verification from './verification.json' with { type: 'json' };
+
+const timbre = ['Reuter et al. 2025', 'Ward et al. 2006'];
+const level = ['Motoki, Marks & Velasco 2023'];
+const rhythm = ['Palmer et al. 2013', 'Chromesthesia research §2 (movement)'];
+const pitch = ['Itoh et al. 2017'];
+const tonality = ['Curwen 2022', 'Ward et al. 2006'];
+
+function parameter(id, group, label, explain, unit, range, method, options = {}) {
+  const { kind = 'scalar', scale = 'linear', rate = 'hop', source = 'dsp', inducer = group, section = group,
+    visual = [], research = [], plot = 'normalised' } = options;
+  const tests = verification[id];
+  return Object.freeze({
+    id, group, section, label, explain, unit, kind, range: Object.freeze(range), scale, rate, source,
+    inducer: Object.freeze([inducer]), visual: Object.freeze(visual), priority: 'P0', method, plot,
+    verification: Object.freeze({ status: tests?.status ?? 'unverified', checks: Object.freeze(tests?.checks ?? []) }),
+    research: Object.freeze(research),
+  });
+}
+
+const tracked = { rate: '0.5s', source: 'tracker', research: tonality, inducer: 'tonality', visual: ['hue'] };
+const loud = { research: level, inducer: 'level', visual: ['lightness', 'size'] };
+const tone = { research: timbre, visual: ['saturation', 'shape'] };
+const motion = { research: rhythm, inducer: 'motion', visual: ['motion'] };
+const pitchOptions = { research: pitch, inducer: 'pitch', visual: ['hue'] };
+
+export const PARAMETERS = Object.freeze([
+  parameter('level.rms', 'level', 'Signal level', 'Average strength of the digital audio signal.', 'dBFS', [-80, 0],
+    'Root mean square of the mono samples, including any DC offset.', loud),
+  parameter('rhythm.beat', 'rhythm', 'Beat', 'Where the regular pulse lands in this source.', 's', null,
+    'Tempo and phase from spectral flux, with lookahead.', { ...motion, kind: 'category', rate: 'beat', source: 'tracker', plot: 'confidence' }),
+  parameter('rhythm.tempo', 'rhythm', 'Tempo', 'Estimated speed of the pulse.', 'BPM', [60, 180],
+    'Autocorrelation of the last eight seconds of onsets.', { ...motion, rate: '0.5s', source: 'tracker' }),
+  parameter('harmony.chord', 'harmony', 'Chord', 'The major or minor chord that best fits the notes sounding together.', '', null,
+    'Cosine match against major and minor triads using tracker chroma.', { ...tracked, kind: 'category', plot: 'confidence' }),
+  parameter('harmony.key', 'harmony', 'Key', 'The tonal centre the music seems to settle around.', '', null,
+    'Krumhansl–Schmuckler correlation on long-term tracker chroma.', { ...tracked, kind: 'category', plot: 'confidence' }),
+  parameter('pitch.classes[12]', 'pitch', 'Pitch classes', 'How strongly each of the twelve notes sounds, across all octaves.', '', [0, 1],
+    'Energy of interpolated FFT peaks assigned to the nearest tuning-corrected pitch class.', { ...pitchOptions, kind: 'vector' }),
+  parameter('style.genre', 'style', 'Genre', 'The music style that the quick model hears most strongly.', '', null,
+    'AudioSet genre scores with the existing music and genre thresholds.', {
+      source: 'ast', rate: 'model', kind: 'category', plot: 'confidence', research: ['Curwen 2018'], visual: ['hue'],
+    }),
+  parameter('level.loudnessMomentary', 'level', 'Momentary loudness', 'Perceived loudness over the last 0.4 seconds, relative to the digital input.', 'LUFS', [-75, 0],
+    'BS.1770-4 K-weighted mono power, updated every 100 ms.', loud),
+  parameter('level.loudnessShortTerm', 'level', 'Short-term loudness', 'Perceived loudness over the last three seconds, relative to the digital input.', 'LUFS', [-75, 0],
+    'BS.1770-4 K-weighted mono power, updated every 100 ms.', loud),
+  parameter('level.accent', 'level', 'Loudness accent', 'A sudden rise of about 6 dB or more.', 'dB', [0, 30],
+    'Peak detection on the incoming K-weighted power that contributes to momentary loudness. Compared with the preceding 20 ms.', loud),
+  parameter('timbre.spectralCentroid', 'timbre', 'Spectral brightness', 'Where the centre of the sound’s frequencies sits. Higher values sound brighter.', 'Hz', [50, 10000],
+    'Magnitude-weighted frequency from the native-rate 2048-sample Hann FFT, excluding bins below 20 Hz.', { ...tone, scale: 'log' }),
+  parameter('timbre.harmonicity', 'timbre', 'Harmonicity', 'How much of the sound repeats with a clear pitch. Higher values indicate a more tonal sound.', 'dB HNR', [-5, 30],
+    'Harmonics-to-noise ratio from a normalised autocorrelation peak, with spectral energy near multiples of the fundamental.', tone),
+  parameter('timbre.percussiveLoudness', 'timbre', 'Percussive loudness', 'How loud the drum-like part is compared with the whole sound. Values nearer zero mean more percussion.', 'LU relative', [-60, 0],
+    'Time and frequency median HPSS with soft masks and K-weighted power. About 100 ms of lookahead.', { ...tone, rate: '0.5s' }),
+  parameter('timbre.richness', 'timbre', 'Overtone richness', 'How many harmonics are audible and how their strength is distributed.', 'harmonics', [1, 20],
+    'Count within 40 dB of the strongest detected harmonic. Tristimulus groups are fundamental, harmonics 2–4, and harmonics 5+.', tone),
+  parameter('rhythm.onsetRate', 'rhythm', 'Onset rate', 'How often a new sound starts or a hit arrives.', 'events/s', [0, 12],
+    'Adaptive positive spectral-flux peaks counted over two seconds.', { ...motion, rate: '0.5s' }),
+  parameter('tuning.offsetCents', 'pitch', 'Tuning offset', 'How far the pitches sit above or below the nearest notes with A set to 440 Hz.', 'cents', [-50, 50],
+    'Circular mean of confident spectral peaks over up to 24 seconds, with 1 cent hysteresis.', { ...pitchOptions, rate: '0.5s' }),
+  ...AST_HEADS.map(({ id, group, label, labels }) => {
+    const mood = group === 'mood';
+    const category = mood ? 'emotion' : group === 'instrument' ? 'timbre' : 'context';
+    return parameter(id, category, label,
+      mood ? 'How strongly the audio resembles this musical mood.' : 'How strongly the model hears this sound.',
+      'probability', [0, 1], 'Independent AudioSet sigmoid score for ' + labels.join(', ') + '.', {
+        source: 'ast', rate: 'model', section: mood ? 'emotion' : group, inducer: mood ? 'emotion' : 'timbre',
+        visual: mood ? ['lightness', 'saturation'] : ['shape', 'saturation'],
+        research: mood ? ['Palmer et al. 2013', 'Whiteford et al. 2018'] : timbre,
+      });
+  }),
+]);
+
+const byId = new Map(PARAMETERS.map((description) => [description.id, description]));
+export const parameterById = (id) => byId.get(id);

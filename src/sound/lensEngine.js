@@ -1,0 +1,136 @@
+import { createFrameCache, buildAnalysisFrame, FFT_SIZE, HOP_SIZE, sanitizeSample } from './frame.js';
+import { toLensFrame } from './lensFrame.js';
+import { hpssConfig, percussiveLoudness } from './dsp/hpss.js';
+import { createLevelMeter } from './extractors/level.js';
+import { onsetRate, onsetSpectrum, onsetStep } from './extractors/rhythm.js';
+import { semanticValues } from './extractors/semantic.js';
+import { harmonicity, periodicity, richness, spectralCentroid } from './extractors/timbre.js';
+import { tuningEstimate, tuningObservation } from './extractors/tuning.js';
+
+const reading = (raw, conf = raw === null ? 0 : 1) => ({ raw, conf });
+
+export function trackerValues(before, events) {
+  return events.reduce((values, event) => {
+    const chord = event.chord?.isClear ? event.chord : null;
+    return {
+      ...values,
+      'harmony.chord': reading(chord, chord?.score ?? 0),
+      'harmony.key': reading(event.key, event.key?.confidence ?? 0),
+      'rhythm.tempo': reading(event.bpm),
+      ...(event.type === 'beat' ? { 'rhythm.beat': reading({ time: event.time }) } : {}),
+    };
+  }, before);
+}
+
+export function createLensEngine({ sampleRate, profile = null }) {
+  if (!Number.isFinite(sampleRate) || sampleRate < 8000) throw new RangeError('Invalid lens sample rate');
+  const cache = createFrameCache(sampleRate);
+  const meter = createLevelMeter(sampleRate);
+  const hpss = hpssConfig(sampleRate, FFT_SIZE, HOP_SIZE);
+  const slowHops = Math.max(1, Math.round(0.5 * sampleRate / HOP_SIZE));
+  // 0.5 s publishes, with HPSS computed at hop resolution so transients cannot fall between snapshots.
+  const spectrumCount = 2 * hpss.timeRadius + 1;
+  let window = new Float32Array(FFT_SIZE);
+  let fill = FFT_SIZE - HOP_SIZE;
+  let hop = 0;
+  let dsp = {};
+  let tracker = {};
+  let model = {};
+  let lastModel = null;
+  let lastSpectrum = null;
+  let onsets = { flux: [], events: [] };
+  let history = [];
+  let tuningHistory = [];
+  let tuning = reading(null);
+  let lastTuning = -Infinity;
+  let peakPercussion = -Infinity;
+
+  const measure = profile ? (id, task) => {
+    const started = performance.now();
+    const result = task();
+    profile(id, (performance.now() - started) * 1000);
+    return result;
+  } : (_, task) => task();
+
+  function pitchFrame(frame, time, publishSlow) {
+    measure('tuning.offsetCents', () => {
+      const observation = time - lastTuning >= 0.075 ? tuningObservation(frame) : null;
+      tuningHistory = tuningHistory.filter(({ t }) => t > time - 24);
+      if (observation) {
+        tuningHistory.push({ t: time, observation });
+        lastTuning = time;
+      }
+      if (publishSlow) tuning = tuningEstimate(tuningHistory.map((point) => point.observation), tuning.raw);
+    });
+  }
+
+  function percussiveFrame(frame, publishSlow) {
+    history = [...history.slice(1 - spectrumCount), frame.spectrum];
+    const relative = measure('timbre.percussiveLoudness', () => percussiveLoudness(history, hpss));
+    if (relative !== null) peakPercussion = Math.max(peakPercussion, relative);
+    if (publishSlow) {
+      const result = Number.isFinite(peakPercussion) ? peakPercussion : null;
+      peakPercussion = -Infinity;
+      return reading(result);
+    }
+    return dsp['timbre.percussiveLoudness'];
+  }
+
+  function analyse(time) {
+    const publishSlow = hop % slowHops === 0;
+    const frame = measure('shared', () => buildAnalysisFrame(window, sampleRate, cache, tuning.raw ?? 0, true, measure));
+    const levels = measure('loudness', () => meter.push(window.subarray(FFT_SIZE - HOP_SIZE)));
+    const period = measure('periodicity', () => periodicity(frame));
+    pitchFrame(frame, time, publishSlow);
+    const onset = measure('rhythm.onsetRate', () => {
+      const spectrum = onsetSpectrum(frame.spectrum);
+      onsets = onsetStep(spectrum, lastSpectrum, time, onsets);
+      lastSpectrum = spectrum;
+      return onsetRate(onsets.events, time);
+    });
+    return {
+      'level.rms': reading(frame.rms),
+      'level.loudnessMomentary': reading(levels.momentary),
+      'level.loudnessShortTerm': reading(levels.shortTerm),
+      'level.accent': reading(levels.accent),
+      'timbre.spectralCentroid': reading(measure('timbre.spectralCentroid', () => spectralCentroid(frame))),
+      'timbre.harmonicity': reading(measure('timbre.harmonicity', () => harmonicity(frame, period))),
+      'timbre.richness': reading(measure('timbre.richness', () => richness(frame, period)), period?.r ?? 0),
+      'timbre.percussiveLoudness': percussiveFrame(frame, publishSlow),
+      'rhythm.onsetRate': publishSlow ? reading(onset) : dsp['rhythm.onsetRate'],
+      'tuning.offsetCents': tuning,
+      'pitch.classes[12]': reading(frame.chroma, Math.max(...frame.chroma)),
+    };
+  }
+
+  function frame(t = hop * HOP_SIZE / sampleRate * 1000) {
+    return toLensFrame(t, { ...dsp, ...tracker, ...model });
+  }
+
+  // Private streaming buffers only. Capture data and published frames are never mutated.
+  function push(chunk, { events = [], captureTime, collect = true } = {}) {
+    tracker = measure('tracker merge', () => trackerValues(tracker, events));
+    const frames = [];
+    for (let i = 0; i < chunk.length; i += 1) {
+      window[fill++] = sanitizeSample(chunk[i]);
+      if (fill !== FFT_SIZE) continue;
+      hop += 1;
+      dsp = analyse(hop * HOP_SIZE / sampleRate);
+      window.copyWithin(0, HOP_SIZE);
+      fill = FFT_SIZE - HOP_SIZE;
+      if (collect) frames.push(frame(captureTime === undefined ? undefined : captureTime - (chunk.length - i - 1) * 1000 / sampleRate));
+    }
+    return frames;
+  }
+
+  function receiveModel(result) {
+    if (result === lastModel) return;
+    lastModel = result;
+    model = measure('ast mapping', () => ({
+      ...semanticValues(result?.heads),
+      'style.genre': reading(result?.genre ?? null, result?.genre?.scores[result.genre.top] ?? 0),
+    }));
+  }
+
+  return { push, receiveModel, frame };
+}

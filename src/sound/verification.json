@@ -1,0 +1,86 @@
+{
+  "level.rms": {
+    "status": "tested",
+    "checks": [
+      "Mean absolute dB error 0.009"
+    ]
+  },
+  "rhythm.beat": {
+    "status": "tested",
+    "checks": [
+      "Beat F1 (±70 ms) 0.931"
+    ]
+  },
+  "harmony.chord": {
+    "status": "tested",
+    "checks": [
+      "Exact triad accuracy 1.000"
+    ]
+  },
+  "harmony.key": {
+    "status": "tested",
+    "checks": [
+      "Exact key accuracy on cadences 1.000"
+    ]
+  },
+  "pitch.classes[12]": {
+    "status": "tested",
+    "checks": [
+      "Correct top pitch classes 0.976"
+    ]
+  },
+  "level.loudnessMomentary": {
+    "status": "tested",
+    "checks": [
+      "Mean absolute LU error 0.007"
+    ]
+  },
+  "level.loudnessShortTerm": {
+    "status": "tested",
+    "checks": [
+      "Mean absolute LU error 0.007"
+    ]
+  },
+  "level.accent": {
+    "status": "tested",
+    "checks": [
+      "Step recall within 30 ms 1.000"
+    ]
+  },
+  "timbre.spectralCentroid": {
+    "status": "tested",
+    "checks": [
+      "Mean relative error 0.003"
+    ]
+  },
+  "timbre.harmonicity": {
+    "status": "tested",
+    "checks": [
+      "Mean absolute HNR error (dB) 0.047"
+    ]
+  },
+  "timbre.percussiveLoudness": {
+    "status": "tested",
+    "checks": [
+      "Correlation with synthetic percussion stem ratio 0.996"
+    ]
+  },
+  "timbre.richness": {
+    "status": "tested",
+    "checks": [
+      "Exact count accuracy 1.000"
+    ]
+  },
+  "rhythm.onsetRate": {
+    "status": "tested",
+    "checks": [
+      "Mean relative rate error 0.000"
+    ]
+  },
+  "tuning.offsetCents": {
+    "status": "tested",
+    "checks": [
+      "Mean absolute tuning error (cents) 1.167"
+    ]
+  }
+}
