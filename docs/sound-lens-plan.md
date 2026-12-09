@@ -1,230 +1,534 @@
-# Sound lens plan: every measurable sound parameter, accurately
+# Sound lens plan: extract every sound parameter chromesthesia needs, accurately, and let experts check it
 
-> Living plan for any agent (Claude, Gemini, Codex) or teammate continuing this work.
-> **Update the Status log at the bottom when you finish a task.** Branch: `feat/sound-parameters` (from `main`).
-> Related: the vision prototype is on branch `feat/vision-test-build` (paused). Project plan: `docs/plan.html`. Formats: README "The shared data formats".
+> **Living plan for any agent (Claude, Gemini, Codex) or teammate.** Read it fully before coding, follow §15, and **update the Status log (§17) whenever you finish a task.**
+> Branch: `feat/sound-parameters` (from `main`). Research basis: `docs/chromesthesia-research.md` (read §2–§4 there first). Project plan: `docs/plan.html`. Data formats and rules: `README.md`.
+> The vision prototype (camera) is paused on branch `feat/vision-test-build`. Don't mix it into this work.
+
+---
 
 ## 1. Goal
 
-The chromesthesia lens should recreate how people with chromesthesia see the world while hearing music. Before deciding *which colour goes with what* (that comes later, from synesthesia research and surveys), we need **as many sound parameters as possible, each measured accurately**, so they can be assigned visual values later.
+SeeSound shows music the way people with chromesthesia might see it. Before anyone decides *which colour goes with what* (that comes later, from synesthete interviews and the mapping work), the app must:
 
-Two deliverables:
+1. **Extract every sound parameter that research links to synesthetic colour, shape, size, movement and position.** Examples: individual notes with their spelled names, pitch height, key, chords, timbre (spectral centroid, harmonicity, percussive loudness, richness), loudness, rhythm, mood, voice, instruments, space.
+2. **Measure how accurate each one is**, on clean music and in concert conditions, with every error traced to the step that caused it.
+3. **Show every parameter on the SeeSound page** in plain language, so **experts can check it**: musicians, music-theory teachers, audio engineers and synesthetes. Their verdicts are recorded and become part of the accuracy report.
 
-1. **A parameter set.** Every parameter we can extract live (in the browser, on the device), each with a raw value, a 0–1 normalised value, a unit, an update rate and a confidence.
-2. **Measured accuracy.** For every parameter, a test that says how right it is, on clean music *and* in concert conditions (crowd noise, reverb, a phone mic, quiet input), with failures traced to the step that caused them.
+Out of scope here: the colour mapping itself (profiles, `mapping.json`), the final renderer, and the camera.
 
-Out of scope here: the colour mapping itself (`mapping.json`, owned by the data/UI teammates), the renderer, and the camera.
+## 2. What the research requires (summary of `docs/chromesthesia-research.md`)
 
-## 2. Principles (same as the vision test build)
+| Finding | Requirement for this plan |
+|---|---|
+| Tone-colour synesthesia works **note by note**; colour follows the **pitch class**, and on average forms a rainbow (do = red … si = violet) | Polyphonic **note events** with pitch class, octave, onset, duration, loudness. Pitch class must be very accurate |
+| Colour follows the **note name** (C♯ reddish, D♭ yellowish) | **Spelled note names** chosen from the key context, in letters *and* fixed do-re-mi (the Japanese synesthetes in Itoh et al. used solfège) |
+| Pitch class depends on the band's **tuning** | A **tuning estimate** (cents from A = 440 Hz), used by all pitch-class code |
+| Higher pitch = **lighter**, higher in space, smaller | **Pitch height / register** per note and overall; **melodic contour** |
+| **Timbre** changes saturation and shape. Spectral centroid, harmonicity and percussive loudness predicted synesthetes' colours (Reuter et al. 2025); fewer partials = less saturated | Timbre features: **spectral centroid, harmonicity, percussive loudness, richness (partials)**, plus instrument identity |
+| **Loudness** drives brightness and size | **Perceived loudness** (EBU R128 LUFS), accents, dynamics |
+| **Key** and **chords/intervals** are inducers | Key with clarity, mode, extended chords, intervals, consonance, tension |
+| Non-synesthetes map through **emotion** (major/fast → light, saturated, yellow) | Moods, **valence/arousal**, tempo, mode |
+| Forms **move** and appear **in space** | Contour, onset rate, beat; stereo position and width |
+| Synesthetes are **individual but consistent** | Every parameter stored and exposed (profiles can use anything); values must be **stable** (no drifting smoothing) |
+| Some react to **voices** or **everyday sounds** | Voice types, speech, non-music sound events |
 
-- **Small pure stages.** Each parameter is one extractor function: frame in, value out, no React, no mutation, unit-tested with synthetic signals (`tests/fixtures/synth.js`).
-- **Compute shared things once.** One analysis frame per hop holds the spectrum, mel bands and chroma, and every extractor reads from it. Running 40 extractors must not mean 40 FFTs.
-- **Every parameter is described, not just computed:** id, unit, range, how it's normalised, rate, source, cost, confidence. The lens and the future mapping read those descriptions, so a new parameter needs no UI changes.
-- **Measured before trusted.** A parameter without an accuracy test is marked `unverified` in its description, and the lab shows that.
-- **Concert-proof.** Every accuracy test also runs on degraded audio (crowd noise, reverb, low level, clipping).
-- **Budget.** Everything live must fit a phone. Cheap features run every hop (~21 ms); heavier ones per beat or per second; models every few seconds. CPU cost is measured per extractor.
+## 3. What exists today (verified 2026-12-09; re-check before relying on it)
 
-## 3. What exists today (read the code, don't trust this list blindly)
+| Area | Code | Facts that matter |
+|---|---|---|
+| Capture | `public/capture-worklet.js` | Posts all channels in blocks of **2048 samples** (~43 ms at 48 kHz). The mono mix happens on the main thread in `src/audio/loudness.js` (`mixToMono`) |
+| Session and data flow | `src/hooks/useGenreListener.js` (322 lines) | Owns the engine, a 30 s ring buffer (`src/audio/ringBuffer.js`), the harmony tracker (run on each chunk, ~1 ms), the AST worker (last **6 s**, 16 kHz) and the MAEST worker (last **30 s**, every 5–15 s) |
+| Harmony and rhythm | `src/harmony/tracker.js` (+ `chroma.js`, `chords.js`, `key.js`, `colors.js`), `src/rhythm/` | Decimates to ~11 kHz; hop 256 (~21 ms); onset FFT 1024; chroma FFT 4096; tempo 60–180 BPM from 8 s of onsets; chord = 24 major/minor triads; key = Krumhansl–Schmuckler; **assumes A = 440 Hz** |
+| AST | `src/model/classifier.worker.js`, `src/genre/` | Scores all **527 AudioSet labels**, but `pickScores(…, RELEVANT_LABELS)` keeps only ~50 genre labels. Moods, instruments, voice, applause/crowd, reverb and distortion are thrown away |
+| MAEST | `src/model/deep.worker.js`, `src/maest/` | 400 Discogs styles |
+| CLAP | `classifier.worker.js`, `src/style/` | Audio embedding (512-d) compared with precomputed text embeddings (`npm run build:styles`) |
+| Page | `src/App.jsx`, `src/components/*` | Stage, Controls, Scores, Harmony, JapanCard, SongCard; dark styling in `src/styles.css` |
+| Output format | `toMusicFrame()` in `src/genre/scoring.js` | `MusicFrame` has genre only; `mood`, `instruments`, `features` are *planned* fields |
+| Tests | `tests/*.test.js(x)` (Vitest), `tests/fixtures/synth.js` (tones) | Coverage gate 80% on the folders listed in `vite.config.js` |
+| Accuracy data | `data/genre_testset/manifest.csv` | **Empty (header only).** No sound parameter has a measured accuracy yet |
 
-| Area | Where | Gives | Accuracy measured? |
-|---|---|---|---|
-| Capture, mono mix, loudness boost | `public/capture-worklet.js`, `src/audio/` | level (dBFS), gain applied | no |
-| Onsets, tempo, beat phase | `src/rhythm/`, `src/harmony/tracker.js` | onset strength, BPM (60–180), beat events | no |
-| Chroma, chord, key | `src/harmony/` | 12-bin chroma, major/minor triad per beat, key (Krumhansl–Schmuckler) | no |
-| AST (AudioSet, 527 labels) | `src/model/classifier.worker.js`, `src/genre/` | **only ~50 genre labels are kept**; moods, instruments, voice and crowd labels are thrown away | no (genre test set is an empty header) |
-| MAEST (400 Discogs styles) | `src/model/deep.worker.js`, `src/maest/` | styles every ~10–15 s | no |
-| CLAP audio embedding | `src/model/classifier.worker.js`, `src/style/` | Japanese-style scores via text embeddings | no |
-| Output format | `toMusicFrame()` in `src/genre/scoring.js` | `MusicFrame` (genre only; `mood`, `instruments`, `features` are *planned* fields) | n/a |
+## 4. Principles
 
-AST labels already computed but discarded include:
-- **Moods:** Happy, Funny, Sad, Tender, Exciting, Angry, Scary music.
-- **Voice:** Singing, Male/Female/Child singing, Choir, Rapping, Humming, Whistling, Beatboxing.
-- **Instruments:** Electric/Bass/Acoustic guitar, Piano, Organ, Synthesizer, Drum kit, Drum machine, Violin, Cello, Saxophone, Trumpet, Flute…
-- **Context:** Applause, Cheering, Crowd, Reverberation, Echo, Distortion, Noise, Silence.
+1. **One parameter = one small pure extractor** (frame in → value out), plus one registry entry that describes it. No React in `src/sound/`. No mutation of shared data. Files under ~300 lines; functions under ~50.
+2. **Compute shared work once per hop.** FFT, magnitude spectrum, mel/bark bands, chroma and level go in one `AnalysisFrame`; extractors only read it.
+3. **Every value carries its description.** Unit, range, normalisation, rate, source, confidence, and its verification status (`unverified` → `tested` → `expert-checked`). The page renders from the registry, so a new parameter needs no UI code.
+4. **Nothing is trusted until measured:** synthetic signals first, then datasets, then experts. The page always shows the status.
+5. **Concert-proof.** Every accuracy test also runs on degraded audio (crowd noise, reverb, quiet input, clipping, phone-mic band limit).
+6. **Stable values.** Smoothing must not drift a held note's pitch class or a held chord. Use hysteresis like `src/ui/stabilize.js`, not slow averages, for categories.
+7. **On the device, within budget** (§11). Heavy work goes to workers; the main thread stays smooth.
+8. **Privacy.** Audio stays on the device. No recordings are stored by the app unless the user starts a recording. Expert review files hold no personal data (§10).
 
-Using them costs nothing extra.
-
-## 4. Architecture to build
+## 5. Architecture
 
 ```
-capture worklet ─► analysis frame per hop (spectrum, mel, chroma, level: computed ONCE)
-                     │
-                     ├─► tier A extractors, every hop (~21 ms): level, spectral shape, pitch…
-                     ├─► tier B extractors, per beat / ~0.5 s: tempo, chord, key, rhythm stats…
-                     └─► tier C models, every few s, in workers: AST heads, MAEST, CLAP descriptors
-                                   │
-                          LensFrame (all parameters, raw + normalised + confidence)
-                                   │
-                    lens / renderer / mapping.json (later)   ·   recorder → JSON/CSV for research
+capture worklet (2048-sample blocks, all channels)
+   │
+   ├── main thread: mono mix, level ─► existing harmony tracker (beats, chords, key) ─┐
+   │                                                                                  │
+   └── lens worker (src/sound/lens.worker.js) receives the same chunks (transferable) │
+          │  keeps stereo for space.* when the input has 2 channels                   │
+          ├── AnalysisFrame per hop (src/sound/frame.js): spectrum, bands, chroma, level
+          ├── tier A extractors every hop (~21 ms): loudness, timbre, spectrum, pitch…
+          ├── tier B extractors per ~0.5 s / per beat: tuning, key clarity, rhythm stats…
+          └── note transcriber on 2 s windows with overlap (src/sound/notes/): note events
+                                                                                      │
+   model workers (existing): AST heads (moods, instruments, voice, context), MAEST, CLAP descriptors
+                                                                                      │
+              lens engine (src/sound/lensEngine.js) merges everything ─► LensFrame ◄──┘
+                                                                                      │
+        useSoundLens() hook ─► SeeSound page: Sound inspector drawer (all parameters, live)
+                                sound-lab.html: expert review, reference clips, recorder
+                                scripts/eval-sound.js: accuracy reports (Node, no browser)
 ```
 
-Planned files (create as needed; keep each under ~300 lines):
+### 5.1 Files to create
 
 ```
 src/sound/
-  registry.js        parameter descriptions: { id, name, group, unit, range, normalise, tier, source, verified }
-  frame.js           buildAnalysisFrame(samples, state) → { spectrum, mel, chroma, level, … } (shared work)
-  extractors/        one file per group: level.js, spectrum.js, pitch.js, rhythm.js, harmony.js, timbre.js, …
-  lensFrame.js       toLensFrame(t, values, registry) → { t, params: { id: { raw, value, conf } } }
-  eval/              like src/vision/eval: datasets, metrics per parameter, degradations, report
-src/sound-lab/       debug page sound-lab.html: live meters for every parameter, file playback with timelines, recorder
-scripts/eval-sound.js
+  registry.js            PARAMETERS: frozen list of parameter descriptions (§6.1); lookup helpers
+  frame.js               buildAnalysisFrame(samples, sampleRate, cache) → AnalysisFrame (shared FFT/bands/chroma)
+  dsp/                   small shared maths: kWeighting.js (BS.1770 filters), bands.js (mel/bark/octave), hpss.js, yin.js
+  extractors/
+    level.js             level.rms, level.loudnessMomentary/ShortTerm, level.accent, level.dynamics
+    timbre.js            timbre.spectralCentroid, .harmonicity, .percussiveLoudness, .richness, .flatness, .rolloff, .bands, .attack, .mfcc
+    pitch.js             pitch.melody (+ voicing), pitch.height, pitch.contour, pitch.bass
+    tuning.js            tuning.offsetCents
+    harmony.js           harmony.keyClarity, .mode, .intervals, .consonance, .tension, .changeRate (wraps the existing tracker's chord/key)
+    rhythm.js            rhythm.onsetRate, .pulseClarity, .beatStrength, .syncopation (beat/tempo come from the tracker)
+    space.js             space.pan, space.width (stereo only)
+    semantic.js          maps AST/MAEST/CLAP worker outputs → mood.*, instrument.*, voice.*, context.*, descriptor.*, affect.*
+  notes/
+    transcriber.js       adapter around the chosen note model (§7.1): window in → raw note activations out
+    noteTracker.js       turns activations into NoteEvents (onset/offset, hysteresis, IDs that persist)
+    spelling.js          spellNote(midi, keyContext, direction) → { letter: 'C♯4', fixedDo: 'ド♯4', movableDo: … }
+  lensEngine.js          createLensEngine(config) → { push(chunk), receiveModel(result), frame(t) }: composes the above
+  lensFrame.js           toLensFrame(t, values, events) and a validator
+  lens.worker.js         runs lensEngine off the main thread
+  eval/                  synthetic.js (signal generators), degrade.js, metrics/*.js (per parameter type), runEval.js, report.js
+src/hooks/useSoundLens.js        connects the engine/worker to React (does not grow useGenreListener; share the chunk callback)
+src/components/inspector/        SoundInspector.jsx (drawer), ParamRow.jsx, NoteRoll.jsx, ChordKeyStrip.jsx, ReviewControls.jsx
+src/sound-lab/ + sound-lab.html  expert review page (§10), reference clips, recorder, review export
+scripts/eval-sound.js            npm run eval:sound -- --suite synthetic|<manifest> [--degrade all] [--out dir]
+data/sound_testset/              README.md (format, licences), manifest.csv (no audio in git)
+eval/sound_bench/                Python (uv, like eval/vision_bench on the vision branch): render the MIDI reference corpus, train the valence/arousal head
 ```
 
-`LensFrame` (proposal; agree with the team before changing `MusicFrame`, see README):
+### 5.2 Data formats
+
+**Parameter description** (`src/sound/registry.js`):
 
 ```js
 {
-  t: 18342.5,                                   // ms, performance.now(), same clock as MusicFrame/SceneFrame
-  params: {
-    'level.loudness':   { raw: -18.2, value: 0.71, conf: 1 },    // raw in the registry's unit (LUFS)
-    'spectrum.centroid':{ raw: 2140,  value: 0.48, conf: 1 },    // Hz → 0–1 on a log scale
-    'pitch.melody':     { raw: 220.0, value: 0.37, conf: 0.82 }, // Hz; conf = voicing probability
-    'mood.happy':       { raw: 0.64,  value: 0.64, conf: 0.6 },
-    // …
-  },
+  id: 'timbre.spectralCentroid',
+  group: 'timbre',                       // notes | pitch | harmony | timbre | level | rhythm | emotion | space | style | context
+  label: 'Brightness (spectral centroid)',
+  explain: 'Where the "centre of mass" of the sound's frequencies is. Higher = brighter, thinner sound.',  // shown to experts
+  unit: 'Hz',
+  kind: 'scalar',                        // scalar | vector | category | events
+  range: [50, 10000], scale: 'log',      // used to make the 0–1 value
+  rate: 'hop',                           // hop | beat | 0.5s | model
+  source: 'dsp',                         // dsp | tracker | notes | ast | maest | clap | affect-head
+  inducer: ['timbre'],                   // research inducer family (pitch | tonality | timbre | style | emotion | motion | space)
+  visual: ['saturation', 'shape'],       // research-suggested visual targets (for the mapping team; not used here)
+  priority: 'P0',
+  verification: { status: 'unverified', checks: [] },  // filled by eval and expert review (§9, §10)
+  research: ['Reuter et al. 2025'],
 }
 ```
 
-`MusicFrame` can then be filled from `LensFrame` (its `mood`, `instruments` and `features` fields) without breaking current consumers.
+**LensFrame** (new; agree with the team before changing `MusicFrame`, per the README):
 
-## 5. Parameter catalogue
+```js
+{
+  t: 18342.5,                            // ms, performance.now(): same clock as MusicFrame and SceneFrame
+  params: {
+    'level.loudnessShortTerm': { raw: -18.2, value: 0.71, conf: 1 },
+    'timbre.spectralCentroid': { raw: 2140,  value: 0.48, conf: 1 },
+    'pitch.melody':            { raw: 220.0, value: 0.37, conf: 0.82 },   // conf = voicing probability
+    'harmony.chord':           { raw: { root: 0, quality: 'maj7', bass: 4 }, value: null, conf: 0.74 },
+    'mood.happy':              { raw: 0.64,  value: 0.64, conf: 0.6 },
+  },
+  notes: [ /* NoteEvents active now or ended in the last second */ ],
+}
+```
 
-Priority: **P0** = cheap and clearly useful (do first); **P1** = valuable, moderate work; **P2** = research or expensive.
-Tier: A every hop, B per beat / ~0.5 s, C model in a worker.
+**NoteEvent:**
 
-### Level and dynamics
-| id | Meaning | How | Tier | Pri | Accuracy test |
-|---|---|---|---|---|---|
-| `level.rms` | instantaneous level | RMS of the hop (exists) | A | P0 | synthetic sines at known dBFS (±0.1 dB) |
-| `level.loudness` | perceived loudness | EBU R128 / ITU-R BS.1770 K-weighted, momentary (400 ms) and short-term (3 s) LUFS | A | P0 | EBU Tech 3341 test signals (published, free) |
-| `level.dynamics` | how much loudness swings | loudness range (LRA) over ~10 s; crest factor (peak/RMS) | B | P1 | EBU Tech 3342 signals; synthetic AM |
-| `level.accent` | sudden loudness jumps | positive loudness derivative | A | P1 | synthetic steps |
+```js
+{
+  id: 'n1842',                           // stable while the note sounds
+  t0: 18200.0, t1: null,                 // ms; t1 null while sounding
+  midi: 61, cents: -4,                   // nearest MIDI note and deviation after tuning correction
+  pitchClass: 1, octave: 4,
+  name: { letter: 'C♯4', fixedDo: 'ド♯4', fixedDoLatin: 'Do♯4', movableDo: 'Di' },  // spelled from the key (§7.2)
+  velocity: 0.62,                        // 0–1, from loudness at onset
+  instrument: null,                      // filled later if a per-note instrument guess exists
+  conf: 0.88,
+}
+```
 
-### Pitch and melody
-| id | Meaning | How | Tier | Pri | Accuracy test |
-|---|---|---|---|---|---|
-| `pitch.melody` | main melody pitch + voicing | YIN/pYIN on the hop; compare with Essentia.js `PredominantPitchMelodia`; later CREPE-tiny or a SwiftF0-type ONNX model if needed | A | P0 | MDB-stem-synth / MIR-1K (raw pitch accuracy ±50 cents, voicing recall/false alarm) |
-| `pitch.register` | how high or low the music sits overall | spectral/chroma-weighted pitch centroid over ~1 s | B | P0 | synthetic chords in known octaves |
-| `pitch.bass` | bass note | lowest strong partial / low-band chroma | B | P1 | synthetic bass lines; chord datasets' bass annotations |
-| `pitch.range` / `pitch.contour` | melodic range and direction (rising/falling) | from melody track over ~2 s | B | P1 | derived from melody accuracy |
-| `pitch.vibrato` | vibrato rate/depth | pitch-track modulation 4–8 Hz | B | P2 | synthetic FM |
+**`MusicFrame` bridge:** `toMusicFrame` can fill its planned `mood`, `instruments` and `features` fields from `LensFrame`, without breaking current consumers.
 
-### Harmony
-| id | Meaning | How | Tier | Pri | Accuracy test |
-|---|---|---|---|---|---|
-| `harmony.chroma[12]` | strength of each pitch class | exists | A | P0 | synthetic tones (exists in tests) |
-| `harmony.chord` | current chord (root, quality) | exists (major/minor triads); extend to 7ths, sus, power chords | B | P0→P1 | Isophonics Beatles / McGill Billboard (MIREX weighted chord symbol recall, majmin and sevenths) |
-| `harmony.key` / `harmony.mode` | key and major-vs-minor strength | exists (key); add the correlation as key clarity and a major–minor balance | B | P0 | GiantSteps Key, GTZAN key annotations (MIREX key score) |
-| `harmony.consonance` | rough vs smooth | sensory dissonance (Plomp–Levelt / Sethares) from spectral peaks; Essentia.js `Dissonance` | B | P1 | synthetic intervals (unison→minor second ranking) |
-| `harmony.tension` | tonal tension | distance of the chord from the key (tonal interval space / spiral array) | B | P1 | synthetic cadences (V→I lower than tritone subs) |
-| `harmony.changeRate` | chords per second | from chord events | B | P1 | from chord datasets |
-| `harmony.tonalness` | tonal vs atonal/noisy | max key correlation, chroma entropy | B | P1 | tonal vs noise/drum-only clips |
+## 6. Parameter catalogue (authoritative list)
 
-### Rhythm and motion
-| id | Meaning | How | Tier | Pri | Accuracy test |
-|---|---|---|---|---|---|
-| `rhythm.beat` / `rhythm.tempo` | beat events, BPM | exists; fix half/double-time (octave) errors | B | P0 | GTZAN-Rhythm / Ballroom / SMC (tempo Acc1/Acc2; beat F-measure ±70 ms, mir_eval-style) |
-| `rhythm.onsetRate` | events per second (busy vs sparse) | onset peak-picking rate over ~2 s | B | P0 | synthetic click trains; onset datasets (Böck) |
-| `rhythm.pulseClarity` | how clear the beat is | autocorrelation peak strength (already computed inside tempo) | B | P0 | clicks vs ambient pads |
-| `rhythm.beatStrength` | how hard each beat hits | onset strength at beat times | B | P1 | synthetic accents |
-| `rhythm.syncopation` | off-beat emphasis | onset energy off the beat grid vs on it | B | P1 | synthetic patterns (straight vs syncopated) |
-| `rhythm.danceability` | groove | Essentia.js `Danceability` (DFA), or MAEST/AST features | C | P2 | perceptual: compare with Spotify-style labels if available; otherwise unverified |
-| `rhythm.meter` | 3/4 vs 4/4 | beat-level autocorrelation | B | P2 | Ballroom (waltz vs others) |
+Legend:
+- **Status:** ✅ exists · 🟡 partly exists · ⬜ new.
+- **Tier:** A = every hop (~21 ms) · B = every ~0.5 s or per beat · C = model, every few seconds.
+- **Priority:** P0 first, then P1, then P2.
 
-### Timbre and texture
-| id | Meaning | How | Tier | Pri | Accuracy test |
-|---|---|---|---|---|---|
-| `spectrum.centroid` | brightness | spectral centroid (log-Hz) | A | P0 | synthetic: filtered noise at known cutoffs |
-| `spectrum.rolloff` | where 85% of energy lies | rolloff | A | P0 | synthetic |
-| `spectrum.flatness` | noise-like vs tonal | spectral flatness (Wiener entropy) | A | P0 | white noise ≈1, sine ≈0 |
-| `spectrum.bandwidth` / `spectrum.spread` | thin vs full | spectral spread | A | P0 | synthetic |
-| `spectrum.flux` | how fast the sound changes | exists (onsets) | A | P0 | synthetic |
-| `spectrum.bands[n]` | energy in sub-bass, bass, low-mid, mid, high-mid, presence, air | mel/octave band energies | A | P0 | synthetic sines per band |
-| `timbre.mfcc[13]` | timbre fingerprint | MFCC from the mel bands already used for MAEST | A | P1 | compare with a reference implementation (librosa) on fixed clips |
-| `timbre.harmonicity` | tonal vs percussive balance | HPSS (median filtering) energy ratio, or harmonic-to-noise ratio | B | P1 | sustained tones vs drum loops |
-| `timbre.roughness` / `timbre.sharpness` | psychoacoustic roughness, sharpness (Zwicker/Aures) | from bark bands | B | P2 | published reference values for test signals |
-| `timbre.attack` | soft vs sharp starts | log attack time at onsets | B | P1 | synthetic envelopes |
-| `timbre.distortion` | grit | AST "Distortion" + spectral flatness in highs | C/A | P1 | clean vs distorted guitar pairs |
+Each row needs its full definition of done (§13).
 
-### Space
-| id | Meaning | How | Tier | Pri | Accuracy test |
-|---|---|---|---|---|---|
-| `space.width` / `space.pan` | stereo width, where sounds sit L–R | needs **stereo kept** (today the worklet mixes to mono): inter-channel correlation, level difference | A | P1 | synthetic panned/decorrelated noise (only for files and stereo inputs; a phone mic is mono) |
-| `space.reverb` | how roomy or echoey | AST "Reverberation"/"Echo" + decay-time estimate | C/B | P2 | dry vs convolved with known room impulse responses |
+### 6.1 Notes and pitch: hue (pitch class), lightness (height)
 
-### Semantic: what it is and how it feels (models)
-| id | Meaning | How | Tier | Pri | Accuracy test |
-|---|---|---|---|---|---|
-| `genre.*` / `style.*` | genre, family, 400 styles | exists (AST, MAEST) | C | P0 (measure) | GTZAN (with its known faults), FMA-small, own concert clips: accuracy + confusion matrix |
-| `mood.*` | happy, sad, tender, exciting, angry, scary, funny | **free**: the AST labels already computed | C | P0 | MTG-Jamendo moodtheme subset; check per-label ROC-AUC |
-| `instrument.*` | which instruments are playing, how strongly | **free**: AST instrument labels; later MAEST/OpenMIC heads | C | P0 | OpenMIC-2018 (20 instruments, per-label AUC/F1), IRMAS |
-| `voice.*` | singing present, male/female, choir, rap | **free**: AST voice labels | C | P0 | vocal activity datasets (Jamendo VAD, MedleyDB) |
-| `context.*` | applause, cheering, crowd, silence, speech between songs | **free**: AST labels | C | P0 | own concert recordings (data teammate's `concert_sources.csv`) |
-| `affect.valence` / `affect.arousal` | positive/negative, calm/energetic: the classic emotion axes | small regressor on CLAP/MAEST embeddings, trained in Python on DEAM / PMEmo, exported to ONNX | C | P1 | DEAM/PMEmo held-out split (R², Pearson r) |
-| `descriptor.*` | any words: warm, bright, dark, dreamy, aggressive, smooth, metallic, airy… | CLAP: audio embedding vs text embeddings of a configurable word list (same trick as the Japanese styles; text embeddings precomputed) | C | P1 | relative only: correlate with surveys later; mark `unverified` |
+| id | Plain meaning (for experts) | Method | Tier | Status | Pri | Accuracy target (clean / concert) |
+|---|---|---|---|---|---|---|
+| `notes.events` | Every note played: when, which, how loud, how long | Polyphonic transcriber (§7.1) + note tracker | A/B | ⬜ | P0 | note F1 (onset ±50 ms, pitch ±50 cents) ≥ 0.80 on the MIDI corpus / ≥ 0.60 at 10 dB crowd SNR; ≥ 0.70 on GuitarSet |
+| `notes.name` | The note's name, spelled for the key (C♯ vs D♭), in letters and do-re-mi | Line-of-fifths spelling (§7.2) | B | ⬜ | P0 | ≥ 95% correct spelling on the MIDI corpus (where spelling is known from the MusicXML/MIDI key) |
+| `pitch.classes[12]` | How strongly each of the 12 notes sounds now | Existing chroma, tuning-corrected | A | 🟡 | P0 | synthetic: correct top class for single tones 100%, triads ≥ 95% |
+| `pitch.height` | How high or low the music sits (register) | Loudness-weighted mean MIDI of active notes; fallback spectral pitch centroid | B | ⬜ | P0 | ±1 semitone vs MIDI ground truth |
+| `pitch.melody` | The main melody note and whether a melody is present | pYIN-style (YIN + HMM voicing) on the dominant source; or the highest salient note from the transcriber | A | ⬜ | P0 | raw pitch accuracy ≥ 0.85, voicing recall ≥ 0.85 at ≤ 0.15 false alarm (MDB-stem-synth) |
+| `tuning.offsetCents` | How far the band tunes from A = 440 Hz | Circular mean of cents deviations of confident peaks/notes over 20–30 s | B | ⬜ | P0 | ±3 cents on detuned synthetic (A = 432/435/442/446) |
+| `pitch.contour` | Is the melody going up or down, and how fast | Slope of melody pitch over 1–2 s (semitones/s) | B | ⬜ | P1 | sign correct ≥ 95% on synthetic scales |
+| `pitch.bass` | The lowest important note | Lowest confident note / low-band chroma | B | ⬜ | P1 | ≥ 85% vs MIDI bass track |
+| `pitch.vibrato` | Vibrato speed and depth | Modulation of the melody pitch, 4–8 Hz | B | ⬜ | P2 | rate ±0.3 Hz, depth ±10 cents on synthetic FM |
 
-### Structure (over time)
-| id | Meaning | How | Tier | Pri | Accuracy test |
-|---|---|---|---|---|---|
-| `structure.novelty` | "something just changed" | self-similarity novelty on MFCC/chroma over ~10–30 s | B | P1 | SALAMI / Harmonix section boundaries (hit rate ±3 s) |
-| `structure.energyTrend` | build-up vs breakdown | slope of loudness, onset rate and brightness over ~8 s | B | P1 | annotated EDM drops (own small set) |
-| `structure.section` | intro/verse/chorus/drop | P2, research | C | P2 | SALAMI / Harmonix |
+### 6.2 Harmony and tonality: overall hue, colour mixing
 
-## 6. Accuracy: how every parameter gets measured
+| id | Plain meaning | Method | Tier | Status | Pri | Accuracy target |
+|---|---|---|---|---|---|---|
+| `harmony.key` | The key (e.g. A minor) | Existing K–S, plus Temperley and Albrecht–Shanahan profiles; pick by eval | B | 🟡 | P0 | MIREX key score ≥ 0.75 (GiantSteps Key), ≥ 0.85 on the MIDI corpus |
+| `harmony.keyClarity` | How clearly one key is established | Best correlation and its gap to the second best | B | ⬜ | P0 | rank correlation with expert ratings (§10) |
+| `harmony.mode` | Major ↔ minor feel (−1…1) | Major vs minor profile correlation balance | B | ⬜ | P0 | sign agrees with the annotated mode ≥ 90% |
+| `harmony.chord` | The chord now, incl. 7ths, sus, dim, aug, power chords and bass note | Templates (maj, min, 7, maj7, m7, dim, aug, sus2, sus4, 5) on tuning-corrected chroma + bass chroma + HMM/Viterbi smoothing | B | 🟡 | P0 | mir_eval WCSR: majmin ≥ 0.80, sevenths ≥ 0.60 (MIDI corpus); ≥ 0.70 majmin on GuitarSet |
+| `harmony.intervals` | Which intervals sound together now | From active notes (pairwise pitch-class intervals, weighted) | B | ⬜ | P1 | exact on synthetic dyads |
+| `harmony.consonance` | Smooth ↔ rough harmony | Sensory dissonance (Sethares/Plomp–Levelt) from spectral peaks | B | ⬜ | P1 | ranks synthetic dyads unison > octave > fifth > … > minor second |
+| `harmony.tension` | How far the harmony is from "home" | Tonal-interval-space distance of chord to key | B | ⬜ | P1 | V7 > I; tritone substitution > V7 on synthetic cadences |
+| `harmony.changeRate` | Chords per second | From chord changes | B | ⬜ | P1 | ±10% vs ground truth |
 
-Build `src/sound/eval/` and `scripts/eval-sound.js`, the same pattern as `src/vision/eval` on the vision branch:
+### 6.3 Timbre: saturation, shape, texture
 
-1. **Test signals first** (no downloads): extend `tests/fixtures/synth.js` with tones, chords, click trains, noise, envelopes, panned signals, EBU loudness signals. These are unit tests, run on every `npm test`.
-2. **Datasets** (stay on the shared drive, never in git; record source and licence per README). Listed per parameter above. Start with the free, easy ones: GTZAN + its tempo/key/beat annotations, GiantSteps Key, Ballroom, MDB-stem-synth, EBU test signals, OpenMIC-2018, MTG-Jamendo moods, DEAM.
-3. **Metrics** per type, using the standard MIR measures so results compare with published work: tempo Acc1/Acc2, beat F-measure, MIREX key score, chord symbol recall, raw pitch accuracy, voicing recall/false alarm, ROC-AUC per label, R² for valence/arousal, ±dB for loudness.
-4. **Degradations.** Every dataset run is repeated with crowd noise mixed at several SNRs, reverb, −30 and −50 dBFS input, clipping, and a phone-mic band limit. That gives a "clean vs concert" score per parameter, which is the number that matters for live use.
-5. **Causes** (like the vision report). Each error says which step caused it, for example:
-   - tempo: half/double-time vs onset detection
-   - chord: the chroma was wrong vs the chord template didn't fit
-   - pitch: an octave error vs an unvoiced frame
+| id | Plain meaning | Method | Tier | Status | Pri | Accuracy target |
+|---|---|---|---|---|---|---|
+| `timbre.spectralCentroid` | Brightness of the sound | Magnitude-weighted mean frequency, 50 Hz–10 kHz, log scale | A | ⬜ | P0 | ±2% vs librosa/Essentia reference on fixed clips |
+| `timbre.harmonicity` | Tonal (clean pitch) ↔ noisy | Harmonic-to-noise ratio from normalised autocorrelation peak (dB), plus the fraction of energy on harmonics of the detected f0 | A | ⬜ | P0 | sine > sawtooth > piano > snare > white noise (ordering); ±1 dB vs reference HNR on synthetic |
+| `timbre.percussiveLoudness` | How loud the hits/drums are | HPSS by median filtering (≈0.2 s × ≈500 Hz kernels) → loudness of the percussive part | B | ⬜ | P0 | ≥ 0.9 correlation with the true drum-stem loudness on the MIDI corpus |
+| `timbre.richness` | How many overtones (rich ↔ pure) | Count of harmonics within 40 dB of the strongest, plus tristimulus (T1, T2, T3) | A | ⬜ | P0 | exact harmonic count on synthetic additive tones |
+| `instrument.*` | Which instruments are playing, how strongly | AST instrument labels (already computed) | C | ⬜ | P0 | per-label ROC-AUC ≥ 0.80 (OpenMIC-2018 overlapping classes) |
+| `timbre.flatness` | Noise-like ↔ tonal | Spectral flatness | A | ⬜ | P1 | white noise ≈ 1, sine ≈ 0 (±0.02) |
+| `timbre.rolloff` | Where 85% of the energy lies | Rolloff | A | ⬜ | P1 | ±2% vs reference |
+| `timbre.bands[7]` | Energy in sub-bass, bass, low-mid, mid, high-mid, presence, air | Octave-band energies (dB) | A | ⬜ | P1 | ±0.5 dB on synthetic band sines |
+| `timbre.attack` | Sharp ↔ soft note starts | Log attack time at onsets | B | ⬜ | P1 | ±10% on synthetic envelopes |
+| `timbre.mfcc[13]` | Timbre fingerprint | MFCC from mel bands | A | ⬜ | P1 | ≥ 0.99 correlation with librosa on fixed clips |
+| `timbre.distortion` | Gritty/distorted ↔ clean | AST "Distortion" + high-band flatness | C/A | ⬜ | P1 | clean vs distorted pairs ≥ 90% |
+| `timbre.roughness`, `timbre.sharpness` | Psychoacoustic roughness, sharpness | Daniel–Weber roughness; Aures/DIN 45692 sharpness from bark bands | B | ⬜ | P2 | DIN 45692 reference (1 acum) ±5% |
 
-   That way a bad score points at the step to fix.
-6. **Speed.** Microseconds per extractor per hop; total CPU per tier, measured in the lab on a phone-class device.
+### 6.4 Loudness and dynamics: brightness, size
 
-Report: Markdown + JSON per run (`eval/sound/<date>/`), with one table of all parameters: clean accuracy, concert accuracy, cost, verified yes/no.
+| id | Plain meaning | Method | Tier | Status | Pri | Accuracy target |
+|---|---|---|---|---|---|---|
+| `level.rms` | Raw level (dBFS) | Existing RMS | A | ✅ | P0 | ±0.1 dB synthetic |
+| `level.loudnessMomentary` / `level.loudnessShortTerm` | How loud it feels (0.4 s / 3 s) | ITU-R BS.1770-4 K-weighting, LUFS (relative: a mic isn't calibrated) | A | ⬜ | P0 | EBU Tech 3341 signals ±0.1 LU |
+| `level.accent` | Sudden jump in loudness | Positive derivative of momentary loudness, peak-picked | A | ⬜ | P0 | ≥ 95% of synthetic steps ≥ 6 dB found within 30 ms |
+| `level.dynamics` | How much the loudness swings | Loudness range (EBU Tech 3342) over ~10 s; crest factor | B | ⬜ | P1 | EBU 3342 signals ±1 LU |
 
-## 7. Phases (each ends with tests, coverage ≥ 80%, and the Status log updated)
+### 6.5 Rhythm and motion: movement of forms
+
+| id | Plain meaning | Method | Tier | Status | Pri | Accuracy target |
+|---|---|---|---|---|---|---|
+| `rhythm.beat`, `rhythm.tempo` | Beat moments, BPM | Existing tracker; fix half/double-time by checking metrical levels and a tempo prior | B | ✅ (unmeasured) | P0 | tempo Acc1 ≥ 0.75, Acc2 ≥ 0.92; beat F1 (±70 ms) ≥ 0.80 (Ballroom, GTZAN-Rhythm) |
+| `rhythm.onsetRate` | How busy (events per second) | Onset peaks per second over 2 s | B | ⬜ | P0 | ±10% on synthetic click trains |
+| `rhythm.pulseClarity` | How clear the beat is | Normalised autocorrelation peak at the tempo period | B | ⬜ | P1 | clicks > drums > ambient pad (ordering) |
+| `rhythm.beatStrength` | How hard each beat hits | Onset strength at beat times | B | ⬜ | P1 | correlation ≥ 0.9 with synthetic accent levels |
+| `rhythm.syncopation` | Off-beat feel | Off-grid vs on-grid onset energy ratio | B | ⬜ | P1 | straight < syncopated on synthetic patterns |
+| `rhythm.meter` | 3/4 vs 4/4 | Bar-level autocorrelation | B | ⬜ | P2 | ≥ 85% on Ballroom waltz vs others |
+
+### 6.6 Emotion: the non-synesthete ("everyone") lens
+
+| id | Plain meaning | Method | Tier | Status | Pri | Accuracy target |
+|---|---|---|---|---|---|---|
+| `mood.*` (happy, sad, tender, exciting, angry, scary, funny) | Mood of the music | AST labels (already computed) | C | ⬜ | P0 | ROC-AUC ≥ 0.75 on the MTG-Jamendo mood subset where the labels map |
+| `affect.valence`, `affect.arousal` | Negative ↔ positive; calm ↔ energetic | Tiny regressor (linear/MLP) on CLAP embeddings, trained in Python on DEAM/PMEmo, weights exported as JSON | C | ⬜ | P1 | Pearson r ≥ 0.6 (valence), ≥ 0.75 (arousal) on a held-out split |
+| `descriptor.*` | Words like warm, bright, dark, dreamy, aggressive, smooth, metallic, airy | CLAP audio vs precomputed text embeddings of a word list | C | ⬜ | P1 | none yet: expert/synesthete ratings only (stays `unverified` until §10) |
+
+### 6.7 Space: where forms appear (projector view)
+
+| id | Plain meaning | Method | Tier | Status | Pri | Accuracy target |
+|---|---|---|---|---|---|---|
+| `space.pan` | Left ↔ right position of the main energy | Inter-channel level difference per band, energy-weighted | A | ⬜ | P1 | ±0.05 on synthetic panned noise (stereo inputs/files only) |
+| `space.width` | Narrow ↔ wide stereo | 1 − inter-channel correlation | A | ⬜ | P1 | mono 0, decorrelated 1 (±0.05) |
+| `space.reverb` | Dry ↔ roomy | AST "Reverberation" + decay-time estimate | C/B | ⬜ | P2 | ordering on synthetic RIRs with known RT60 |
+
+### 6.8 Style, voice and context
+
+| id | Plain meaning | Method | Tier | Status | Pri | Accuracy target |
+|---|---|---|---|---|---|---|
+| `style.genre`, `style.detail` | Genre family, detailed style | Existing AST/MAEST | C | ✅ (unmeasured) | P0 | top-1 family accuracy reported on GTZAN/FMA-small + own concert clips, with confusion matrix |
+| `voice.*` (singing, male, female, child, choir, rap, speech, humming) | Who is singing, if anyone | AST labels | C | ⬜ | P0 | vocal presence F1 ≥ 0.85 (MedleyDB/Jamendo VAD) |
+| `context.*` (applause, cheering, crowd, silence, speech between songs) | What else is heard | AST labels | C | ⬜ | P1 | ≥ 0.80 AUC on own concert clips (data teammate) |
+| `sound.event.*` | Non-music sounds (everyday sounds also trigger some synesthetes) | Top AST non-music labels | C | ⬜ | P2 | AudioSet eval subset AUC |
+| `structure.novelty` | "Something just changed" | Self-similarity novelty on MFCC + chroma (10–30 s) | B | ⬜ | P1 | boundary hit rate ±3 s ≥ 0.5 (Harmonix/SALAMI) |
+| `structure.energyTrend` | Building up ↔ breaking down | Slope of loudness, onset rate and centroid over ~8 s | B | ⬜ | P1 | sign correct on annotated EDM build-ups |
+
+## 7. Hard parts: how to do them right
+
+### 7.1 Polyphonic notes (`notes.events`)
+
+- **Candidates, in order:**
+  - **Spotify Basic Pitch.** Polyphonic, instrument-agnostic notes with onsets and pitch bends, small. Apache-2.0. Has a TF.js package; an ONNX export also exists in its Python package. Prefer ONNX on the existing onnxruntime-web so TF.js isn't added.
+  - Fallback: chroma-peak + onset based note detection (cheap, less accurate).
+  - Comparison only: Essentia.js melody (AGPL).
+  - **Verify licences and current package names before adopting.**
+- Run on 2 s windows hopped by 1 s, in the lens worker. Stitch notes across windows by (midi, onset ±50 ms). Measure the latency: notes will appear ~1–2 s late. Acceptable for the inspector; the lens can later use chroma for instant colour and notes for confirmed detail.
+- Apply the tuning offset before rounding to MIDI.
+- **Note tracker:** onset when activation > on-threshold; offset when < off-threshold for ≥ 60 ms (hysteresis); minimum note length 50 ms; IDs persist across windows.
+- **Tests:**
+  - synthetic: single notes, chords, arpeggios, sustained notes, repeated notes, detuned tones, using generated additive tones in Node;
+  - corpus: the rendered MIDI corpus (§9.2);
+  - real: GuitarSet (CC BY 4.0) and MAESTRO (CC BY-NC-SA 4.0, non-commercial OK).
+- **Metrics:** mir_eval-style note precision/recall/F1 (with and without offsets).
+
+### 7.2 Note spelling (`notes.name`)
+
+- Line-of-fifths spelling: pick the spelling closest to the current key's centre on the line of fifths. Break ties by melodic direction: rising chromatic notes are spelled sharp, falling ones flat. See Temperley's line-of-fifths, or Meredith's ps13.
+- **Outputs:**
+  - letter names with ♯/♭ and octave (scientific pitch, C4 = middle C);
+  - fixed-do in Japanese (ド レ ミ ファ ソ ラ シ) and Latin (Do Re Mi Fa Sol La Si);
+  - movable-do relative to the key (Do Di Re Ri Mi Fa Fi Sol Si La Li Ti with flat forms Ra Me Se Le Te).
+- When no key is established (low key clarity), fall back to sharps and mark `conf` low.
+- **Tests:** every key × every chromatic note, ascending and descending; corpus pieces with known spellings.
+
+### 7.3 Tuning (`tuning.offsetCents`)
+
+- Collect confident spectral peaks (or note pitches) for 20–30 s.
+- Take the circular mean of their deviation from the 12-TET grid (mod 100 cents).
+- Hold the value with hysteresis, since bands don't retune mid-song.
+- Feed it to the chroma (shift the bin map) and to note rounding.
+- **Tests:** synthetic tunings at A = 415, 432, 435, 440, 442, 446; mixed sources.
+
+### 7.4 Timbre trio (Reuter et al. 2025)
+
+- **Centroid:** magnitude spectrum of a 2048-sample Hann window at the native rate; ignore bins below 20 Hz; report Hz and log-normalised 0–1 (50 Hz–10 kHz).
+- **Harmonicity:** use YIN/autocorrelation f0 (60–2000 Hz). Compute HNR = 10·log10(r/(1−r)) from the normalised autocorrelation peak r, plus the harmonic-energy fraction (energy within ±3% of k·f0, k ≤ 20). Report both; the 0–1 value maps HNR −5…30 dB.
+- **Percussive loudness:** keep a rolling magnitude spectrogram of ~0.4 s. Split it with median filtering: horizontal (time) median = harmonic, vertical (frequency) median = percussive. Use soft masks, then K-weighted loudness of the percussive part, in LUFS relative to the total.
+- Compare all three with librosa/Essentia on fixed clips (Python bench), and test them on Reuter-style stimuli: loudness-matched tones with partials removed should show richness ↓ and centroid shifts.
+
+### 7.5 Loudness (BS.1770-4)
+
+- Two-stage K-weighting biquads: the high-shelf pre-filter and the RLB high-pass. Coefficients are recomputed for the actual sample rate; don't hard-code the 48 kHz table.
+- Mean square over 400 ms (momentary) and 3 s (short-term), hopped at 100 ms.
+- LUFS = −0.691 + 10·log10(Σ channel-weighted ms).
+- Validate with **EBU Tech 3341** cases 1–7 and **Tech 3342** for loudness range (LRA). These are free test signals (download to the shared drive) or can be generated in code where the spec defines them.
+
+### 7.6 Chords beyond triads
+
+- Templates over 12 roots × 10 qualities, with a separate bass chroma (55–250 Hz) to detect inversions and slash chords.
+- Smooth over time with a simple HMM/Viterbi in a ~1 s window, with a self-transition bias, to stop flicker.
+- Map outputs to mir_eval chord labels (`C:maj7/3`).
+- Evaluate majmin, sevenths and bass-inversion scores.
+
+### 7.7 Tempo octave errors
+
+- The current tracker can lock to half or double time. Score the 3 candidate periods (T/2, T, 2T) by:
+  - onset strength on each grid;
+  - a log-Gaussian tempo prior centred ~120 BPM;
+  - consistency with the beat strength pattern.
+- Report the chosen level and the alternative (`rhythm.tempo.raw.alternatives`) so experts can see it.
+
+## 8. Showing it: the Sound inspector (SeeSound page) and the review lab
+
+### 8.1 Sound inspector (inside the SeeSound page)
+
+- A drawer opened by a "Sound details" button in the panel. It stays out of the way of the normal view and is collapsed by default.
+- Rendered entirely from the registry: groups (Notes, Pitch, Harmony, Timbre, Loudness, Rhythm, Emotion, Space, Style/Voice/Context) as collapsible sections.
+- **Each parameter row shows:**
+  - the label, and the plain explanation on hover/expand;
+  - the live value with unit;
+  - the 0–1 bar;
+  - a 10 s sparkline;
+  - confidence;
+  - a verification badge (`unverified` / `tested: <metric> <value>` / `expert-checked: <agreement>%`);
+  - a "?" that opens the method and the research reason.
+- **Special views:**
+  - **Note roll:** the last 10 s of notes as a piano roll, each labelled with its spelled name. A toggle switches the names between C♯ / ド♯ / Do♯ / movable-do.
+  - **Chord and key strip:** chords per beat with key and key clarity.
+  - **Timbre panel:** centroid, harmonicity, percussive loudness and richness together.
+  - **Emotion panel:** a valence × arousal point with its trail.
+- **Freeze button:** pause the display and inspect exact values at one moment, without stopping the audio.
+- **Performance:** render at most 15 times per second; rows outside the viewport don't update.
+- **Accessibility:** values readable as text; colour is never the only signal; keyboard-navigable sections.
+
+### 8.2 Sound review lab (`/sound-lab.html`, for experts)
+
+- **Sources:** the mic, an audio file, or **reference clips** (generated in the page or from the MIDI corpus) whose correct answers are known and shown next to the measured values, with a ✓/✗ per row.
+- **Review mode:**
+  - Pick the reviewer role: musician, theory teacher, audio engineer, synesthete, other. **No names or contact details.**
+  - Per parameter row: **Correct / Wrong / Not sure** plus an optional correction (for example "it's D minor, not F major") and a comment. Each verdict stores the time, the clip id, the shown value and the parameter id.
+  - A "Mark moment" hotkey freezes all rows, so a reviewer can judge one instant across many parameters.
+- **Export/import:** `seesound-review-<date>.json` (format in §10.3). `npm run eval:sound -- --reviews <dir>` merges review files into the accuracy report: agreement % per parameter and per role.
+- **Recorder:** record the LensFrame stream (not audio) of a session to JSON/CSV for the mapping research. Optionally, with explicit user action, record the audio too, saved locally only.
+
+## 9. Accuracy measurement
+
+### 9.1 Harness
+
+- `src/sound/eval/` + `scripts/eval-sound.js`. Runs in Node with no browser: decode files with the existing `src/audio/decode.js` path or a Node equivalent. It feeds the same `lensEngine` the page uses, chunk by chunk, at real block sizes (2048).
+- **Suites:** `synthetic` (no downloads, runs in CI and `npm test`); `corpus` (rendered MIDI); one suite per dataset (manifest-driven).
+- **Degradations** (`degrade.js`, deterministic with a seed):
+  - crowd/babble noise at SNR 20/10/5 dB (pink-noise babble when no crowd recording is available);
+  - reverb (synthetic exponential-decay impulse responses with RT60 0.6/1.5/3 s);
+  - gain −30/−50 dB;
+  - hard clipping at −1 dBFS after +12 dB;
+  - phone band limit (100 Hz–8 kHz plus light compression).
+- **Report** (`eval/sound/<date>/report.md` + `report.json`):
+  - one table of all parameters: metric, clean, each degradation, CPU cost, status;
+  - per-parameter details with **error causes**:
+    - notes: missed onset / octave error / wrong pitch class / tuning error;
+    - chords: chroma wrong / template wrong / smoothing lag;
+    - tempo: half/double / unrelated;
+    - key: relative / dominant / parallel / other;
+  - the registry's `verification` updated from the report: a script writes `src/sound/verification.json`, which the registry merges.
+
+### 9.2 Reference corpus (perfect ground truth): `eval/sound_bench/`
+
+- Render MIDI files to audio with FluidSynth and free General MIDI SoundFonts (e.g. GeneralUser GS or FluidR3_GM; check licences). Use several instruments per piece, so the same notes come in different timbres.
+- **Sources:** hand-made test pieces (scales, chords in all keys, cadences, arpeggios, tempo ramps, detuned versions) plus a sample of the Lakh MIDI dataset (research use).
+- **Ground truth from the MIDI:** notes, chords (from simultaneities), key (from the key-signature meta event or the annotated key), tempo/beats, instrument per track, and the drum-stem loudness (rendered separately).
+- The audio stays on the shared drive. Only the scripts and manifests go in git.
+
+### 9.3 Real datasets (shared drive only; record source and licence in `data/sound_testset/manifest.csv`)
+
+| Parameter | Datasets |
+|---|---|
+| Notes | GuitarSet (CC BY 4.0), MAESTRO (CC BY-NC-SA 4.0) |
+| Melody pitch | MDB-stem-synth, MIR-1K |
+| Key | GiantSteps Key, GTZAN key annotations |
+| Chords | GuitarSet chords, Isophonics annotations (audio must be owned) |
+| Tempo and beats | Ballroom, GTZAN-Rhythm |
+| Loudness | EBU Tech 3341/3342 signals |
+| Instruments | OpenMIC-2018 (CC BY) |
+| Moods | MTG-Jamendo (CC) |
+| Valence/arousal | DEAM, PMEmo |
+| Voice | MedleyDB / Jamendo VAD |
+| Structure | Harmonix Set |
+| Concert conditions | Own concert clips (`data/concert_sources.csv`) |
+
+### 9.4 Unit tests (every `npm test`)
+
+- Extend `tests/fixtures/synth.js`:
+  - additive tones with chosen partials and amplitudes;
+  - detuned tones;
+  - chords;
+  - noise: white, pink, band-limited;
+  - click trains with accents;
+  - AM/FM signals;
+  - envelope shapes;
+  - stereo pan/decorrelation;
+  - BS.1770 sine checks (a 1 kHz sine at −23 dBFS gives about −23 LUFS momentary, within tolerance).
+- Each extractor has tests for normal values, edge cases (silence, DC, clipping, NaN guards) and its synthetic accuracy target from §6.
+
+## 10. Expert review protocol
+
+### 10.1 Who
+
+| Expert | Checks |
+|---|---|
+| Musician, ideally with absolute pitch | Notes, spellings, octaves, tuning |
+| Music-theory teacher | Key, mode, chords, tension, intervals |
+| Audio engineer | Loudness, dynamics, timbre, space |
+| Chromesthetes | Which parameters change their colours; stability |
+
+Aim for at least 2 per role.
+
+### 10.2 How
+
+- **About 30 minutes per session**, in the review lab with headphones.
+- **Part A, reference clips** (5 min): play the known-answer clips. The expert confirms that the display and labels make sense and flags confusing explanations.
+- **Part B, real music** (15 min): 6 excerpts of 30 s across genres, plus 1 live/concert recording. The expert uses "Mark moment" at least 3 times per excerpt and judges every row in their area.
+- **Part C** (10 min, synesthetes only): for each excerpt, which parameters seemed to drive what they see (hue, lightness, saturation, shape, texture, movement, location). Then a consistency check: the same 6 short sounds twice, in random order, choosing colours with a picker (Synesthesia Battery style). This feeds the mapping work, not the accuracy score.
+- Get consent first (README rule). Store no names, voices or video. Store the role only.
+
+### 10.3 Review file format
+
+```json
+{ "version": 1, "app": "seesound", "role": "theory-teacher", "date": "2026-12-20",
+  "verdicts": [ { "clip": "corpus/cadence-Dmin-piano", "t": 12.4, "param": "harmony.chord",
+                  "shown": "F:maj", "verdict": "wrong", "correction": "D:min7", "comment": "" } ] }
+```
+
+### 10.4 Use of results
+
+- Agreement % per parameter goes into the report and the registry badge.
+- Wrong verdicts with corrections become new test cases (regression clips).
+- A parameter is `expert-checked` when ≥ 2 experts in its role reviewed it with ≥ 80% agreement.
+
+## 11. Performance budget
+
+| Where | Budget (mid-range laptop / mid-range phone) |
+|---|---|
+| Main thread per 2048-sample chunk | ≤ 2 ms / ≤ 5 ms (mono mix, level, existing tracker, posting to the worker) |
+| Lens worker, tier A + B | ≤ 15% / ≤ 35% of one core |
+| Note transcriber | ≤ 25% / ≤ 50% of one core; drop to every other window if over |
+| Inspector rendering | ≤ 15 fps; ≤ 4 ms per render |
+
+- The lab shows measured costs per extractor (µs per hop). The eval report lists them.
+- **Degrade gracefully:** P2 extractors can be switched off, and the notes window rate halves under load.
+
+## 12. Phases (each ends with all tests green, coverage ≥ 80%, build OK, and the status log updated)
 
 | Phase | Work | Done when |
 |---|---|---|
-| **0 · Skeleton** | `registry.js`, `frame.js` (shared spectrum/mel/chroma), `lensFrame.js`; port existing values (level, onset, tempo, chord, key, chroma) into the registry; eval harness with synthetic signals; `sound-lab.html` showing every registered parameter as a live meter | existing parameters appear in the lab, each with a synthetic-signal test |
-| **1 · Free wins** | AST heads (moods, instruments, voice, context) out of the existing worker; spectral shape + bands + flux; EBU loudness; onset rate; pulse clarity; recorder (session → JSON/CSV) | ~40 parameters live; loudness passes EBU 3341; AST heads measured on one dataset each |
-| **2 · Pitch and harmony** | melody pitch + voicing (YIN/pYIN, compare with Essentia.js); register, bass; key clarity + mode; consonance; tension; chord change rate; 7th/sus chords | pitch and key scored on MDB-stem-synth / GiantSteps, clean and concert |
-| **3 · Rhythm accuracy** | fix tempo octave errors; beat F-measure; syncopation; beat strength; meter | tempo/beat scored on Ballroom/GTZAN-Rhythm, clean and concert |
-| **4 · Feeling** | valence/arousal regressor (Python, DEAM/PMEmo → ONNX); CLAP descriptor list (configurable words) | valence/arousal r reported on a held-out split |
-| **5 · Timbre, space, structure** | MFCC, harmonicity, attack, roughness/sharpness; stereo width/pan (keep stereo for files and stereo inputs); novelty, energy trend | each with its test signal; novelty scored on SALAMI or Harmonix |
-| **6 · Hand-off** | `LensFrame` agreed with the team; `MusicFrame` fields filled from it; parameter list + accuracy report delivered to the mapping work | team sign-off |
+| **0 · Skeleton** | `registry.js`, `frame.js`, `lensFrame.js`, `lensEngine.js`, `lens.worker.js`, `useSoundLens`; port existing values (level, onset, tempo, beat, chord, key, chroma, genre) as registry entries; inspector drawer rendering from the registry; synthetic signal generators; `eval-sound` synthetic suite | Existing parameters show in the inspector with explanations and badges; synthetic suite runs in `npm test` |
+| **1 · P0 DSP and free model outputs** | BS.1770 loudness + accent; timbre trio + richness; onset rate; tuning; AST heads (mood, instrument, voice) from the existing worker (extend `pickScores` to return the extra label sets); `degrade.js` | All rows show live; loudness passes EBU 3341; timbre trio matches the references; degradation table produced |
+| **2 · Notes** | Transcriber adapter (Basic Pitch ONNX), note tracker, spelling (letters / fixed-do / movable-do), pitch height, note roll; MIDI reference corpus (Python bench) | Note F1 and spelling accuracy reported on the corpus, clean and concert |
+| **3 · Harmony** | Extended chords + bass + HMM smoothing; key profiles + key clarity + mode; intervals; consonance; tension; change rate; chord/key strip | Chord WCSR and MIREX key score reported (corpus + GiantSteps/GuitarSet) |
+| **4 · Review lab** | `sound-lab.html`: reference clips with known answers, review mode, export/import, recorder; `--reviews` merge in the report | A full expert session can be run and merged |
+| **5 · Rhythm accuracy** | Tempo octave fix; beat F1; pulse clarity; beat strength; syncopation | Ballroom/GTZAN-Rhythm scores reported |
+| **6 · Emotion** | Valence/arousal head (Python, DEAM/PMEmo → JSON weights); CLAP descriptor words; emotion panel | r reported on a held-out split |
+| **7 · Remaining P1/P2** | Melody pitch + contour + vibrato, bass, flatness/rolloff/bands/MFCC/attack/distortion, roughness/sharpness, space (keep stereo), structure, sound events | Each with tests and a report row |
+| **8 · Hand-off** | `LensFrame` agreed with the team; `MusicFrame` fields filled; accuracy + expert report delivered to the mapping work | Team sign-off |
 
-## 8. Libraries and models (decide by measuring)
+## 13. Definition of done for every parameter
 
-- **Own pure JS** (preferred for simple DSP, matching the repo's style): level, spectral shape, bands, flux, onset rate, pulse clarity, chroma, YIN.
-- **Essentia.js** (WASM; AGPL-3.0, acceptable: the project is non-commercial): melody (Melodia), dissonance, danceability, loudness EBU, HPCP. Use it as a *reference* in tests even where our own version is used live.
-- **Meyda** (MIT): quick reference for spectral features / MFCC.
-- **Models already loaded:** AST (moods, instruments, voice, context: free), MAEST, CLAP (descriptors).
-- **Possible extra models** (only if a measured gap needs one): CREPE-tiny/SwiftF0-type pitch ONNX; Python-trained valence/arousal head.
-- Training/evaluation in Python can reuse the uv setup from the vision branch (`eval/vision_bench/pyproject.toml`). Keep the Python environment outside OneDrive.
+1. Registry entry complete (plain explanation, unit, range, rate, source, research reason).
+2. Extractor implemented as a pure function, with unit tests (normal, edge, synthetic accuracy target).
+3. Accuracy measured: at least the synthetic suite; a dataset or corpus for P0/P1; every degradation.
+4. Visible in the inspector with its badge; works in the review lab.
+5. CPU cost measured and within budget.
+6. Status log updated; the docs mention anything surprising.
 
-## 9. Decisions needed from the user / team
+## 14. Risks and how to handle them
 
-1. Is `LensFrame` (section 4) acceptable as a new format next to `MusicFrame`? (README: format changes need all three people's agreement.)
-2. Keep **stereo** through the worklet (needed for `space.*`; phone mics are mono anyway)?
-3. Which device must the lens run on live (phone model)? This sets the CPU budget.
-4. Dataset downloads: OK to fetch GTZAN, GiantSteps, Ballroom, MDB-stem-synth, OpenMIC, MTG-Jamendo, DEAM to the shared drive (all research-use licences)?
-5. Who owns the descriptor word list for CLAP (UI/research teammate)?
+| Risk | Handling |
+|---|---|
+| Note transcription too slow on phones | Window rate halves under load; chroma gives instant pitch-class colour while notes give the detail |
+| Concert noise ruins pitch-based parameters | Degradation results decide which parameters the lens trusts live; confidences gate them |
+| Uncalibrated mic: loudness is relative | Report relative LUFS and document it; the session-relative normalisation is the 0–1 value |
+| Spelling ambiguity in atonal or modulating music | Low `conf`; fall back to sharps; experts flag it |
+| Dataset licences | Research-use datasets stay on the shared drive; record the licence per clip; nothing in git |
+| AGPL libraries (Essentia.js) | Fine for this non-commercial project; prefer them as references in tests |
+| `useGenreListener` growing further | New logic goes in `useSoundLens` + `src/sound/`; only a shared chunk callback is added |
+| Format disagreement | `LensFrame` is additive; `MusicFrame` is unchanged until the team agrees |
 
-## 10. Conventions for agents
+## 15. Conventions for agents
 
-- Read `README.md` (Contributing, data and privacy rules) and this plan first. Audio and ML code must not import React. Small pure functions, no mutation, tests first, coverage ≥ 80% (`npm run coverage`), Conventional Commits.
-- No audio, datasets or model files in git. Never send recordings to cloud services without the team's consent.
-- Commit only when the user asks; work on `feat/sound-parameters` or a branch from it.
-- Windows dev machine: `python` is the Store stub, so use `uv`. On PowerShell use `npm.cmd` if scripts are blocked.
+- Read `README.md` (Contributing, data and privacy rules), `docs/chromesthesia-research.md` and this file first.
+- Tests first (red → green → refactor). Coverage ≥ 80% (`npm run coverage`); add `src/sound/**` and `src/sound-lab/**` to the coverage list in `vite.config.js`.
+- Small pure functions; no mutation; no React in `src/sound/`; files ≤ ~300 lines.
+- Conventional Commits (`feat:`, `fix:`, `test:`, `docs:`). Work on `feat/sound-parameters` or branches from it. Never commit to `main`. Push only when the user asks.
+- No audio, datasets, model weights or photos in git. No cloud services for audio without the team's consent.
+- Windows dev machine: `python` is the Store stub, so use `uv` for Python, with the environment outside OneDrive (`UV_PROJECT_ENVIRONMENT=~/.seesound-sound-bench-venv`). On PowerShell, use `npm.cmd` if scripts are blocked.
+- When unsure about a product decision (§16), ask the user. Don't guess formats the team must agree on.
 
-## Status log (newest first)
+## 16. Open decisions (ask the user / team)
 
-- 2026-12-09: plan written (this file). Nothing implemented yet. Vision prototype pushed to `feat/vision-test-build`.
+1. Accept `LensFrame` as a new format next to `MusicFrame`?
+2. Keep stereo through the worklet for files and stereo inputs (`space.*`)?
+3. Target live device (phone model): sets the budget in §11.
+4. OK to download the research datasets and SoundFonts to the shared drive?
+5. Who owns the CLAP descriptor word list, and the expert recruitment?
+6. Note names: fixed-do in katakana by default, or letters?
+
+## 17. Status log (newest first)
+
+- 2026-12-09: plan rewritten in full detail from `docs/chromesthesia-research.md`. Priorities changed: per-note events with spelled names (letters / fixed-do / movable-do) and a tuning estimate became P0; Reuter et al.'s timbre features (centroid, harmonicity, percussive loudness, richness) became P0. Added the inspector, the review lab, the expert protocol and the MIDI reference corpus. **Nothing implemented yet.** Next: Phase 0.
+- 2026-12-09: first plan draft. Vision prototype pushed to `feat/vision-test-build`.
