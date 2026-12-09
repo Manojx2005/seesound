@@ -45,7 +45,7 @@ function newRunState() {
  * steady display (headline, genre rows, Japanese verdict, aura).
  * session.status: 'idle' | 'starting' | 'listening' | 'silent' | 'ended' | 'stopped' | 'error'
  */
-export function useGenreListener() {
+export function useGenreListener(onChunk) {
   const [model, setModel] = useState({ status: 'loading', loaded: 0, total: 0, error: null, runtime: null });
   const [deepStatus, setDeepStatus] = useState({ status: 'waiting', loaded: 0, total: 0 });
   const [styleStatus, setStyleStatus] = useState('loading');
@@ -127,6 +127,9 @@ export function useGenreListener() {
         state.fastBusy = Boolean(data.hasStyle);
         if (!state.active) return;
         state.run.summary = summarize(smoothInto('fast', data.scores, TAU.fast));
+        if (state.lensJob?.id === data.id && state.lensJob.run === state.run) {
+          state.run.lensModel = { heads: data.heads, genre: toMusicFrame(0, state.run.summary).genre };
+        }
         state.run.ms = data.ms;
         publish();
       } else if (data.type === 'style') {
@@ -190,7 +193,9 @@ export function useGenreListener() {
         run.gainDb = gainDb;
         const audio48k = state.isStyleReady ? normalizeLoudness(resample(recent, rate, CLAP_RATE)).samples : null;
         state.fastBusy = true;
-        state.fastWorker.postMessage({ type: 'classify', id: Date.now(), audio, audio48k }, audio48k ? [audio.buffer, audio48k.buffer] : [audio.buffer]);
+        const id = Date.now();
+        state.lensJob = { id, run };
+        state.fastWorker.postMessage({ type: 'classify', id, audio, audio48k }, audio48k ? [audio.buffer, audio48k.buffer] : [audio.buffer]);
       }
 
       const now = performance.now();
@@ -214,6 +219,7 @@ export function useGenreListener() {
         if (state.active && state.harmony) {
           const events = state.harmony.push(chunk); // ~1 ms per chunk, so it runs right here
           if (events.length > 0) setHarmony((h) => applyHarmonyEvents(h, events));
+          onChunk?.(chunk, { sampleRate: state.engine.sampleRate, run: state.run, events, model: state.run.lensModel ?? null });
         }
         // Coalesce ~20 chunks/s into at most one render per frame.
         state.levelFrame ||= requestAnimationFrame((now) => {
@@ -227,7 +233,7 @@ export function useGenreListener() {
     state.buffer = createRingBuffer(Math.ceil(state.engine.sampleRate * BUFFER_SECONDS));
     state.harmony = createHarmonyTracker({ sampleRate: state.engine.sampleRate });
     return state.engine;
-  }, []);
+  }, [onChunk]);
 
   /** Forget everything heard so far (new source or new microphone). */
   const resetRun = () => {

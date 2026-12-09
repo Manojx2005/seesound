@@ -1,0 +1,52 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
+import { SoundInspector } from '../src/components/inspector/SoundInspector.jsx';
+import { createReview, recordVerdict } from '../src/sound/review.js';
+import { toLensFrame } from '../src/sound/lensFrame.js';
+
+afterEach(cleanup);
+
+it('opens collapsed, compares a reference, freezes by key and records a correction', () => {
+  const measure = (raw) => [{ clip: 'reference/a4-440', elapsed: 2.25, frame: toLensFrame(2000, {
+    'level.rms': { raw },
+    'tuning.offsetCents': { raw: 0.2, conf: 0.89 },
+  }) }];
+  let history = measure(-17);
+  let notify;
+  const store = { snapshot: () => history, subscribe: (listener) => { notify = listener; return () => {}; } };
+  const stop = vi.fn();
+  const playReference = vi.fn();
+  const save = vi.fn();
+  render(<SoundInspector lens={{ store, playReference }} stopLive={stop} saveReview={save} />);
+  expect(screen.queryByText('Signal level')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Sound details' }));
+  fireEvent.change(screen.getByLabelText('Reference clip'), { target: { value: 'reference/a4-440' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Play reference' }));
+  expect(stop).toHaveBeenCalledOnce();
+  expect(playReference.mock.calls[0][0].id).toBe('reference/a4-440');
+  expect(screen.getByText(/Expected 0 cents/)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+  fireEvent.change(screen.getByLabelText('Reviewer role'), { target: { value: 'audio-engineer' } });
+  fireEvent.keyDown(screen.getByRole('region', { name: 'Sound inspector' }), { key: 'm' });
+  expect(screen.getByRole('button', { name: 'Resume live' })).toBeTruthy();
+  history = measure(-11);
+  notify();
+  expect(screen.getByText('−17 dBFS')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Signal level — Wrong' }));
+  fireEvent.change(screen.getByLabelText('Signal level correction'), { target: { value: '−18 dBFS' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Export review' }));
+  expect(save.mock.calls[0][0]).toMatchObject({
+    version: 1, app: 'seesound', role: 'audio-engineer',
+    verdicts: [{ clip: 'reference/a4-440', t: 2.25, param: 'level.rms', shown: -17,
+      verdict: 'wrong', correction: '−18 dBFS', comment: '' }],
+  });
+});
+
+it('replaces verdicts only for the same clip and moment', () => {
+  const entry = { clip: 'live', t: 1, param: 'level.rms', shown: -12, verdict: 'correct' };
+  const saved = recordVerdict([], entry);
+  const review = createReview('musician', recordVerdict(saved, { ...entry, verdict: 'unsure' }), new Date(2026, 11, 9));
+  expect(review).toEqual({ version: 1, app: 'seesound', role: 'musician', date: '2026-12-09',
+    verdicts: [{ ...entry, verdict: 'unsure', correction: '', comment: '' }] });
+});

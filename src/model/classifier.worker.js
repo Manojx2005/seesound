@@ -5,8 +5,7 @@
 import {
   AutoModelForAudioClassification, AutoProcessor, ClapAudioModelWithProjection, env,
 } from '@huggingface/transformers';
-import { pickScores } from '../genre/scoring.js';
-import { RELEVANT_LABELS } from '../genre/taxonomy.js';
+import { pickAstScores } from '../sound/extractors/semantic.js';
 
 export const MODEL_ID = 'Xenova/ast-finetuned-audioset-10-10-0.4593';
 export const CLAP_MODEL_ID = 'Xenova/clap-htsat-unfused';
@@ -105,8 +104,8 @@ async function classify({ id, audio, audio48k }) {
   try {
     const started = performance.now();
     const { logits } = await models.ast(await models.astProcessor(audio));
-    const scores = pickScores(logits.data, models.ast.config.id2label, RELEVANT_LABELS);
-    self.postMessage({ type: 'result', id, scores, ms: performance.now() - started, hasStyle: Boolean(audio48k && models.clap) });
+    const { scores, heads } = pickAstScores(logits.data, models.ast.config.id2label);
+    self.postMessage({ type: 'result', id, scores, heads, ms: performance.now() - started, hasStyle: Boolean(audio48k && models.clap) });
     const embedding = await embedStyle(audio48k);
     if (embedding) self.postMessage({ type: 'style', id, embedding }, [embedding.buffer]);
   } catch (error) {

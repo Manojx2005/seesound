@@ -73,5 +73,24 @@ export async function createAudioEngine({ onChunk }) {
     return element;
   }
 
-  return { sampleRate: ctx.sampleRate, useMicrophone, useFile, stop };
+  /** Generated PCM reference. It takes the same capture route as real sources. */
+  async function useBuffer(samples, isCurrent) {
+    stop();
+    await ctx.resume();
+    if (!isCurrent()) return;
+    const buffer = ctx.createBuffer(1, samples.length, ctx.sampleRate);
+    buffer.copyToChannel(samples, 0);
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.connect(capture);
+    source.connect(ctx.destination);
+    source.onended = () => source.disconnect();
+    source.start();
+    teardown = () => {
+      source.stop();
+      source.disconnect();
+    };
+  }
+
+  return { sampleRate: ctx.sampleRate, useMicrophone, useFile, useBuffer, stop, close: () => ctx.close() };
 }

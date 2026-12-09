@@ -7,7 +7,9 @@ import { LibraryPanel } from './components/LibraryPanel.jsx';
 import { DeepNote, GenreList, Meters } from './components/Scores.jsx';
 import { Lyrics, SongCard, SongControls } from './components/SongCard.jsx';
 import { Stage } from './components/Stage.jsx';
+import { SoundInspector } from './components/inspector/SoundInspector.jsx';
 import { useGenreListener } from './hooks/useGenreListener.js';
+import { useSoundLens } from './hooks/useSoundLens.js';
 import { useLibrary } from './hooks/useLibrary.js';
 import { useSongId } from './hooks/useSongId.js';
 import { applySong } from './ui/display.js';
@@ -21,7 +23,8 @@ function footText(model, display) {
 }
 
 export default function App() {
-  const listener = useGenreListener();
+  const lens = useSoundLens();
+  const listener = useGenreListener(lens.onChunk);
   const {
     model, deepStatus, styleStatus, session, harmony, level, player, inputs, inputId, chooseInput, startMicrophone, startFile, stop,
   } = listener;
@@ -62,10 +65,11 @@ export default function App() {
             inputs={inputs}
             inputId={inputId}
             onChooseInput={chooseInput}
-            onMicrophone={startMicrophone}
-            onFile={startFile}
+            onMicrophone={() => { lens.stopReference(); startMicrophone(); }}
+            onFile={(file) => { lens.stopReference(); startFile(file); }}
             onStop={stop}
           />
+          <SoundInspector lens={lens} stopLive={stop} />
           <Meters level={level} gainDb={display?.gainDb ?? 0} isBoosted={display?.isBoosted ?? false} music={display?.music} />
           <HarmonyCard harmony={harmony} isListening={isListening} isFlashOn={isFlashOn} onFlashChange={setFlash} />
           <SongControls songId={songId} isListening={isListening} />
