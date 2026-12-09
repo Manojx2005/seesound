@@ -67,3 +67,21 @@ it('renders note history and switches from both names to fixed-do katakana', () 
   fireEvent.change(screen.getByLabelText('Note labels'), { target: { value: 'fixedDo' } });
   expect(screen.getByRole('img', { name: 'Ten-second note roll. レ♭4' })).toBeTruthy();
 });
+
+it('shows the chord, key clarity and one labelled tile per resolved beat', () => {
+  const readings = (time, label, root) => toLensFrame(1000 * time, {
+    'rhythm.beat': { raw: { time: Math.floor(time * 2) / 2 } },
+    'harmony.chord': { raw: { root, quality: 'maj7', label } },
+    'harmony.key': { raw: { tonic: 0, mode: 'major', label: 'C major' } },
+    'harmony.keyClarity': { raw: .72 },
+  });
+  const history = [[.94, 'G7', 7], [1.04, 'Cmaj7/E', 0], [1.16, 'Cmaj7/E', 0], [1.62, 'Cmaj7/E', 0]]
+    .map(([elapsed, label, root]) => ({ clip: 'live', elapsed, frame: readings(elapsed, label, root) }));
+  const store = { snapshot: () => history, subscribe: () => () => {} };
+  render(<SoundInspector lens={{ store }} stopLive={vi.fn()} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Sound details' }));
+  const strip = screen.getByRole('list', { name: 'Recent chords by beat' });
+  expect(strip.children).toHaveLength(2);
+  expect(screen.getByRole('listitem', { name: '1.00 seconds, Cmaj7/E' })).toBeTruthy();
+  expect(screen.getByText('72%')).toBeTruthy();
+});

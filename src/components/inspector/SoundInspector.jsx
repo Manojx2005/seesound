@@ -5,6 +5,7 @@ import { REFERENCES } from '../../sound/references.js';
 import { ROLES, createReview, recordVerdict } from '../../sound/review.js';
 import { ParamRow } from './ParamRow.jsx';
 import { NoteRoll } from './NoteRoll.jsx';
+import { ChordKeyStrip } from './ChordKeyStrip.jsx';
 
 const groups = {
   level: 'Loudness', rhythm: 'Rhythm', harmony: 'Harmony', pitch: 'Pitch', timbre: 'Timbre',
@@ -39,6 +40,7 @@ function ParameterGroup({ id, label, params, ...rowProps }) {
   const [open, setOpen] = useState(true);
   return <details className="lens-group" data-section={id} open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
     <summary>{label}</summary>
+    {open && id === 'harmony' && <ChordKeyStrip store={rowProps.store} frozen={rowProps.frozen} />}
     {open && id === 'notes' && <NoteRoll store={rowProps.store} frozen={rowProps.frozen} />}
     {open && <ul>{params.map((param) => <ParamRow param={param} key={param.id} {...rowProps} />)}</ul>}
   </details>;
