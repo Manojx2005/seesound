@@ -12,6 +12,9 @@
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
   --slow: 1400ms;
   --fast: 160ms;
+  /* Instrument has no Japanese glyphs: Japanese text falls through to the system fonts. */
+  --font-sans: "Instrument Sans", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Yu Gothic", Meiryo, "Noto Sans JP", system-ui, sans-serif;
+  --font-serif: "Instrument Serif", "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif;
   color-scheme: dark;
 }
 
@@ -45,7 +48,7 @@
 }
 .lens-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
 .lens-actions:first-child { width: 100%; justify-content: space-between; }
-.lens-actions h2 { margin: 0; font: 30px "Instrument Serif", serif; }
+.lens-actions h2 { margin: 0; font: 30px var(--font-serif); }
 .lens-button, .lens-drawer select, .lens-drawer input {
   font: inherit;
   border: 1px solid #6a6177;
@@ -80,7 +83,7 @@
   border-radius: var(--radius-sm);
 }
 .lens-group > summary {
-  font: 23px/1.2 "Instrument Serif", serif;
+  font: 23px/1.2 var(--font-serif);
   cursor: pointer;
   padding: 11px 14px;
 }
@@ -169,7 +172,7 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--ink);
-  font: 16px/1.5 "Instrument Sans", system-ui, sans-serif;
+  font: 16px/1.5 var(--font-sans);
   overflow-x: clip;
 }
 
@@ -196,7 +199,7 @@ body {
   flex-wrap: wrap;
   padding: 20px max(5vw, 16px) 0;
 }
-.brand { font: 26px/1 "Instrument Serif", serif; }
+.brand { font: 26px/1 var(--font-serif); }
 .phase { color: var(--mute); font-size: 14px; }
 
 .layout {
@@ -228,7 +231,7 @@ body {
 .status[data-tone="error"] { color: #ff8c7a; }
 
 .family {
-  font: clamp(56px, 9vw, 132px)/0.95 "Instrument Serif", serif;
+  font: clamp(56px, 9vw, 132px)/0.95 var(--font-serif);
   letter-spacing: -0.02em;
   margin: 0;
   transition: color var(--slow) var(--ease);
@@ -249,7 +252,7 @@ body {
 
 .controls { display: flex; flex-wrap: wrap; gap: 10px; }
 .btn {
-  font: 600 15px/1 "Instrument Sans", sans-serif;
+  font: 600 15px/1 var(--font-sans);
   min-height: 44px;
   padding: 0 18px;
   border-radius: 999px;
@@ -307,7 +310,7 @@ body {
 
 .mic-select { display: grid; gap: 6px; margin-top: 14px; font-size: 14px; color: var(--mute); }
 .mic-select select {
-  font: 500 15px/1.2 "Instrument Sans", sans-serif;
+  font: 500 15px/1.2 var(--font-sans);
   min-height: 44px;
   padding: 0 12px;
   border-radius: var(--radius-sm);
@@ -340,7 +343,7 @@ body {
 .chip { border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; }
 .lyrics { margin-top: 22px; max-width: 34ch; }
 .lyric { margin: 0; font-size: 17px; line-height: 1.45; min-height: 1.45em; color: var(--mute); transition: color var(--slow) var(--ease); }
-.lyric-now { font: clamp(24px, 3vw, 34px)/1.2 "Instrument Serif", serif; margin: 6px 0; }
+.lyric-now { font: clamp(24px, 3vw, 34px)/1.2 var(--font-serif); margin: 6px 0; }
 .lyric-side { opacity: 0.7; }
 .lyrics-note { color: var(--mute); font-size: 14px; margin: 18px 0 6px; }
 .song-controls { margin-top: 22px; }
@@ -390,4 +393,139 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .beat-pulse { display: none; } /* a colour change every beat is still flashing */
   .beat-cell.is-new { animation: none; }
+}
+
+/* ── Navigation: header with tabs, an always-visible audio source bar, and per-tab views. ── */
+.top {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px 28px;
+  padding: 16px max(5vw, 16px) 0;
+}
+.brand-block { display: grid; gap: 2px; }
+.phase { font-size: 13px; }
+
+.tabs [role="tablist"] {
+  display: flex;
+  gap: 4px;
+  width: fit-content;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  backdrop-filter: blur(18px);
+}
+.tabs [role="tab"] {
+  font: 600 15px/1 var(--font-sans);
+  min-height: 40px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--mute);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  transition: background var(--fast), color var(--fast);
+}
+.tabs [role="tab"]:hover { color: var(--ink); background: rgba(255, 255, 255, 0.06); }
+.tabs [role="tab"][aria-selected="true"] { background: var(--ink); color: var(--bg); }
+.tabs [role="tab"]:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.tab-badge {
+  min-width: 20px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+[aria-selected="true"] .tab-badge { background: rgba(0, 0, 0, 0.15); }
+
+.top-tools { display: flex; align-items: center; gap: 10px; justify-self: end; }
+.lab-link { text-decoration: none; }
+.lang-switch { display: flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
+.lang-switch button {
+  font: 600 13px/1 var(--font-sans);
+  min-height: 36px;
+  padding: 0 12px;
+  border: 0;
+  background: transparent;
+  color: var(--mute);
+  cursor: pointer;
+}
+.lang-switch button[aria-pressed="true"] { background: rgba(255, 255, 255, 0.14); color: var(--ink); }
+.lang-switch button:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+
+.source-bar { position: relative; padding: 14px max(5vw, 16px) 0; }
+.source-inner {
+  max-width: 1400px;
+  margin: 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+  backdrop-filter: blur(18px);
+}
+.source-inner .mic-select { margin: 0; grid-template-columns: auto minmax(160px, 260px); align-items: center; }
+.source-inner .player-slot:empty { display: none; }
+.source-inner .player-slot { flex: 1 1 260px; }
+.source-inner .player-slot audio { margin: 0; height: 40px; }
+.source-status { margin: 0 0 0 auto; font-size: 14px; }
+
+.layout { padding-top: clamp(20px, 3vw, 40px); min-height: 0; }
+.panel-stack { display: grid; gap: 14px; }
+.panel-stack .panel { padding: 18px 20px; }
+.panel > :first-child, .panel > section:first-child > :first-child, .panel .meters:first-child { margin-top: 0; }
+.foot { margin: 4px 0 0; }
+.fact dd { white-space: normal; }
+
+.details-view, .songs-view {
+  position: relative;
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: clamp(16px, 2.5vw, 32px) max(5vw, 16px) 48px;
+}
+.songs-view { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
+.songs-view .song-now { grid-column: 1 / -1; }
+.songs-view .song-card { margin-top: 0; }
+
+/* Inspector: jump menu, freeze state and review colours. */
+.lens-jump { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; padding-top: 2px; }
+.lens-jump a {
+  color: var(--ink);
+  text-decoration: none;
+  font-size: 13px;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+.lens-jump a:hover { border-color: #cbb2f5; background: rgba(203, 178, 245, 0.1); }
+.lens-jump a:focus-visible { outline: 2px solid #e1c9ff; outline-offset: 2px; }
+.lens-group { scroll-margin-top: 260px; }
+.lens-group-count { color: var(--mute); font: 500 12px var(--font-sans); margin-left: 6px; }
+.lens-freeze-state[data-frozen="true"] { color: #92e3bb; font-weight: 600; }
+.lens-badge[data-status="unverified"] { color: #ffc98a; }
+.lens-button[data-verdict="correct"][aria-pressed="true"] { background: #92e3bb; color: #0e2318; }
+.lens-button[data-verdict="wrong"][aria-pressed="true"] { background: #ffb5a5; color: #2b0f0a; }
+.lens-button[data-verdict="unsure"][aria-pressed="true"] { background: #ffe39a; color: #2a2108; }
+.lens-export:not(:disabled) { background: #daccf5; color: #1b1428; font-weight: 600; }
+.lens-review-hint { line-height: 1.6; }
+
+@media (max-width: 960px) {
+  .top { grid-template-columns: minmax(0, 1fr) auto; }
+  .tabs { grid-column: 1 / -1; grid-row: 2; }
+  .tabs [role="tablist"] { width: 100%; }
+  .tabs [role="tab"] { flex: 1; justify-content: center; padding: 0 10px; }
+}
+@media (max-width: 720px) {
+  .songs-view { grid-template-columns: minmax(0, 1fr); }
+  .source-status { margin-left: 0; flex-basis: 100%; }
+  .lab-link { display: none; }
+  .lens-group { scroll-margin-top: 16px; }
 }

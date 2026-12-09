@@ -1,4 +1,5 @@
 // Browser side of song identification and metadata lookups.
+import { t } from '../ui/i18n/index.js';
 import { SONG_ID } from './schedule.js';
 import { encodeWav } from './wav.js';
 
@@ -32,12 +33,12 @@ export async function identifySamples(samples, sampleRate, fetchImpl = fetch) {
   try {
     response = await fetchImpl('/api/identify', { method: 'POST', headers: { 'Content-Type': 'audio/wav' }, body: encodeWav(samples, sampleRate) });
   } catch {
-    return { status: 'error', error: { code: 'offline', message: 'Couldn’t reach the identification service. Are you online?' } };
+    return { status: 'error', error: { code: 'offline', message: t('error.offline') } };
   }
   try {
     return await response.json();
   } catch {
-    return { status: 'error', error: { code: response.status, message: `Identification failed (HTTP ${response.status}).` } };
+    return { status: 'error', error: { code: response.status, message: t('error.http', { status: response.status }) } };
   }
 }
 

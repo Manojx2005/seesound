@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { t } from '../ui/i18n/index.js';
 import { decodeFile } from '../audio/decode.js';
 import { LANDMARK_RATE } from '../library/landmark.js';
 import { DEFAULT_ONLINE, fetchOnlineConfig, identifySamples } from '../song/api.js';
@@ -105,7 +106,7 @@ export function useSongId({ getClip, isListening, sessionKey, library, file = nu
         const hit = { song: result.song, source: SOURCES.acoustid, identifiedAt: Date.now(), clipStartedAt: Date.now(), getPosition: () => player?.currentTime ?? null };
         showMatch(hit, requestId);
       } else if (result.status === 'error') setState((s) => ({ ...s, error: result.error }));
-    })().catch((error) => { if (!cancelled) setState((s) => ({ ...s, error: { message: `AcoustID lookup failed: ${error.message}` } })); });
+    })().catch((error) => { if (!cancelled) setState((s) => ({ ...s, error: { message: t('error.acoustid', { message: error.message }) } })); });
     return () => { cancelled = true; };
   }, [file, player, showMatch]);
 
@@ -114,7 +115,7 @@ export function useSongId({ getClip, isListening, sessionKey, library, file = nu
     const { clipSeconds, clipRate } = online;
     const clip = getClip(clipSeconds, clipRate);
     if (!clip) {
-      setState((s) => ({ ...s, error: { message: `Listen for at least ${clipSeconds} seconds first.` } }));
+      setState((s) => ({ ...s, error: { message: t('error.listenFirst', { seconds: clipSeconds }) } }));
       return;
     }
     const requestId = ++requestRef.current;
@@ -141,7 +142,7 @@ export function useSongId({ getClip, isListening, sessionKey, library, file = nu
       setState((s) => ({ ...s, status: 'no-match', candidate: null, noMatchStreak: s.noMatchStreak + 1, match: ended ? null : s.match, lyrics: ended ? null : s.lyrics }));
     } else {
       const code = result.error?.code;
-      setState((s) => ({ ...s, status: 'error', error: result.error ?? { message: 'Identification failed.' }, isBlocked: s.isBlocked || BLOCKING_CODES.has(code) }));
+      setState((s) => ({ ...s, status: 'error', error: result.error ?? { message: t('error.identifyFailed') }, isBlocked: s.isBlocked || BLOCKING_CODES.has(code) }));
     }
   }, [getClip, showMatch, online]);
 

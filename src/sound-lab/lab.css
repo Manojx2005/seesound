@@ -1,9 +1,9 @@
 .lab-back { color: var(--ink); text-decoration: none; }
 .lab-layout { margin: 0 auto; width: min(94%, 1348px); padding: 24px 0 40px; }
-.lab-layout h1 { font: clamp(38px, 5vw, 64px)/1 "Instrument Serif", serif; margin: 0 0 20px; }
+.lab-layout h1 { font: clamp(38px, 5vw, 64px)/1 var(--font-serif); margin: 0 0 20px; }
 .lab-tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: start; margin-bottom: 14px; }
 .lab-card { padding: 16px; font-size: 14px; }
-.lab-card h2 { font: 25px "Instrument Serif", serif; margin: 0 0 8px; }
+.lab-card h2 { font: 25px var(--font-serif); margin: 0 0 8px; }
 .lab-card p { margin: 6px 0 10px; color: var(--mute); }
 .lab-card .lab-inline-status { margin: 5px 0 0; }
 .lab-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -16,3 +16,6 @@
 
 @media (max-width: 950px) { .lab-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 650px) { .lab-tools { grid-template-columns: minmax(0, 1fr); } }
+.lab-guide { margin-bottom: 12px; }
+.lab-guide ol { margin: 0; padding-left: 1.4em; display: grid; gap: 4px; color: var(--ink); }
+.lab-guide li::marker { color: #cbb2f5; font-weight: 600; }

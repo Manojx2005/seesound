@@ -1,9 +1,10 @@
 import { useCallback, useState } from 'react';
 import { harmonyColor } from '../harmony/colors.js';
 import { BEAT_HISTORY } from '../harmony/state.js';
+import { t, useLang } from '../ui/i18n/index.js';
+import { keyLabel } from '../ui/i18n/terms.js';
 
 const MAX_FLASH_MS = 400; // a flash fades within this, or within 80 % of a beat at fast tempos
-const NO_CHORD = 'no clear chord';
 const FLASH_KEY = 'seesound.beatFlash';
 
 const flashMs = (bpm) => Math.round(Math.min(MAX_FLASH_MS, bpm ? (0.8 * 60000) / bpm : MAX_FLASH_MS));
@@ -45,14 +46,14 @@ function Fact({ label, value, color = null }) {
 function BeatStrip({ beats }) {
   const slots = [...new Array(Math.max(0, BEAT_HISTORY - beats.length)).fill(null), ...beats.slice(-BEAT_HISTORY)];
   return (
-    <ol className="beat-strip" aria-label="Colours of the last beats">
+    <ol className="beat-strip" aria-label={t('harmony.beatStrip')}>
       {slots.map((beat, i) => {
         const isNewest = i === slots.length - 1;
         return (
           <li key={i}>
             {beat && (
               <span key={isNewest ? beat.id : 'cell'} className={`beat-cell${isNewest ? ' is-new' : ''}`} style={{ '--c': beat.color ?? 'transparent' }}>
-                <span className="sr-only">{beat.chord?.isClear ? beat.chord.label : NO_CHORD}</span>
+                <span className="sr-only">{beat.chord?.isClear ? beat.chord.label : t('harmony.noChord')}</span>
               </span>
             )}
           </li>
@@ -63,27 +64,28 @@ function BeatStrip({ beats }) {
 }
 
 function noteText(beats, isListening) {
-  if (beats.length > 0) return 'Beats take their chord’s colour; minor is darker.';
-  return isListening ? 'Listening for a steady beat…' : 'Start listening to see the key, chords and beat as colours.';
+  if (beats.length > 0) return t('harmony.noteBeats');
+  return isListening ? t('harmony.noteListening') : t('harmony.noteIdle');
 }
 
 /** Key, current chord, tempo, a strip with the colour of each recent beat, and the flash switch. */
 export function HarmonyCard({ harmony, isListening, isFlashOn = true, onFlashChange = () => {} }) {
+  useLang();
   const { key, chord, bpm, beats } = harmony;
   const clearChord = chord?.isClear ? chord : null;
   return (
-    <section className="harmony" aria-label="Key, chord and beat">
-      <h2 className="list-title">Key, chord and beat</h2>
+    <section className="harmony" aria-label={t('harmony.title')}>
+      <h2 className="list-title">{t('harmony.title')}</h2>
       <dl className="harmony-facts">
-        <Fact label="Key" value={key?.label} color={key ? harmonyColor(key.tonic, key.mode) : null} />
-        <Fact label="Chord" value={clearChord?.label} color={clearChord ? harmonyColor(clearChord.root, clearChord.quality) : null} />
-        <Fact label="Tempo" value={bpm ? `${Math.round(bpm)} BPM` : null} />
+        <Fact label={t('harmony.key')} value={keyLabel(key?.label)} color={key ? harmonyColor(key.tonic, key.mode) : null} />
+        <Fact label={t('harmony.chord')} value={clearChord?.label} color={clearChord ? harmonyColor(clearChord.root, clearChord.quality) : null} />
+        <Fact label={t('harmony.tempo')} value={bpm ? `${Math.round(bpm)} BPM` : null} />
       </dl>
       <BeatStrip beats={beats} />
       <p className="harmony-note">{noteText(beats, isListening)}</p>
       <label className="toggle">
         <input type="checkbox" checked={isFlashOn} onChange={(event) => onFlashChange(event.target.checked)} />
-        <span>Flash the screen on each beat</span>
+        <span>{t('harmony.flash')}</span>
       </label>
     </section>
   );

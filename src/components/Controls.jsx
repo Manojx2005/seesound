@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { t, useLang } from '../ui/i18n/index.js';
 
 /** Mounts the engine's <audio> element (it is created outside React because Web Audio wires it up). */
 function Player({ element }) {
@@ -15,9 +16,9 @@ function Player({ element }) {
 function MicPicker({ inputs, inputId, onChooseInput }) {
   return (
     <label className="mic-select">
-      <span>Microphone</span>
+      <span>{t('controls.micLabel')}</span>
       <select value={inputId ?? ''} onChange={(event) => onChooseInput(event.target.value)}>
-        <option value="">System default</option>
+        <option value="">{t('controls.micDefault')}</option>
         {inputs.map((input) => <option key={input.id} value={input.id}>{input.label}</option>)}
       </select>
     </label>
@@ -25,6 +26,7 @@ function MicPicker({ inputs, inputId, onChooseInput }) {
 }
 
 export function Controls({ isReady, isActive, player, inputs = [], inputId = null, onChooseInput = () => {}, onMicrophone, onFile, onStop }) {
+  useLang();
   const handleFile = (event) => {
     const [file] = event.target.files;
     event.target.value = ''; // let the same file be picked again
@@ -35,13 +37,13 @@ export function Controls({ isReady, isActive, player, inputs = [], inputId = nul
     <>
       <div className="controls">
         <button className="btn primary" type="button" disabled={!isReady} onClick={onMicrophone}>
-          Listen with microphone
+          {t('controls.mic')}
         </button>
         <label className="btn file" aria-disabled={!isReady}>
-          Analyse an audio file
+          {t('controls.file')}
           <input type="file" accept="audio/*" disabled={!isReady} onChange={handleFile} />
         </label>
-        {isActive && <button className="btn ghost" type="button" onClick={onStop}>Stop</button>}
+        {isActive && <button className="btn ghost" type="button" onClick={onStop}>{t('controls.stop')}</button>}
       </div>
       {inputs.length > 0 && <MicPicker inputs={inputs} inputId={inputId} onChooseInput={onChooseInput} />}
       <Player element={player} />

@@ -8,28 +8,50 @@ import { DeepNote, GenreList, Meters } from './components/Scores.jsx';
 import { Lyrics, SongCard, SongControls } from './components/SongCard.jsx';
 import { Stage } from './components/Stage.jsx';
 import { SoundInspector } from './components/inspector/SoundInspector.jsx';
+import { AppHeader } from './components/nav/AppHeader.jsx';
+import { useHashTab } from './components/nav/useHashTab.js';
 import { useGenreListener } from './hooks/useGenreListener.js';
 import { useSoundLens } from './hooks/useSoundLens.js';
 import { useLibrary } from './hooks/useLibrary.js';
 import { useSongId } from './hooks/useSongId.js';
 import { applySong } from './ui/display.js';
+import { statusLine } from './ui/copy.js';
+import { t, useLang } from './ui/i18n/index.js';
+
+const TABS = ['listen', 'details', 'songs'];
+const LIVE = new Set(['listening', 'silent']);
 
 function footText(model, display) {
-  const parts = [`Quick genres: AST (AudioSet)${model.runtime ? ` on ${model.runtime}` : ''}`];
+  const parts = [t('foot.quick', { runtime: model.runtime })];
   if (display?.ms) parts.push(`${Math.round(display.ms)} ms`);
-  if (display?.deepMs) parts.push(`detailed styles: MAEST (Discogs) ${Math.round(display.deepMs)} ms`);
-  parts.push('models run in your browser');
+  if (display?.deepMs) parts.push(t('foot.deep', { ms: Math.round(display.deepMs) }));
+  parts.push(t('foot.local'));
   return parts.join(' · ');
 }
 
+/** Always visible under the header: start/stop audio from any tab, with a one-line status. */
+function SourceBar({ model, session, showStatus, children }) {
+  const status = statusLine(model, session);
+  return (
+    <section className="source-bar" aria-label={t('source.label')}>
+      <div className="source-inner">
+        {children}
+        {showStatus && <p className="source-status status" data-tone={status.tone} role="status">{status.text}</p>}
+      </div>
+    </section>
+  );
+}
+
 export default function App() {
+  useLang();
+  const [tab, setTab] = useHashTab(TABS);
   const lens = useSoundLens();
   const listener = useGenreListener(lens.onChunk);
   const {
     model, deepStatus, styleStatus, session, harmony, level, player, inputs, inputId, chooseInput, startMicrophone, startFile, stop,
   } = listener;
   const isActive = ['starting', 'listening', 'silent'].includes(session.status);
-  const isListening = session.status === 'listening' || session.status === 'silent';
+  const isListening = LIVE.has(session.status);
   const library = useLibrary();
   const [isFlashOn, setFlash] = useBeatFlashSetting();
   const songId = useSongId({
@@ -53,46 +75,69 @@ export default function App() {
     };
   }, [player, lens.finishLive, lens.replayLive]);
 
+  const tabs = [
+    { id: 'listen', label: t('nav.listen') },
+    { id: 'details', label: t('nav.details') },
+    { id: 'songs', label: t('nav.songs'), badge: library.songs.length > 0 ? String(library.songs.length) : null },
+  ];
+
   return (
     <>
       <Aura families={display?.aura} />
       {isListening && isFlashOn && <BeatPulse beat={harmony.beats.at(-1) ?? null} />}
 
-      <header className="top">
-        <div className="brand">SeeSound</div>
-        <div className="phase">Prototype 0 · genre listening</div>
-      </header>
+      <AppHeader tabs={tabs} current={tab} onChange={setTab} labHref={import.meta.env.BASE_URL + 'sound-lab.html'} />
 
-      <main className="layout">
-        <Stage model={model} session={session} shown={display?.headline ?? null}>
-          {match && <SongCard match={match} />}
-          {match && <Lyrics match={match} lyrics={songId.lyrics} color={display?.headline?.color} />}
-        </Stage>
+      <SourceBar model={model} session={session} showStatus={tab !== 'listen'}>
+        <Controls
+          isReady={model.status !== 'error'}
+          isActive={isActive}
+          player={player}
+          inputs={inputs}
+          inputId={inputId}
+          onChooseInput={chooseInput}
+          onMicrophone={() => { lens.stopReference(); startMicrophone(); }}
+          onFile={(file) => { lens.stopReference(); startFile(file); }}
+          onStop={stop}
+        />
+      </SourceBar>
 
-        <aside className="panel" aria-label="Controls and scores">
-          <Controls
-            isReady={model.status !== 'error'}
-            isActive={isActive}
-            player={player}
-            inputs={inputs}
-            inputId={inputId}
-            onChooseInput={chooseInput}
-            onMicrophone={() => { lens.stopReference(); startMicrophone(); }}
-            onFile={(file) => { lens.stopReference(); startFile(file); }}
-            onStop={stop}
-          />
-          <SoundInspector lens={lens} stopLive={stop} />
-          <a className="btn lens-lab-link" href={import.meta.env.BASE_URL + 'sound-lab.html'}>Review lab</a>
-          <Meters level={level} gainDb={display?.gainDb ?? 0} isBoosted={display?.isBoosted ?? false} music={display?.music} />
-          <HarmonyCard harmony={harmony} isListening={isListening} isFlashOn={isFlashOn} onFlashChange={setFlash} />
-          <SongControls songId={songId} isListening={isListening} />
-          <LibraryPanel library={library} />
-          <GenreList rows={display?.rows} isDetailed={display?.hasDeep} />
-          <DeepNote status={deepStatus} />
-          <JapanCard japanese={display?.japanese ?? null} isJapanese={display?.isJapanese ?? false} status={styleStatus} />
-          <p className="foot">{footText(model, display)}</p>
-        </aside>
-      </main>
+      {tab === 'listen' && (
+        <main className="layout" id="view-listen" role="tabpanel" aria-labelledby="tab-listen">
+          <Stage model={model} session={session} shown={display?.headline ?? null}>
+            {match && <SongCard match={match} />}
+            {match && <Lyrics match={match} lyrics={songId.lyrics} color={display?.headline?.color} />}
+          </Stage>
+          <div className="panel-stack">
+            <section className="panel" aria-label={t('meter.input')}>
+              <Meters level={level} gainDb={display?.gainDb ?? 0} isBoosted={display?.isBoosted ?? false} music={display?.music} />
+              <HarmonyCard harmony={harmony} isListening={isListening} isFlashOn={isFlashOn} onFlashChange={setFlash} />
+            </section>
+            <section className="panel" aria-label={display?.hasDeep ? t('genres.titleStyles') : t('genres.title')}>
+              <GenreList rows={display?.rows} isDetailed={display?.hasDeep} />
+              <DeepNote status={deepStatus} />
+            </section>
+            <section className="panel">
+              <JapanCard japanese={display?.japanese ?? null} isJapanese={display?.isJapanese ?? false} status={styleStatus} />
+            </section>
+            <p className="foot">{footText(model, display)}</p>
+          </div>
+        </main>
+      )}
+
+      {tab === 'details' && (
+        <main className="details-view" id="view-details" role="tabpanel" aria-labelledby="tab-details">
+          <SoundInspector inline startReviewing={false} lens={lens} stopLive={stop} />
+        </main>
+      )}
+
+      {tab === 'songs' && (
+        <main className="songs-view" id="view-songs" role="tabpanel" aria-labelledby="tab-songs">
+          {match && <section className="panel song-now"><SongCard match={match} /></section>}
+          <section className="panel"><SongControls songId={songId} isListening={isListening} /></section>
+          <section className="panel"><LibraryPanel library={library} /></section>
+        </main>
+      )}
     </>
   );
 }

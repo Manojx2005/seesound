@@ -24,6 +24,7 @@ export default defineConfig(({ mode }) => {
     test: {
       environment: 'node',
       include: ['tests/**/*.test.{js,jsx}'],
+      setupFiles: ['tests/setup.js'],
       coverage: {
         provider: 'v8',
         include: ['server/**', 'scripts/lib/**', 'src/genre/**', 'src/ui/**', 'src/song/**', 'src/components/**', 'src/audio/resample.js', 'src/audio/ringBuffer.js', 'src/sound/**', 'src/sound-lab/**'],

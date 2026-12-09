@@ -2,10 +2,13 @@ import { useMemo, useState } from 'react';
 import { ROLES } from '../sound/review.js';
 import { parameterById } from '../sound/registry.js';
 import { addReviews, parseReview, reviewAgreement } from './reports.js';
+import { t, useLang } from '../ui/i18n/index.js';
+import { paramLabel } from '../ui/i18n/params.js';
 
 const asPercent = (value) => value === null ? '—' : Math.round(value * 100) + '%';
 
 export function ReviewArchive({ reviews, onImport }) {
+  useLang();
   const [role, setRole] = useState('');
   const [message, setMessage] = useState('');
   const agreement = useMemo(() => reviewAgreement(reviews), [reviews]);
@@ -20,29 +23,30 @@ export function ReviewArchive({ reviews, onImport }) {
     onImport(accepted);
     const rejected = files.length - accepted.length;
     const unique = addReviews([], accepted).length;
-    setMessage(rejected ? unique + ' valid review file(s) read. ' + rejected + ' file(s) contained invalid data.'
-      : unique + ' review file(s) read.');
+    setMessage(rejected ? t('archive.partial', { count: unique, rejected }) : t('archive.read', { count: unique }));
   }
 
   return <section className="panel lab-card" aria-labelledby="lab-archive-heading">
-    <h2 id="lab-archive-heading">Review agreement</h2>
+    <h2 id="lab-archive-heading">{t('archive.title')}</h2>
     <div className="lab-actions">
-      <label className="btn file">Import review JSON
-        <input aria-label="Import review JSON" type="file" multiple accept=".json,application/json" onChange={read} />
+      <label className="btn file">{t('archive.import')}
+        <input aria-label={t('archive.import')} type="file" multiple accept=".json,application/json" onChange={read} />
       </label>
-      {reviews.length > 0 && <label>Reviewer role <select aria-label="Filter imported reviews by role" value={role}
+      {reviews.length > 0 && <label>{t('lens.role')} <select aria-label={t('archive.filter')} value={role}
         onChange={(event) => setRole(event.target.value)}>
-        <option value="">All roles</option>
-        {Object.keys(agreement.roles).map((option) => <option key={option} value={option}>{ROLES[option]}</option>)}
+        <option value="">{t('archive.allRoles')}</option>
+        {Object.keys(agreement.roles).filter((option) => Object.hasOwn(ROLES, option))
+          .map((option) => <option key={option} value={option}>{t('role.' + option)}</option>)}
       </select></label>}
     </div>
     {message && <p role="status" className="lab-inline-status">{message}</p>}
     {selected?.sessions > 0 && <>
-      <p>{asPercent(selected.agreement)} agreement across {selected.sessions} review session(s).</p>
+      <p>{t('archive.agreement', { percent: asPercent(selected.agreement), count: selected.sessions })}</p>
       <div className="lab-table-wrap"><table>
-        <thead><tr><th scope="col">Parameter</th><th scope="col">Agreement</th><th scope="col">Correct</th><th scope="col">Wrong</th><th scope="col">Not sure</th></tr></thead>
+        <thead><tr><th scope="col">{t('archive.parameter')}</th><th scope="col">{t('archive.agreementCol')}</th><th scope="col">{t('verdict.correct')}</th>
+          <th scope="col">{t('verdict.wrong')}</th><th scope="col">{t('verdict.unsure')}</th></tr></thead>
         <tbody>{Object.entries(selected.parameters).map(([id, counts]) => <tr key={id}>
-          <th scope="row">{parameterById(id)?.label ?? id}</th><td>{asPercent(counts.agreement)}</td><td>{counts.correct}</td>
+          <th scope="row">{paramLabel(parameterById(id), id)}</th><td>{asPercent(counts.agreement)}</td><td>{counts.correct}</td>
           <td>{counts.wrong}</td><td>{counts.unsure}</td>
         </tr>)}</tbody>
       </table></div>

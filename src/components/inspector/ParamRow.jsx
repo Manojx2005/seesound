@@ -2,6 +2,9 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { PITCH_NAMES } from '../../harmony/chroma.js';
 import { VERDICTS, sameReviewRow } from '../../sound/review.js';
 import { referenceComparison } from '../../sound/references.js';
+import { t, useLang } from '../../ui/i18n/index.js';
+import { paramText } from '../../ui/i18n/params.js';
+import { keyLabel, visualWord } from '../../ui/i18n/terms.js';
 
 const EMPTY = [];
 const emptySnapshot = () => EMPTY;
@@ -14,21 +17,20 @@ let observer;
 
 export function formatReading(raw, unit, kind) {
   if (raw === null || raw === undefined) return '—';
-  if (kind === 'events') return raw.length ? raw.map(({ name }) => name.letter + ' / ' + name.fixedDo).join(' · ') : 'No notes';
+  if (kind === 'events') return raw.length ? raw.map(({ name }) => name.letter + ' / ' + name.fixedDo).join(' · ') : t('reading.noNotes');
   if (Array.isArray(raw)) return raw.map((value, pc) => PITCH_NAMES[pc] + ' ' + percent(value)).join(' · ');
   if (typeof raw === 'number') return fmt(raw) + (unit ? ' ' + unit : '');
   if ('bpm' in raw) {
     const alternatives = (raw.alternatives ?? []).map(({ bpm }) => Math.round(bpm)).join(' / ');
-    return fmt(raw.bpm) + ' ' + unit + (alternatives ? ' · alternative ' + alternatives + ' BPM' : '');
+    return fmt(raw.bpm) + ' ' + unit + (alternatives ? t('reading.alternative', { list: alternatives }) : '');
   }
-  if ('hnr' in raw) return fmt(raw.hnr) + ' ' + unit + ' · ' + percent(raw.fraction) + ' harmonic energy';
+  if ('hnr' in raw) return fmt(raw.hnr) + ' ' + unit + ' · ' + t('reading.harmonicEnergy', { percent: percent(raw.fraction) });
   if ('tristimulus' in raw) {
-    const name = raw.count === 1 ? 'harmonic' : 'harmonics';
-    return raw.count + ' ' + name + ' · T1/T2/T3 ' + raw.tristimulus.map(percent).join(' / ');
+    return t('reading.harmonics', { count: raw.count }) + ' · T1/T2/T3 ' + raw.tristimulus.map(percent).join(' / ');
   }
-  if ('rise' in raw) return raw.rise > 0 ? '+' + fmt(raw.rise) + ' ' + unit : 'No accent';
+  if ('rise' in raw) return raw.rise > 0 ? '+' + fmt(raw.rise) + ' ' + unit : t('reading.noAccent');
   if ('time' in raw) return fmt(raw.time) + ' ' + unit;
-  return raw.label ?? raw.top ?? 'Unclear';
+  return keyLabel(raw.label) ?? raw.top ?? t('reading.unclear');
 }
 
 function Sparkline({ history, id, plot }) {
@@ -39,7 +41,7 @@ function Sparkline({ history, id, plot }) {
     return y === null ? null : [Math.max(0, (frame.t - end + 10000) / 100), 24 * (1 - y)];
   });
   const path = points.map((point, i) => point ? (points[i - 1] ? 'L' : 'M') + point.join(',') : '').join(' ');
-  return <svg className="lens-spark" viewBox="0 0 100 24" role="img" aria-label="Last 10 seconds">
+  return <svg className="lens-spark" viewBox="0 0 100 24" role="img" aria-label={t('row.spark')}>
     <path d={path} fill="none" stroke="currentColor" vectorEffect="non-scaling-stroke" />
   </svg>;
 }
@@ -64,20 +66,24 @@ export function useInView(ref) {
 
 function RowReview({ label, row, saved, onRecord }) {
   return <div className="lens-verdict">
-    {Object.entries(VERDICTS).map(([verdict, text]) => (
-      <button className="lens-button" key={verdict} type="button" aria-pressed={saved?.verdict === verdict}
-        aria-label={label + ' — ' + text} onClick={() => onRecord({ ...row, verdict })}>{text}</button>
-    ))}
+    {Object.keys(VERDICTS).map((verdict) => {
+      const text = t('verdict.' + verdict);
+      return <button className="lens-button" key={verdict} type="button" aria-pressed={saved?.verdict === verdict}
+        data-verdict={verdict} aria-label={t('row.verdictLabel', { label, verdict: text })}
+        onClick={() => onRecord({ ...row, verdict })}>{text}</button>;
+    })}
     {saved && <div className="lens-review-fields">
-      <label>Correction <input aria-label={label + ' correction'} value={saved.correction ?? ''}
+      <label>{t('row.correction')} <input aria-label={t('row.correctionLabel', { label })} value={saved.correction ?? ''}
         onChange={(event) => onRecord({ ...saved, correction: event.target.value })} /></label>
-      <label>Comment <input aria-label={label + ' comment'} value={saved.comment ?? ''}
+      <label>{t('row.comment')} <input aria-label={t('row.commentLabel', { label })} value={saved.comment ?? ''}
         onChange={(event) => onRecord({ ...saved, comment: event.target.value })} /></label>
     </div>}
   </div>;
 }
 
 export function ParamRow({ param, store, frozen, reviewing, verdicts, onRecord }) {
+  useLang();
+  const text = paramText(param);
   const ref = useRef(null);
   const visible = useInView(ref);
   const live = useSyncExternalStore(visible && !frozen ? store.subscribe : ignore, visible && !frozen ? store.snapshot : emptySnapshot);
@@ -94,28 +100,30 @@ export function ParamRow({ param, store, frozen, reviewing, verdicts, onRecord }
   const comparison = expected ? referenceComparison(snapshot.clip, param.id, sample?.raw, snapshot.elapsed) : null;
   return <li className="lens-row" ref={ref}>
     <div className="lens-row-heading">
-      <strong title={param.explain}>{param.label}</strong>
-      <span className="lens-badge">{[param.verification.status, param.verification.checks[0]].filter(Boolean).join(' · ')}</span>
+      <strong title={text.explain}>{text.label}</strong>
+      <span className="lens-badge" data-status={param.verification.status}>
+        {[t('verification.' + param.verification.status), param.verification.checks[0]].filter(Boolean).join(' · ')}
+      </span>
     </div>
     <div className="lens-reading">
       <span>{formatReading(sample?.raw, param.unit, param.kind)}</span>
-      <span className="lens-confidence">{sample?.raw != null ? percent(sample.conf) + ' confidence' : '— confidence'}</span>
+      <span className="lens-confidence">{sample?.raw != null ? t('row.confidence', { percent: percent(sample.conf) }) : t('row.noConfidence')}</span>
     </div>
-    {expected && <div className="lens-expected">Expected {expected}
+    {expected && <div className="lens-expected">{t('row.expected', { value: expected })}
       {comparison !== null && <span className="lens-reference-result" data-matches={comparison}>
-        {comparison ? '✓ Matches' : '✗ Differs'}
+        {comparison ? t('row.matches') : t('row.differs')}
       </span>}
     </div>}
     <div className="lens-trends">
-      <meter min="0" max="1" value={value ?? 0} aria-label={param.label + ' normalised level'} />
+      <meter min="0" max="1" value={value ?? 0} aria-label={t('row.normalised', { label: text.label })} />
       <Sparkline history={visible ? history : EMPTY} id={param.id} plot={param.plot} />
     </div>
     <details className="lens-help">
-      <summary aria-label={'About ' + param.label}>?</summary>
-      <p>{param.explain}</p>
-      <p>{param.method}</p>
-      <p>Research links this to {param.visual.join(', ')}. {param.research.join(', ')}.</p>
+      <summary aria-label={t('row.about', { label: text.label })}>?</summary>
+      <p>{text.explain}</p>
+      <p>{text.method}</p>
+      <p>{t('row.research', { visual: param.visual.map(visualWord).join(', '), research: param.research.join(', ') })}</p>
     </details>
-    {reviewing && row && <RowReview label={param.label} row={row} saved={saved} onRecord={(entry) => onRecord(entry, history)} />}
+    {reviewing && row && <RowReview label={text.label} row={row} saved={saved} onRecord={(entry) => onRecord(entry, history)} />}
   </li>;
 }

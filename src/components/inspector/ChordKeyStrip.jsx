@@ -1,6 +1,8 @@
 import { useRef, useSyncExternalStore } from 'react';
 import { harmonyColor } from '../../harmony/colors.js';
 import { useInView } from './ParamRow.jsx';
+import { t, useLang } from '../../ui/i18n/index.js';
+import { keyLabel } from '../../ui/i18n/terms.js';
 
 const EMPTY = [];
 const getEmpty = () => EMPTY;
@@ -24,6 +26,7 @@ export function chordsByBeat(history) {
 }
 
 export function ChordKeyStrip({ store, frozen }) {
+  useLang();
   const ref = useRef(null);
   const visible = useInView(ref);
   const live = useSyncExternalStore(visible && !frozen ? store.subscribe : ignore, visible && !frozen ? store.snapshot : getEmpty);
@@ -33,20 +36,20 @@ export function ChordKeyStrip({ store, frozen }) {
   const clarity = params?.['harmony.keyClarity'].raw;
   const chord = params?.['harmony.chord'].raw;
   const strip = chordsByBeat(history);
-  return <section className="lens-harmony-strip" aria-label="Chord and key history" ref={ref}>
+  return <section className="lens-harmony-strip" aria-label={t('strip.label')} ref={ref}>
     <dl className="lens-harmony-now">
-      <div><dt>Now</dt><dd>{chord?.label ?? '—'}</dd></div>
-      <div><dt>Key</dt><dd>{key?.label ?? '—'}</dd></div>
-      <div><dt>Clarity</dt><dd>{clarity != null ? Math.round(clarity * 100) + '%' : '—'}</dd></div>
+      <div><dt>{t('strip.now')}</dt><dd>{chord?.label ?? '—'}</dd></div>
+      <div><dt>{t('strip.key')}</dt><dd>{keyLabel(key?.label) ?? '—'}</dd></div>
+      <div><dt>{t('strip.clarity')}</dt><dd>{clarity != null ? Math.round(clarity * 100) + '%' : '—'}</dd></div>
     </dl>
-    {strip.length ? <ol className="lens-chord-beats" aria-label="Recent chords by beat">
+    {strip.length ? <ol className="lens-chord-beats" aria-label={t('strip.beats')}>
       {strip.map(({ beat, chord: onBeat }) => {
         const color = onBeat && harmonyColor(onBeat.root, MINOR_SHAPES.has(onBeat.quality) ? 'minor' : 'major');
         return <li key={beat} style={color ? { '--beat-accent': color } : undefined}
-          aria-label={beat.toFixed(2) + ' seconds, ' + (onBeat?.label ?? 'no chord')}>
+          aria-label={t('strip.beatAria', { seconds: beat.toFixed(2), chord: onBeat?.label ?? t('strip.noChord') })}>
           {onBeat?.label ?? '—'}
         </li>;
       })}
-    </ol> : <p className="lens-beats-empty">Chord history appears once a beat is detected.</p>}
+    </ol> : <p className="lens-beats-empty">{t('strip.empty')}</p>}
   </section>;
 }

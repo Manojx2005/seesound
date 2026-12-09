@@ -1,10 +1,11 @@
 import { useRef, useState, useSyncExternalStore } from 'react';
 import { useInView } from './ParamRow.jsx';
+import { t, useLang } from '../../ui/i18n/index.js';
 
 const EMPTY = [];
 const getEmpty = () => EMPTY;
 const ignore = () => () => {};
-const MODES = { both: 'Letters + ドレミ', letter: 'Letters', fixedDo: 'ドレミ', fixedDoLatin: 'Do Re Mi', movableDo: 'Movable do' };
+const MODES = ['both', 'letter', 'fixedDo', 'fixedDoLatin', 'movableDo'];
 const HISTORY_MS = 10000;
 const relative = (timestamp, end) => Math.max(0, Math.min(100, 100 + (timestamp - end) / (HISTORY_MS / 100)));
 
@@ -19,6 +20,7 @@ function plottedNotes(snapshot, end) {
 }
 
 export function NoteRoll({ store, frozen }) {
+  useLang();
   const [mode, setMode] = useState('both');
   const ref = useRef(null);
   const shown = useInView(ref);
@@ -29,16 +31,16 @@ export function NoteRoll({ store, frozen }) {
   const lanes = [...new Set(notes.map(({ midi }) => midi))].sort((a, b) => b - a);
   const timelineNotes = notes.slice(-100);
   const source = snapshot?.noteSource;
-  const title = source === 'basic-pitch' ? 'Basic Pitch' : source === 'spectral' ? 'Spectral estimate' : 'Waiting for note analysis';
-  return <section className="lens-note-roll" aria-label="Note roll" ref={ref}>
+  const title = t(source === 'basic-pitch' ? 'notes.basicPitch' : source === 'spectral' ? 'notes.spectral' : 'notes.waiting');
+  return <section className="lens-note-roll" aria-label={t('notes.roll')} ref={ref}>
     <div className="lens-roll-controls">
       <span>{title}</span>
-      <label>Note labels <select value={mode} onChange={(event) => setMode(event.target.value)}>
-        {Object.entries(MODES).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+      <label>{t('notes.labels')} <select value={mode} onChange={(event) => setMode(event.target.value)}>
+        {MODES.map((id) => <option key={id} value={id}>{t('notes.' + id)}</option>)}
       </select></label>
     </div>
     {lanes.length > 0 ? (
-      <div className="lens-roll-chart" role="img" aria-label={'Ten-second note roll. ' + timelineNotes.map((note) => nameOf(note, mode)).join(', ')}>
+      <div className="lens-roll-chart" role="img" aria-label={t('notes.rollAria', { names: timelineNotes.map((note) => nameOf(note, mode)).join(', ') })}>
         {lanes.map((midi) => <div key={midi} className="lens-roll-lane">
           {timelineNotes.filter((note) => note.midi === midi).map((note) => {
             const left = relative(note.t0, end);
@@ -49,7 +51,7 @@ export function NoteRoll({ store, frozen }) {
           })}
         </div>)}
       </div>
-    ) : <p className="lens-roll-empty">No notes in the last 10 seconds.</p>}
-    <div className="lens-roll-axis" aria-hidden="true"><span>−10 s</span><span>−5 s</span><span>{frozen ? 'Marked moment' : 'Latest audio'}</span></div>
+    ) : <p className="lens-roll-empty">{t('notes.empty')}</p>}
+    <div className="lens-roll-axis" aria-hidden="true"><span>{t('notes.axis10')}</span><span>{t('notes.axis5')}</span><span>{frozen ? t('notes.marked') : t('notes.latest')}</span></div>
   </section>;
 }

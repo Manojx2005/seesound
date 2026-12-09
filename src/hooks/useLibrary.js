@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { t } from '../ui/i18n/index.js';
 import { decodeFile } from '../audio/decode.js';
 import { LANDMARK_RATE, parseSongFileName } from '../library/landmark.js';
 
@@ -33,7 +34,7 @@ export function useLibrary() {
         pending.delete(data.requestId);
       }
     };
-    worker.onerror = (event) => setError(`The song library stopped working: ${event.message}`);
+    worker.onerror = (event) => setError(t('error.libraryCrashed', { message: event.message }));
     worker.postMessage({ type: 'init' });
     return () => {
       worker.terminate();
@@ -54,7 +55,7 @@ export function useLibrary() {
         workerRef.current.postMessage({ type: 'add', id, title, artist, samples, sampleRate }, [samples.buffer]);
       } catch (decodeError) {
         setAdding((list) => list.filter((item) => item.id !== id));
-        setError(`Couldn’t add “${title}”: ${decodeError.message}`);
+        setError(t('error.addSong', { title, message: decodeError.message }));
       }
     }
   }, []);

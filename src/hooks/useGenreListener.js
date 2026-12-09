@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { t } from '../ui/i18n/index.js';
 import { createAudioEngine } from '../audio/audioEngine.js';
 import { normalizeLoudness, toDbfs } from '../audio/loudness.js';
 import { createRingBuffer } from '../audio/ringBuffer.js';
@@ -153,7 +154,7 @@ export function useGenreListener(onChunk) {
         else setSession((s) => ({ ...s, status: 'error', error: data.message }));
       }
     };
-    fast.onerror = (event) => setModel((m) => ({ ...m, status: 'error', error: `The model worker crashed: ${event.message}` }));
+    fast.onerror = (event) => setModel((m) => ({ ...m, status: 'error', error: t('error.workerCrashed', { message: event.message }) }));
 
     deep.onmessage = ({ data }) => {
       if (data.type === 'progress') setDeepStatus((d) => ({ ...d, loaded: data.loaded, total: data.total }));
@@ -287,8 +288,8 @@ export function useGenreListener(onChunk) {
     } catch (error) {
       state.active = false;
       const message = error.name === 'NotAllowedError'
-        ? 'Microphone access was blocked. Allow it in the address bar and try again.'
-        : `Could not start audio: ${error.message}`;
+        ? t('error.micBlocked')
+        : t('error.startAudio', { message: error.message });
       setSession({ status: 'error', source, error: message });
     }
   }, [ensureEngine]);
@@ -310,13 +311,13 @@ export function useGenreListener(onChunk) {
     if (live.current.active && session.source === 'microphone') {
       live.current.engine.useMicrophone(id || null)
         .then(resetRun)
-        .catch((error) => setSession((s) => ({ ...s, status: 'error', error: `Could not switch microphone: ${error.message}` })));
+        .catch((error) => setSession((s) => ({ ...s, status: 'error', error: t('error.switchMic', { message: error.message }) })));
     }
   }, [session.source, setInputId]);
 
   const startFile = useCallback((file) => {
     if (!file.type.startsWith('audio/') && !file.type.startsWith('video/')) {
-      setSession({ status: 'error', source: null, error: 'That file isn’t audio. Try an MP3, WAV, M4A or OGG file.' });
+      setSession({ status: 'error', source: null, error: t('error.notAudio') });
       return;
     }
     setCurrentFile(file);

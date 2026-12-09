@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { downloadFile } from '../components/inspector/download.js';
 import { createFrameRecorder, sessionCsv, sessionJson } from './recording.js';
+import { t, useLang } from '../ui/i18n/index.js';
 
 export function FrameRecorder({ store, saveFile = downloadFile }) {
+  useLang();
   const recording = useRef(null);
   const detach = useRef(null);
   const [consent, setConsent] = useState(false);
@@ -35,22 +37,22 @@ export function FrameRecorder({ store, saveFile = downloadFile }) {
   }
 
   return <section className="panel lab-card" aria-labelledby="lab-recorder-heading">
-    <h2 id="lab-recorder-heading">Parameter recorder</h2>
-    <p>Record the readings shown in Sound details. The exported file contains values and timestamps.</p>
+    <h2 id="lab-recorder-heading">{t('recorder.title')}</h2>
+    <p>{t('recorder.note')}</p>
     <label className="lab-consent">
       <input type="checkbox" checked={consent} onChange={(event) => {
         setConsent(event.target.checked);
         if (!event.target.checked && active) stop();
       }} />
-      I have consent to record parameter values for this session
+      {t('recorder.consent')}
     </label>
     <div className="lab-actions">
       <button type="button" className="lens-button" disabled={!consent && !active} onClick={active ? stop : start}>
-        {active ? 'Stop recording' : 'Start recording'}
+        {active ? t('recorder.stop') : t('recorder.start')}
       </button>
-      <button type="button" className="lens-button" disabled={!count} onClick={() => save('json')}>Save JSON</button>
-      <button type="button" className="lens-button" disabled={!count} onClick={() => save('csv')}>Save CSV</button>
+      <button type="button" className="lens-button" disabled={!count} onClick={() => save('json')}>{t('recorder.saveJson')}</button>
+      <button type="button" className="lens-button" disabled={!count} onClick={() => save('csv')}>{t('recorder.saveCsv')}</button>
     </div>
-    <p className="lab-inline-status">{active ? 'Recording' : 'Frames recorded'} · {count}</p>
+    <p className="lab-inline-status">{active ? t('recorder.recording') : t('recorder.frames')} · {count}</p>
   </section>;
 }

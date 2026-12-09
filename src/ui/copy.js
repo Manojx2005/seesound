@@ -1,13 +1,15 @@
 // Pure helpers that turn app state into what the screen says and shows.
 import { DEFAULT_LOUDNESS } from '../audio/loudness.js';
 import { displayName } from '../genre/taxonomy.js';
+import { t } from './i18n/index.js';
+import { genreName } from './i18n/terms.js';
 
 const toMb = (bytes) => (bytes / 1e6).toFixed(0);
 const MIN_BYTES_TO_SHOW = 1e6; // small config files arrive first; don't show "0 of 0 MB"
 const ACTIVE = new Set(['listening', 'silent']);
 
 function downloadText(model) {
-  return model.total >= MIN_BYTES_TO_SHOW ? `${toMb(model.loaded)} of ${toMb(model.total)} MB` : null;
+  return model.total >= MIN_BYTES_TO_SHOW ? t('status.mb', { loaded: toMb(model.loaded), total: toMb(model.total) }) : null;
 }
 
 /** The small status line above the headline. tone: 'idle' | 'live' | 'error' */
@@ -16,21 +18,19 @@ export function statusLine(model, session) {
   if (model.status === 'loading') {
     const progress = downloadText(model);
     if (ACTIVE.has(session.status)) {
-      return { text: `Listening. Analysis starts once the model has downloaded${progress ? ` (${progress})` : ''}.`, tone: 'live' };
+      return { text: t('status.listeningDownload', { progress }), tone: 'live' };
     }
-    const text = progress
-      ? `Downloading the listening model… ${progress} (only the first time). You can start listening now.`
-      : 'Loading the listening model… You can start listening now.';
+    const text = progress ? t('status.downloading', { progress }) : t('status.loading');
     return { text, tone: 'idle' };
   }
   switch (session.status) {
-    case 'starting': return { text: 'Starting audio…', tone: 'idle' };
-    case 'listening': return { text: 'Listening', tone: 'live' };
-    case 'silent': return { text: 'Listening… it’s silent right now', tone: 'live' };
-    case 'ended': return { text: 'The file finished playing', tone: 'idle' };
-    case 'stopped': return { text: 'Stopped', tone: 'idle' };
+    case 'starting': return { text: t('status.starting'), tone: 'idle' };
+    case 'listening': return { text: t('status.listening'), tone: 'live' };
+    case 'silent': return { text: t('status.silent'), tone: 'live' };
+    case 'ended': return { text: t('status.ended'), tone: 'idle' };
+    case 'stopped': return { text: t('status.stopped'), tone: 'idle' };
     case 'error': return { text: session.error, tone: 'error' };
-    default: return { text: 'Ready', tone: 'idle' };
+    default: return { text: t('status.ready'), tone: 'idle' };
   }
 }
 
@@ -38,20 +38,20 @@ export function statusLine(model, session) {
 export function headline(summary, session, japan = null) {
   if (!summary) {
     if (session.status === 'listening' || session.status === 'silent') {
-      const what = session.source === 'microphone' ? 'live sound' : `“${session.source}”`;
-      return { title: 'Listening…', subtitle: `Collecting a few seconds of ${what}.`, color: null };
+      const what = session.source === 'microphone' ? t('head.liveSound') : t('quote', { text: session.source });
+      return { title: t('head.listening'), subtitle: t('head.collecting', { what }), color: null };
     }
-    return { title: 'Waiting for sound', subtitle: 'Pick a microphone or an audio file to begin.', color: null };
+    return { title: t('head.waiting'), subtitle: t('head.waitingSub'), color: null };
   }
   if (summary.state === 'no-music') {
-    return { title: 'No music yet', subtitle: 'I can hear sound, but it doesn’t sound like music.', color: null };
+    return { title: t('head.noMusic'), subtitle: t('head.noMusicSub'), color: null };
   }
   if (summary.state === 'unclear') {
-    return { title: 'Hard to tell', subtitle: 'It’s music, but no genre stands out yet.', color: null };
+    return { title: t('head.unclear'), subtitle: t('head.unclearSub'), color: null };
   }
   const names = summary.genres.slice(0, 3).map((g) => displayName(g.label));
-  const parts = japan?.isJapanese && japan.top ? [`Japanese · ${japan.top.label}`, ...names.slice(0, 2)] : names;
-  return { title: summary.topFamily.name, subtitle: parts.join(' · '), color: summary.topFamily.color };
+  const parts = japan?.isJapanese && japan.top ? [t('head.japanese', { style: japan.top.label }), ...names.slice(0, 2)] : names;
+  return { title: genreName(summary.topFamily.name), subtitle: parts.join(' · '), color: summary.topFamily.color };
 }
 
 const METER_FLOOR_DB = -80;
@@ -66,8 +66,8 @@ export function levelReadout(level, gainDb = 0, isBoosted = false, maxGainDb = D
   const fraction = Number.isFinite(db) ? Math.min(1, Math.max(0, (db - METER_FLOOR_DB) / -METER_FLOOR_DB)) : 0;
   const text = Number.isFinite(db) && db > METER_FLOOR_DB ? `${Math.round(db)} dB` : '–';
   let hint = null;
-  if (gainDb >= maxGainDb) hint = 'Very quiet: move the mic closer or turn up its gain.';
-  else if (isBoosted) hint = `Quiet input, boosted +${Math.round(gainDb)} dB for analysis.`;
+  if (gainDb >= maxGainDb) hint = t('level.veryQuiet');
+  else if (isBoosted) hint = t('level.boosted', { db: Math.round(gainDb) });
   return { fraction, text, hint };
 }
 

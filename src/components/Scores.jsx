@@ -1,4 +1,5 @@
 import { levelReadout } from '../ui/copy.js';
+import { t, useLang } from '../ui/i18n/index.js';
 
 const TOP_GENRES_SHOWN = 6;
 const clamp01 = (value) => Math.min(1, Math.max(0, value));
@@ -13,17 +14,18 @@ function Bar({ value, className = '' }) {
 }
 
 export function Meters({ level, gainDb, isBoosted = false, music }) {
+  useLang();
   const input = levelReadout(level, gainDb, isBoosted);
   return (
     <div className="meters">
       <div className="meter">
-        <span>Input level</span>
+        <span>{t('meter.input')}</span>
         <Bar value={input.fraction} />
         <b>{input.text}</b>
       </div>
       <p className="meter-hint" role="status">{input.hint ?? ''}</p>
       <div className="meter">
-        <span>Is it music?</span>
+        <span>{t('meter.music')}</span>
         <Bar value={music ?? 0} className="music" />
         <b>{music === undefined ? '–' : percent(music)}</b>
       </div>
@@ -33,11 +35,12 @@ export function Meters({ level, gainDb, isBoosted = false, music }) {
 
 /** rows: [{ label, name, group, color, score }]; isDetailed = rows come from MAEST's 400 styles. */
 export function GenreList({ rows, isDetailed = false }) {
+  useLang();
   return (
     <>
-      <h2 className="list-title">{isDetailed ? 'Styles heard' : 'Genres heard'}</h2>
+      <h2 className="list-title">{isDetailed ? t('genres.titleStyles') : t('genres.title')}</h2>
       <ol className="genres">
-        {!rows && <li className="empty">Scores appear about 2 seconds after the music starts.</li>}
+        {!rows && <li className="empty">{t('genres.empty')}</li>}
         {rows?.slice(0, TOP_GENRES_SHOWN).map(({ label, name, group, color, score }) => (
           <li key={label} className="genre" style={{ '--c': color }}>
             <span className="genre-name"><i />{name}<small>{group}</small></span>
@@ -52,13 +55,14 @@ export function GenreList({ rows, isDetailed = false }) {
 
 /** One line about the detailed-style model (MAEST) while it downloads or if it fails. */
 export function DeepNote({ status }) {
+  useLang();
   if (status.status === 'ready') return null;
-  let text = 'Detailed styles (MAEST, 400 styles) load after the main model.';
+  let text = t('deep.pending');
   if (status.status === 'loading') {
     text = status.total > 1e6
-      ? `Loading detailed styles (MAEST)… ${(status.loaded / 1e6).toFixed(0)} of ${(status.total / 1e6).toFixed(0)} MB`
-      : 'Loading detailed styles (MAEST)…';
+      ? t('deep.loadingMb', { loaded: (status.loaded / 1e6).toFixed(0), total: (status.total / 1e6).toFixed(0) })
+      : t('deep.loading');
   }
-  if (status.status === 'error') text = 'Detailed styles couldn’t load. The quick genre model still works.';
+  if (status.status === 'error') text = t('deep.error');
   return <p className="empty-note deep-note">{text}</p>;
 }
