@@ -13,8 +13,8 @@ export const METRICS = {
   'rhythm.onsetRate': { label: 'Mean relative rate error', target: 0.1, cost: 'rhythm.onsetRate' },
   'tuning.offsetCents': { label: 'Mean absolute tuning error (cents)', target: 3, cost: 'tuning.offsetCents' },
   'pitch.classes[12]': { label: 'Correct top pitch classes', target: 0.95, higher: true, cost: 'pitch.classes[12]' },
-  'harmony.chord': { label: 'Exact triad accuracy', target: 0.8, higher: true, cost: 'tracker (shared)' },
-  'harmony.key': { label: 'Exact key accuracy on cadences', target: 0.75, higher: true, cost: 'tracker (shared)' },
+  'harmony.chord': { label: 'Exact triad accuracy', target: 0.8, higher: true, cost: 'harmony.chord' },
+  'harmony.key': { label: 'Exact key accuracy on cadences', target: 0.75, higher: true, cost: 'harmony.key' },
   'rhythm.tempo': { label: 'Tempo Acc1 (±4%)', target: 0.75, higher: true, cost: 'tracker (shared)' },
   'rhythm.beat': { label: 'Beat F1 (±70 ms)', target: 0.8, higher: true, cost: 'tracker (shared)' },
 };

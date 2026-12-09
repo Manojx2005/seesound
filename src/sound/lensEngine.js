@@ -7,6 +7,8 @@ import { semanticValues } from './extractors/semantic.js';
 import { harmonicity, periodicity, richness, spectralCentroid } from './extractors/timbre.js';
 import { tuningEstimate, tuningObservation } from './extractors/tuning.js';
 import { noteReadings, spectralPitchHeight } from './notes/noteValues.js';
+import { createHarmonyAnalysis } from './harmony/analysis.js';
+import { intervalReadings } from './harmony/features.js';
 
 const reading = (raw, conf = raw === null ? 0 : 1) => ({ raw, conf });
 
@@ -48,6 +50,8 @@ export function createLensEngine({ sampleRate, profile = null }) {
   let noteEvents = [];
   let spellingKey = null;
   let pitchHeight = reading(null);
+  let harmony = null;
+  let pendingHarmony = [];
 
   const measure = profile ? (id, task) => {
     const started = performance.now();
@@ -55,6 +59,7 @@ export function createLensEngine({ sampleRate, profile = null }) {
     profile(id, (performance.now() - started) * 1000);
     return result;
   } : (_, task) => task();
+  const harmonyAnalysis = createHarmonyAnalysis(sampleRate, { measure });
 
   function pitchFrame(frame, time, publishSlow) {
     measure('tuning.offsetCents', () => {
@@ -110,22 +115,28 @@ export function createLensEngine({ sampleRate, profile = null }) {
 
   function frame(t = hop * HOP_SIZE / sampleRate * 1000) {
     const notes = noteEvents.filter(({ t0, t1 }) => t0 <= t && (t1 === null || t1 >= t - 1000));
-    return toLensFrame(t, { ...dsp, ...tracker, ...model, ...noteReadings(notes, spellingKey, pitchHeight) }, notes);
+    const values = { ...dsp, ...tracker, ...model, ...noteReadings(notes, spellingKey, pitchHeight) };
+    if (harmony) Object.assign(values, harmonicReadings(harmony, notes));
+    return toLensFrame(t, values, notes);
   }
 
   // Private streaming buffers only. Capture data and published frames are never mutated.
   function push(chunk, { events = [], captureTime, collect = true } = {}) {
     tracker = measure('tracker merge', () => trackerValues(tracker, events));
+    pendingHarmony.push(...measure('harmony analysis', () => harmonyAnalysis.push(chunk, tuning.raw ?? 0)));
     const frames = [];
+    let next = 0;
     for (let i = 0; i < chunk.length; i += 1) {
       window[fill++] = sanitizeSample(chunk[i]);
       if (fill !== FFT_SIZE) continue;
       hop += 1;
       dsp = analyse(hop * HOP_SIZE / sampleRate);
+      while (pendingHarmony[next]?.time <= hop * HOP_SIZE / sampleRate) harmony = pendingHarmony[next++];
       window.copyWithin(0, HOP_SIZE);
       fill = FFT_SIZE - HOP_SIZE;
       if (collect) frames.push(frame(captureTime === undefined ? undefined : captureTime - (chunk.length - i - 1) * 1000 / sampleRate));
     }
+    pendingHarmony = pendingHarmony.slice(next);
     return frames;
   }
 
@@ -139,7 +150,7 @@ export function createLensEngine({ sampleRate, profile = null }) {
   }
 
   function noteContext() {
-    return { key: tracker['harmony.key']?.raw ?? null, tuning: tuning.raw ?? 0 };
+    return { key: harmony ? harmony.key : tracker['harmony.key']?.raw ?? null, tuning: tuning.raw ?? 0 };
   }
 
   function receiveNotes(events, key = noteContext().key) {
@@ -148,4 +159,21 @@ export function createLensEngine({ sampleRate, profile = null }) {
   }
 
   return { push, receiveModel, receiveNotes, noteContext, frame };
+}
+
+function harmonicReadings(harmony, notes) {
+  const { chord, key, bass, clarity, mode, intervals, consonance, tension, changeRate } = harmony;
+  const active = notes.filter(({ t1 }) => t1 === null);
+  const fromNotes = intervalReadings(active);
+  return {
+    'harmony.chord': reading(chord, chord?.score ?? 0),
+    'harmony.key': reading(key, key?.confidence ?? 0),
+    'harmony.keyClarity': reading(clarity, key?.score ?? 0),
+    'harmony.mode': reading(mode, clarity ?? 0),
+    'harmony.intervals': reading(fromNotes ?? intervals, fromNotes ? Math.min(...active.map(({ conf }) => conf)) : intervals ? .45 : 0),
+    'harmony.consonance': reading(consonance),
+    'harmony.tension': reading(tension, tension === null ? 0 : Math.min(chord.score, clarity)),
+    'harmony.changeRate': reading(changeRate),
+    'pitch.bass': reading(bass?.midi ?? null, bass?.confidence ?? 0),
+  };
 }

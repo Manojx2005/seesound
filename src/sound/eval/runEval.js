@@ -33,6 +33,9 @@ function rowFor({ id, source }, result, conditions, costs) {
   const metric = METRICS[id];
   if (source === 'notes') return { id, metric: 'See the note evaluation', results: {},
     cpuMicros: id === 'pitch.height' ? costs['pitch.height spectral'] ?? null : null, status: 'separate report' };
+  if (!metric && (id.startsWith('harmony.') || id === 'pitch.bass')) {
+    return { id, metric: 'See the harmony evaluation', results: {}, cpuMicros: costs[id] ?? null, status: 'separate report' };
+  }
   if (!metric) return {
     id, metric: 'Requires annotated audio', results: {}, cpuMicros: costs['ast mapping'] ?? null, status: 'unverified',
   };

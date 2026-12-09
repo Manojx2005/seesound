@@ -1,6 +1,14 @@
 import { calibration, clicks, tone, tuningCents } from './eval/synthetic.js';
 import { makePhrase } from './eval/noteCases.js';
 
+function harmonyCadence(rate) {
+  const chords = [[48, 60, 64, 67], [50, 62, 65, 69, 72], [43, 55, 59, 62, 65], [40, 60, 64, 67, 71]];
+  const score = chords.flatMap((notes, i) => notes.map((midi) => ({ midi, t0: i * 2000, t1: (i + 1) * 2000 + (i === 3 ? 800 : 0), strength: .13 })));
+  const audio = makePhrase(score, 9, rate);
+  const pulse = clicks(120, 9, rate, .45);
+  return audio.map((sample, i) => sample + pulse[i]);
+}
+
 export const REFERENCES = Object.freeze([
   {
     id: 'reference/a4-440', label: 'A4 at 440 Hz', samples: (rate) => tone(440, 5, rate),
@@ -26,5 +34,9 @@ export const REFERENCES = Object.freeze([
     id: 'reference/a4-432', label: 'A4 at 432 Hz', samples: (rate) => tone(432, 5, rate),
     expected: { 'pitch.classes[12]': 'A strongest', 'tuning.offsetCents': tuningCents(432).toFixed(1) + ' cents',
       'timbre.spectralCentroid': '432 Hz' },
+  },
+  {
+    id: 'reference/harmony-cadence', label: 'C major cadence with sevenths', samples: harmonyCadence,
+    expected: { 'harmony.chord': 'Cmaj7/E at the end', 'harmony.key': 'C major', 'pitch.bass': '40 MIDI at the end' },
   },
 ]);

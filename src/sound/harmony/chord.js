@@ -1,0 +1,84 @@
+import { PITCH_NAMES } from '../../harmony/chroma.js';
+
+const quality = (label, symbol, intervals) => Object.freeze({ label, symbol, intervals: Object.freeze(intervals) });
+
+export const CHORD_QUALITIES = Object.freeze({
+  major: quality(' major', 'maj', [0, 4, 7]),
+  minor: quality(' minor', 'min', [0, 3, 7]),
+  7: quality('7', '7', [0, 4, 7, 10]),
+  maj7: quality('maj7', 'maj7', [0, 4, 7, 11]),
+  m7: quality('m7', 'min7', [0, 3, 7, 10]),
+  dim: quality('dim', 'dim', [0, 3, 6]),
+  aug: quality('aug', 'aug', [0, 4, 8]),
+  sus2: quality('sus2', 'sus2', [0, 2, 7]),
+  sus4: quality('sus4', 'sus4', [0, 5, 7]),
+  5: quality('5', '5', [0, 7]),
+});
+const DEGREES = ['1', 'b2', '2', 'b3', '3', '4', 'b5', '5', '#5', '6', 'b7', '7'];
+const TEMPLATES = PITCH_NAMES.flatMap((_, root) => Object.entries(CHORD_QUALITIES).map(([name, { intervals }]) => ({
+  root, quality: name, pcs: intervals.map((pc) => (pc + root) % 12), norm: Math.sqrt(intervals.length),
+})));
+const EMPTY_CHORD = TEMPLATES.length;
+const TRANSITION_PENALTY = .19;
+const KEY_SCALES = { major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10] };
+
+export function chordSymbol(chord) {
+  if (!chord) return 'N';
+  const { root, quality: name, bass } = chord;
+  const degree = Number.isInteger(bass) ? (bass - root + 12) % 12 : 0;
+  const scaleDegree = degree === 8 && name !== 'aug' ? 'b6' : DEGREES[degree];
+  const letter = PITCH_NAMES[root].replace('♯', '#').replace('♭', 'b');
+  return letter + ':' + CHORD_QUALITIES[name].symbol + (degree ? '/' + scaleDegree : '');
+}
+
+function contextBonus(template, bass, key) {
+  let score = 0;
+  if (bass?.confidence >= .3) {
+    if (bass.pc === template.root) score += .105 * bass.confidence;
+    else if (template.pcs.includes(bass.pc)) score += .025 * bass.confidence;
+  }
+  if (key?.confidence >= .08 && KEY_SCALES[key.mode]) {
+    const relative = (template.root - key.tonic + 12) % 12;
+    score += KEY_SCALES[key.mode].includes(relative) ? .014 : 0;
+  }
+  return score;
+}
+
+/** Chord observation scores, with a separate no-chord state. */
+export function chordCandidates(chroma, bass, key = null) {
+  const norm = Math.hypot(...chroma);
+  const peak = Math.max(...chroma);
+  const active = chroma.filter((value) => value >= .19 * peak && value > 0).length;
+  const states = TEMPLATES.map((template) => {
+    if (!(norm > 0) || active < 2) return -1;
+    const support = template.pcs.map((pc) => chroma[pc]);
+    const affinity = support.reduce((sum, value) => sum + value, 0) / (norm * template.norm);
+    const missing = support.filter((value) => value < .15 * peak).length;
+    return affinity - .17 * missing + contextBonus(template, bass, key);
+  });
+  const best = Math.max(...states);
+  return { scores: [...states, best < .70 ? .79 : .55], bass };
+}
+
+function bestState(scores) {
+  return scores.reduce((best, value, i) => value > scores[best] ? i : best, 0);
+}
+
+/** Last state of a fixed-window Viterbi pass with a uniform cost for changing state. */
+export function smoothChord(history) {
+  if (!history.length) return null;
+  let scores = history[0].scores;
+  for (const observation of history.slice(1)) {
+    const best = scores[bestState(scores)] - TRANSITION_PENALTY;
+    scores = observation.scores.map((score, i) => score + Math.max(scores[i], best));
+  }
+  const index = bestState(scores);
+  if (index === EMPTY_CHORD) return null;
+  const { root, quality: name } = TEMPLATES[index];
+  const { scores: latest, bass: observed } = history.at(-1);
+  const bass = observed?.confidence >= .3 ? observed.pc : null;
+  const chord = { root, quality: name, bass };
+  const score = Math.max(0, Math.min(1, latest[index]));
+  const label = PITCH_NAMES[root] + CHORD_QUALITIES[name].label + (bass !== null && bass !== root ? '/' + PITCH_NAMES[bass] : '');
+  return { ...chord, symbol: chordSymbol(chord), label, score, isClear: score >= .67 };
+}

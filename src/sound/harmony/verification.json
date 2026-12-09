@@ -1,0 +1,50 @@
+{
+  "harmony.chord": {
+    "status": "tested",
+    "checks": [
+      "Synthetic maj/min WCSR 0.820"
+    ]
+  },
+  "harmony.key": {
+    "status": "tested",
+    "checks": [
+      "Synthetic MIREX key 1.000"
+    ]
+  },
+  "harmony.mode": {
+    "status": "tested",
+    "checks": [
+      "Synthetic mode agreement 1.000"
+    ]
+  },
+  "harmony.intervals": {
+    "status": "tested",
+    "checks": [
+      "Synthetic dyad agreement 1.000"
+    ]
+  },
+  "harmony.consonance": {
+    "status": "tested",
+    "checks": [
+      "Synthetic pairwise ordering 1.000"
+    ]
+  },
+  "harmony.tension": {
+    "status": "tested",
+    "checks": [
+      "Synthetic cadence ordering 1.000"
+    ]
+  },
+  "harmony.changeRate": {
+    "status": "tested",
+    "checks": [
+      "Synthetic relative error 0.091"
+    ]
+  },
+  "pitch.bass": {
+    "status": "unverified",
+    "checks": [
+      "Synthetic bass agreement 0.838"
+    ]
+  }
+}

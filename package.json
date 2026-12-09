@@ -13,7 +13,8 @@
     "build:styles": "node scripts/build-style-embeddings.js",
     "checklist": "node scripts/checklist-status.js",
     "eval:sound": "node scripts/eval-sound.js",
-    "eval:notes": "node scripts/eval-notes.js"
+    "eval:notes": "node scripts/eval-notes.js",
+    "eval:harmony": "node scripts/eval-harmony.js"
   },
   "license": "UNLICENSED",
   "type": "module",

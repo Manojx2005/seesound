@@ -1,6 +1,7 @@
 import { AST_HEADS } from './extractors/semantic.js';
 import verification from './verification.json' with { type: 'json' };
 import noteVerification from './notes/verification.json' with { type: 'json' };
+import harmonyVerification from './harmony/verification.json' with { type: 'json' };
 
 const timbre = ['Reuter et al. 2025', 'Ward et al. 2006'];
 const level = ['Motoki, Marks & Velasco 2023'];
@@ -10,17 +11,17 @@ const tonality = ['Curwen 2022', 'Ward et al. 2006'];
 
 function parameter(id, group, label, explain, unit, range, method, options = {}) {
   const { kind = 'scalar', scale = 'linear', rate = 'hop', source = 'dsp', inducer = group, section = group,
-    visual = [], research = [], plot = 'normalised' } = options;
-  const tests = noteVerification[id] ?? verification[id];
+    visual = [], research = [], plot = 'normalised', priority = 'P0' } = options;
+  const tests = harmonyVerification[id] ?? noteVerification[id] ?? verification[id];
   return Object.freeze({
     id, group, section, label, explain, unit, kind, range: Object.freeze(range), scale, rate, source,
-    inducer: Object.freeze([inducer]), visual: Object.freeze(visual), priority: 'P0', method, plot,
+    inducer: Object.freeze([inducer]), visual: Object.freeze(visual), priority, method, plot,
     verification: Object.freeze({ status: tests?.status ?? 'unverified', checks: Object.freeze(tests?.checks ?? []) }),
     research: Object.freeze(research),
   });
 }
 
-const tracked = { rate: '0.5s', source: 'tracker', research: tonality, inducer: 'tonality', visual: ['hue'] };
+const harmonic = { rate: '0.5s', source: 'dsp', research: tonality, inducer: 'tonality', visual: ['hue'] };
 const loud = { research: level, inducer: 'level', visual: ['lightness', 'size'] };
 const tone = { research: timbre, visual: ['saturation', 'shape'] };
 const motion = { research: rhythm, inducer: 'motion', visual: ['motion'] };
@@ -33,10 +34,11 @@ export const PARAMETERS = Object.freeze([
     'Tempo and phase from spectral flux, with lookahead.', { ...motion, kind: 'category', rate: 'beat', source: 'tracker', plot: 'confidence' }),
   parameter('rhythm.tempo', 'rhythm', 'Tempo', 'Estimated speed of the pulse.', 'BPM', [60, 180],
     'Autocorrelation of the last eight seconds of onsets.', { ...motion, rate: '0.5s', source: 'tracker' }),
-  parameter('harmony.chord', 'harmony', 'Chord', 'The major or minor chord that best fits the notes sounding together.', '', null,
-    'Cosine match against major and minor triads using tracker chroma.', { ...tracked, kind: 'category', plot: 'confidence' }),
+  parameter('harmony.chord', 'harmony', 'Chord', 'The chord that best fits the current notes, including extensions and the note in the bass.', '', null,
+    'Tuning-corrected chroma and bass evidence, matched to triads, sevenths, suspended and power chords with a one-second Viterbi window.',
+    { ...harmonic, kind: 'category', plot: 'confidence' }),
   parameter('harmony.key', 'harmony', 'Key', 'The tonal centre the music seems to settle around.', '', null,
-    'Krumhansl–Schmuckler correlation on long-term tracker chroma.', { ...tracked, kind: 'category', plot: 'confidence' }),
+    'Major and minor key-profile correlation on accumulated tuning-corrected chroma.', { ...harmonic, kind: 'category', plot: 'confidence' }),
   parameter('pitch.classes[12]', 'pitch', 'Pitch classes', 'How strongly each of the twelve notes sounds, across all octaves.', '', [0, 1],
     'Energy of interpolated FFT peaks assigned to the nearest tuning-corrected pitch class.', { ...pitchOptions, kind: 'vector' }),
   parameter('style.genre', 'style', 'Genre', 'The music style that the quick model hears most strongly.', '', null,
@@ -70,6 +72,26 @@ export const PARAMETERS = Object.freeze([
   parameter('pitch.height', 'pitch', 'Pitch height', 'How high or low the pitches sit across octaves.', 'MIDI', [21, 108],
     'Loudness-weighted average of active notes. A lower-confidence spectral pitch estimate fills in while notes are unavailable.',
     { ...pitchOptions, source: 'notes', rate: '0.5s', visual: ['lightness', 'height', 'size'] }),
+  parameter('pitch.bass', 'pitch', 'Bass pitch', 'The lowest salient note, which can be different from the chord root.', 'MIDI', [21, 67],
+    'Lowest tuning-corrected fundamental from the longer spectral window, using separate 55–250 Hz bass chroma.',
+    { ...pitchOptions, priority: 'P1', rate: '0.5s', visual: ['hue', 'height'] }),
+  parameter('harmony.keyClarity', 'harmony', 'Key clarity', 'How clearly one key stands out from the alternatives.', '', [0, 1],
+    'Combines the winning key correlation and its lead over the next candidate.', harmonic),
+  parameter('harmony.mode', 'harmony', 'Major–minor balance', 'Negative values favour minor, and positive values favour major.', '', [-1, 1],
+    'Difference between the strongest major and minor key-profile correlations.',
+    { ...harmonic, research: ['Palmer et al. 2013'], visual: ['lightness', 'saturation'] }),
+  parameter('harmony.intervals', 'harmony', 'Intervals', 'The distances between pairs of notes sounding together.', '', null,
+    'Velocity-weighted pitch-class intervals from the active notes, with spectral pitches while note events are unavailable.',
+    { ...harmonic, priority: 'P1', kind: 'category', plot: 'confidence' }),
+  parameter('harmony.consonance', 'harmony', 'Consonance', 'How smooth or rough nearby frequencies sound together.', '', [0, 1],
+    'Inverse sensory roughness from the Sethares / Plomp–Levelt curve, weighted by the softer spectral partial.',
+    { ...harmonic, priority: 'P1', research: ['Sethares 1993', 'Ward et al. 2006'], visual: ['texture'] }),
+  parameter('harmony.tension', 'harmony', 'Tonal tension', 'How far the current chord feels from the home key.', '', [0, 1],
+    'Chord distance in Tonal Interval Space from a tonic-centred key vector, with a penalty for notes outside the key.',
+    { ...harmonic, priority: 'P1', research: ['Bernardes et al. 2016'], visual: ['intensity'] }),
+  parameter('harmony.changeRate', 'harmony', 'Chord change rate', 'How often the harmony changes over the last eight seconds.', 'changes/s', [0, 5],
+    'Counts changes of root or quality. Bass inversions alone keep the same chord.',
+    { ...harmonic, priority: 'P1', visual: ['motion'] }),
   ...AST_HEADS.map(({ id, group, label, labels }) => {
     const mood = group === 'mood';
     const category = mood ? 'emotion' : group === 'instrument' ? 'timbre' : 'context';
