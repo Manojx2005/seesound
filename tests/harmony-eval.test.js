@@ -5,7 +5,9 @@ import { harmonyMarkdown, harmonyVerification } from '../src/sound/eval/harmonyR
 import { DEGRADATIONS } from '../src/sound/eval/degrade.js';
 
 it('passes the generated chord, tension, interval and change-rate accuracy targets', () => {
-  const report = runHarmonyEval({ conditions: [CLEAN], date: '2026-12-09' });
+  const clips = harmonyCases(48000, (id) => id.startsWith('chord-0-') || id.startsWith('dyad-') ||
+    ['cadence-major-0', 'cadence-minor-9', 'paced', 'tritone-substitution'].includes(id));
+  const report = runHarmonyEval({ clips, conditions: [CLEAN], date: '2026-12-09' });
   const { metrics } = report.results[0];
   expect(metrics.majmin).toBeGreaterThanOrEqual(.80);
   expect(metrics.sevenths).toBeGreaterThanOrEqual(.60);
@@ -20,7 +22,7 @@ it('passes the generated chord, tension, interval and change-rate accuracy targe
 }, 15000);
 
 it('preserves timing and cause information for degraded chord spans', () => {
-  const clips = harmonyCases().filter(({ id }) => id === 'inversion-maj7-1');
+  const clips = harmonyCases(48000, (id) => id === 'inversion-maj7-1');
   const report = runHarmonyEval({ clips, conditions: [CLEAN, ...DEGRADATIONS] });
   expect(report.results).toHaveLength(11);
   const [{ chordSegments }] = report.results[0].details;

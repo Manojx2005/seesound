@@ -17,17 +17,17 @@ function scoredBlock(root, quality, start, end, inversion = 0) {
 const renderBlocks = (blocks, seconds, rate, cents) =>
   makePhrase(blocks.flatMap(({ notes }) => notes), seconds, rate, cents);
 
-export function harmonyCases(rate = 48000) {
+export function harmonyCases(rate = 48000, select = () => true) {
   const chords = Object.keys(CHORD_QUALITIES).flatMap((quality) => [0, 5].map((root) => {
     const block = scoredBlock(root, quality, .06, 2.65);
-    return { id: 'chord-' + root + '-' + quality, blocks: [block], samples: renderBlocks([block], 2.8, rate) };
+    return { id: 'chord-' + root + '-' + quality, blocks: [block], render: () => renderBlocks([block], 2.8, rate) };
   }));
   const inversions = ['major', 'minor', 'maj7', 'm7', '7'].flatMap((quality, i) => [1, 2].map((inversion) => {
     const root = i % 2 === 0 ? 0 : 5;
     const block = scoredBlock(root, quality, .06, 2.65, inversion);
     const cents = inversion === 2 ? -31.8 : 0;
     return { id: 'inversion-' + quality + '-' + inversion, blocks: [block], cents,
-      samples: renderBlocks([block], 2.8, rate, cents) };
+      render: () => renderBlocks([block], 2.8, rate, cents) };
   }));
   const keys = ['major', 'minor'].flatMap((mode) => Array.from({ length: 12 }, (_, tonic) => {
     const major = mode === 'major';
@@ -37,12 +37,12 @@ export function harmonyCases(rate = 48000) {
       .1 + 1.05 * i, .1 + 1.05 * (i + 1) + (i === 4 ? .95 : 0)));
     const end = blocks.at(-1).end;
     return { id: 'cadence-' + mode + '-' + tonic, blocks, key: { tonic, mode }, keyAt: end - .16,
-      samples: renderBlocks(blocks, end + .15, rate) };
+      render: () => renderBlocks(blocks, end + .15, rate) };
   }));
   const dyads = [0, 1, 2, 4, 7, 12].map((interval) => {
     const pitches = interval === 0 ? [69] : [69, 69 + interval];
     const notes = pitches.map((midi) => ({ midi, strength: .18, partials: [1, .5, 1 / 3], t0: 130, t1: 1550 }));
-    return { id: 'dyad-' + interval, interval, samples: makePhrase(notes, 1.7, rate) };
+    return { id: 'dyad-' + interval, interval, render: () => makePhrase(notes, 1.7, rate) };
   });
   const paced = Array.from({ length: 12 }, (_, i) => {
     const roots = [0, 5, 7, 2];
@@ -52,8 +52,8 @@ export function harmonyCases(rate = 48000) {
     .map(([root, quality], i) => scoredBlock(root, quality, .08 + i * 1.1, .08 + (i + 1) * 1.1));
   return [
     ...chords, ...inversions, ...keys, ...dyads,
-    { id: 'paced', blocks: paced, sampleRateAt: 8.6, samples: renderBlocks(paced, 9.1, rate) },
+    { id: 'paced', blocks: paced, sampleRateAt: 8.6, render: () => renderBlocks(paced, 9.1, rate) },
     { id: 'tritone-substitution', blocks: substituted, tensionReference: { tonic: 0, mode: 'major' },
-      samples: renderBlocks(substituted, 6.8, rate) },
-  ];
+      render: () => renderBlocks(substituted, 6.8, rate) },
+  ].filter(({ id }) => select(id)).map(({ render, ...clip }) => ({ ...clip, samples: render() }));
 }
