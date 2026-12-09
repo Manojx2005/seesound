@@ -54,3 +54,16 @@ it('replaces verdicts only for the same clip and moment', () => {
   expect(review).toEqual({ version: 1, app: 'seesound', role: 'musician', date: '2026-12-09',
     verdicts: [{ ...entry, verdict: 'unsure', correction: '', comment: '' }] });
 });
+
+it('renders note history and switches from both names to fixed-do katakana', () => {
+  const frame = toLensFrame(1000);
+  const note = { id: 'n1', midi: 61, t0: 500, t1: 900,
+    name: { letter: 'D♭4', fixedDo: 'レ♭4', fixedDoLatin: 'Re♭4', movableDo: 'Do' } };
+  const history = [{ clip: 'live', elapsed: 1, frame, noteSource: 'basic-pitch', noteHistory: [note] }];
+  const store = { snapshot: () => history, subscribe: () => () => {} };
+  render(<SoundInspector lens={{ store }} stopLive={vi.fn()} saveReview={vi.fn()} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Sound details' }));
+  expect(screen.getByRole('img', { name: /Ten-second note roll.*D♭4 \/ レ♭4/ })).toBeTruthy();
+  fireEvent.change(screen.getByLabelText('Note labels'), { target: { value: 'fixedDo' } });
+  expect(screen.getByRole('img', { name: 'Ten-second note roll. レ♭4' })).toBeTruthy();
+});

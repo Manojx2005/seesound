@@ -11,8 +11,9 @@ const percent = (value) => Math.round(100 * value) + '%';
 const rowVisibility = new WeakMap();
 let observer;
 
-export function formatReading(raw, unit) {
+export function formatReading(raw, unit, kind) {
   if (raw === null || raw === undefined) return '—';
+  if (kind === 'events') return raw.length ? raw.map(({ name }) => name.letter + ' / ' + name.fixedDo).join(' · ') : 'No notes';
   if (Array.isArray(raw)) return raw.map((value, pc) => PITCH_NAMES[pc] + ' ' + percent(value)).join(' · ');
   if (typeof raw === 'number') return fmt(raw) + (unit ? ' ' + unit : '');
   if ('hnr' in raw) return fmt(raw.hnr) + ' ' + unit + ' · ' + percent(raw.fraction) + ' harmonic energy';
@@ -38,7 +39,7 @@ function Sparkline({ history, id, plot }) {
   </svg>;
 }
 
-function useInView(ref) {
+export function useInView(ref) {
   const [visible, setVisible] = useState(!globalThis.IntersectionObserver);
   useEffect(() => {
     if (!globalThis.IntersectionObserver) return undefined;
@@ -91,7 +92,7 @@ export function ParamRow({ param, store, frozen, reviewing, verdicts, onRecord }
       <span className="lens-badge">{[param.verification.status, param.verification.checks[0]].filter(Boolean).join(' · ')}</span>
     </div>
     <div className="lens-reading">
-      <span>{formatReading(sample?.raw, param.unit)}</span>
+      <span>{formatReading(sample?.raw, param.unit, param.kind)}</span>
       <span className="lens-confidence">{sample?.raw != null ? percent(sample.conf) + ' confidence' : '— confidence'}</span>
     </div>
     {expected && <div className="lens-expected">Expected {expected}</div>}

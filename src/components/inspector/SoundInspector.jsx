@@ -4,10 +4,11 @@ import { PARAMETERS } from '../../sound/registry.js';
 import { REFERENCES } from '../../sound/references.js';
 import { ROLES, createReview, recordVerdict } from '../../sound/review.js';
 import { ParamRow } from './ParamRow.jsx';
+import { NoteRoll } from './NoteRoll.jsx';
 
 const groups = {
   level: 'Loudness', rhythm: 'Rhythm', harmony: 'Harmony', pitch: 'Pitch', timbre: 'Timbre',
-  style: 'Style', emotion: 'Emotion', voice: 'Voice', instrument: 'Instruments',
+  style: 'Style', notes: 'Notes', emotion: 'Emotion', voice: 'Voice', instrument: 'Instruments',
 };
 const groupRows = Object.entries(groups).map(([id, label]) => [id, label, PARAMETERS.filter((param) => param.section === id)]);
 const referenceById = new Map(REFERENCES.map((clip) => [clip.id, clip]));
@@ -38,6 +39,7 @@ function ParameterGroup({ id, label, params, ...rowProps }) {
   const [open, setOpen] = useState(true);
   return <details className="lens-group" data-section={id} open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
     <summary>{label}</summary>
+    {open && id === 'notes' && <NoteRoll store={rowProps.store} frozen={rowProps.frozen} />}
     {open && <ul>{params.map((param) => <ParamRow param={param} key={param.id} {...rowProps} />)}</ul>}
   </details>;
 }
