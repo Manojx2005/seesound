@@ -30,6 +30,7 @@ Chromesthesia is a form of synesthesia where sounds produce colours. SeeSound li
 - **Audio files identified with Chromaprint + AcoustID (open source).** For "Analyse an audio file", SeeSound computes an open-source Chromaprint fingerprint in the browser (WASM) and looks it up in the open AcoustID/MusicBrainz database. That needs a free `ACOUSTID_CLIENT_KEY`. Lyrics follow the file's exact play position.
 - **Song identification, album art and synced lyrics (opt-in online fallback).** Switch on "Identify songs online" and SeeSound sends a short mic clip to whichever service the server has a key for: **Shazam** (via the unofficial [apidojo Shazam API on RapidAPI](https://rapidapi.com/apidojo/api/shazam), free Basic plan of about 500 requests a month; 5 s of 44.1 kHz audio) or [AudioTag](https://audiotag.info) (**free for non-commercial use**, 3 hours of audio a month, roughly 1,000 identifications; 12 s of 8 kHz audio). Shazam is used when both keys are set. When the song is found, it shows the title, artist and album art (Apple Music), uses the song's store genre (for example "J-Pop") as the headline, and shows the lyrics ([LRCLIB](https://lrclib.net)). A first hit is only a *possible match* until a second identification about 6 s later names the same song, which guards against false matches on repetitive beats. Shazam reports the position in the song, so its lyrics stay in sync (as do library and AcoustID matches); AudioTag doesn't, so its lyrics are shown untimed.
 - **Key, chords and beat as colour.** SeeSound finds the beat (spectral-flux onsets → tempo by autocorrelation, 60–180 BPM) and, for every beat, the chord heard since the previous one (chroma matched against the 24 major and minor triads), plus the overall key (Krumhansl–Schmuckler). Each beat flashes the screen in its chord colour and is added to a strip of the last 16 beats. The **root note picks the hue** from Scriabin's colour keyboard (C red, G orange, D yellow, A green, E sky blue…), and **minor chords are a darker, greyer shade** of the same hue. The palette lives in `src/harmony/colors.js` so it can be swapped once the colour research is done. Everything runs in the browser in plain JavaScript (about 2 % of one CPU core); no extra download.
+- **Live notes in Sound details.** The ten-second note roll shows when notes start and end, with letter names and fixed-do katakana together by default. It also reports pitch height and offers Latin fixed do and movable do. Basic Pitch runs in a browser worker, with spectral estimates available when the model cannot load. Reference clips, freeze and expert review work from the same overview.
 - **Detailed styles with MAEST.** A music-specific model trained on Discogs scores **400 styles** (House, Acid, Boom Bap, Shoegaze, J-pop, City Pop, Kayōkyoku…) over the last 30 s of audio. The quick AudioSet model answers within about 3 s; MAEST then refines the answer in the background about every 10–15 s.
 - **Steady display.** The headline only changes when a new answer has held for 2.5 s. List rows swap only when one style clearly overtakes another. "Japanese" switches on at 55% and off below 40%. Scores are smoothed over time, not per update.
 - **Japanese music detection.** An "Is it Japanese?" score and the likely style: J-pop, anime song, idol pop, J-rock, city pop, Vocaloid, enka, traditional (hōgaku) or taiko. *Not yet measured on real Japanese songs.* See `data/README.md` §8.1.
@@ -59,9 +60,13 @@ The first launch downloads the models: about 51 MB on a computer with WebGPU, or
 | `npm run preview` | Serve the production build |
 | `npm test` | Run the unit and component tests (Vitest) |
 | `npm run coverage` | Run the tests with a coverage report (needs 80% or more) |
+| `npm run eval:notes` | Benchmark spectral note estimates against generated scores |
+| `npm run eval:notes -- --model path/to/nmp.onnx` | Benchmark Basic Pitch ONNX with the same scores and degradations |
 | `npm run export:taxonomy` | Regenerate `data/taxonomy.json` for the Python evaluation code |
 | `npm run validate:data` | Check the data team's CSV files |
 | `npm run build:styles` | Recompute the Japanese-style text embeddings after editing `src/style/styles.js` |
+
+The [local note corpus setup](eval/sound_bench/README.md) covers MIDI export, optional SoundFont rendering, and evaluation of a rendered manifest.
 
 ### Song identification setup (optional)
 
@@ -203,6 +208,7 @@ The full plan is in `docs/plan.html` and the day-1 checklists are in `docs/week1
 | Model | Licence | Use |
 |---|---|---|
 | AST (AudioSet) | BSD-3-Clause | quick genres, music check |
+| [Basic Pitch (Spotify)](https://github.com/spotify/basic-pitch/blob/v0.4.0/LICENSE) | Apache-2.0 | polyphonic notes |
 | CLAP (LAION) | Apache-2.0 | Japanese styles |
 | stream-audio-fingerprint (landmark fingerprinting) | MPL-2.0 | offline library recognition |
 | rusty-chromaprint-wasm (Chromaprint) | MIT | file fingerprints |

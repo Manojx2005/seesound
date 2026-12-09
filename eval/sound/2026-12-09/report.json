@@ -50,22 +50,23 @@
   ],
   "hops": 77242,
   "costs": {
-    "tracker merge": 0.8788094559946963,
-    "level.rms": 1.1958998989337337,
-    "pitch.classes[12]": 12.469763859046846,
-    "shared": 529.2785531187993,
-    "loudness": 224.09338701741936,
-    "periodicity": 187.2667758473615,
-    "tuning.offsetCents": 22.103645684982947,
-    "rhythm.onsetRate": 66.68296004758379,
-    "timbre.spectralCentroid": 2.601389140639597,
-    "timbre.harmonicity": 10.64329509849459,
-    "timbre.richness": 24.263778773239157,
-    "timbre.percussiveLoudness": 841.5800212318838,
-    "tracker (shared)": 1093.7157362574956,
-    "lens total": 2023.6988814375418,
-    "ast mapping per result": 190.6125000002794,
-    "ast mapping": 4.06640000000596
+    "tracker merge": 0.9725589705278358,
+    "level.rms": 0.8948033453090474,
+    "pitch.classes[12]": 12.079353201625615,
+    "shared": 555.8577949820191,
+    "loudness": 209.72292794072212,
+    "periodicity": 200.79865617152663,
+    "tuning.offsetCents": 22.79692136402504,
+    "rhythm.onsetRate": 68.54191760959233,
+    "timbre.spectralCentroid": 2.92399083409234,
+    "timbre.harmonicity": 10.775953496809274,
+    "timbre.richness": 22.545766551820634,
+    "timbre.percussiveLoudness": 937.2062336552452,
+    "pitch.height spectral": 0.780014758813505,
+    "tracker (shared)": 1164.7119572253491,
+    "lens total": 2146.916822454105,
+    "ast mapping per result": 308.42849999986356,
+    "ast mapping": 6.579807999997089
   },
   "rows": [
     {
@@ -131,7 +132,7 @@
           "total": 2
         }
       },
-      "cpuMicros": 1.1958998989337337,
+      "cpuMicros": 0.8948033453090474,
       "costSource": "level.rms",
       "status": "tested",
       "source": "dsp"
@@ -199,7 +200,7 @@
           "total": 3
         }
       },
-      "cpuMicros": 1093.7157362574956,
+      "cpuMicros": 1164.7119572253491,
       "costSource": "tracker (shared)",
       "status": "tested",
       "source": "tracker"
@@ -267,7 +268,7 @@
           "total": 3
         }
       },
-      "cpuMicros": 1093.7157362574956,
+      "cpuMicros": 1164.7119572253491,
       "costSource": "tracker (shared)",
       "status": "unverified",
       "source": "tracker"
@@ -335,7 +336,7 @@
           "total": 24
         }
       },
-      "cpuMicros": 1093.7157362574956,
+      "cpuMicros": 1164.7119572253491,
       "costSource": "tracker (shared)",
       "status": "tested",
       "source": "tracker"
@@ -403,7 +404,7 @@
           "total": 4
         }
       },
-      "cpuMicros": 1093.7157362574956,
+      "cpuMicros": 1164.7119572253491,
       "costSource": "tracker (shared)",
       "status": "tested",
       "source": "tracker"
@@ -471,7 +472,7 @@
           "total": 42
         }
       },
-      "cpuMicros": 12.469763859046846,
+      "cpuMicros": 12.079353201625615,
       "costSource": "pitch.classes[12]",
       "status": "tested",
       "source": "dsp"
@@ -480,7 +481,7 @@
       "id": "style.genre",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
@@ -546,7 +547,7 @@
           "total": 2
         }
       },
-      "cpuMicros": 224.09338701741936,
+      "cpuMicros": 209.72292794072212,
       "costSource": "loudness",
       "status": "tested",
       "source": "dsp"
@@ -614,7 +615,7 @@
           "total": 2
         }
       },
-      "cpuMicros": 224.09338701741936,
+      "cpuMicros": 209.72292794072212,
       "costSource": "loudness",
       "status": "tested",
       "source": "dsp"
@@ -682,7 +683,7 @@
           "total": 1
         }
       },
-      "cpuMicros": 224.09338701741936,
+      "cpuMicros": 209.72292794072212,
       "costSource": "loudness",
       "status": "tested",
       "source": "dsp"
@@ -750,7 +751,7 @@
           "total": 8
         }
       },
-      "cpuMicros": 2.601389140639597,
+      "cpuMicros": 2.92399083409234,
       "costSource": "timbre.spectralCentroid",
       "status": "tested",
       "source": "dsp"
@@ -818,7 +819,7 @@
           "total": 3
         }
       },
-      "cpuMicros": 197.9100709458561,
+      "cpuMicros": 211.5746096683359,
       "costSource": "timbre.harmonicity",
       "status": "tested",
       "source": "dsp"
@@ -886,7 +887,7 @@
           "total": 4
         }
       },
-      "cpuMicros": 841.5800212318838,
+      "cpuMicros": 937.2062336552452,
       "costSource": "timbre.percussiveLoudness",
       "status": "tested",
       "source": "dsp"
@@ -954,7 +955,7 @@
           "total": 3
         }
       },
-      "cpuMicros": 211.53055462060064,
+      "cpuMicros": 223.34442272334726,
       "costSource": "timbre.richness",
       "status": "tested",
       "source": "dsp"
@@ -1022,7 +1023,7 @@
           "total": 3
         }
       },
-      "cpuMicros": 66.68296004758379,
+      "cpuMicros": 68.54191760959233,
       "costSource": "rhythm.onsetRate",
       "status": "tested",
       "source": "dsp"
@@ -1090,604 +1091,625 @@
           "total": 6
         }
       },
-      "cpuMicros": 22.103645684982947,
+      "cpuMicros": 22.79692136402504,
       "costSource": "tuning.offsetCents",
       "status": "tested",
       "source": "dsp"
     },
     {
+      "id": "notes.events",
+      "metric": "See the note evaluation",
+      "results": {},
+      "cpuMicros": null,
+      "status": "separate report"
+    },
+    {
+      "id": "notes.name",
+      "metric": "See the note evaluation",
+      "results": {},
+      "cpuMicros": null,
+      "status": "separate report"
+    },
+    {
+      "id": "pitch.height",
+      "metric": "See the note evaluation",
+      "results": {},
+      "cpuMicros": 0.780014758813505,
+      "status": "separate report"
+    },
+    {
       "id": "mood.happy",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "mood.sad",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "mood.tender",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "mood.exciting",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "mood.angry",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "mood.scary",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "mood.funny",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "instrument.musicalInstrument",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "instrument.pluckedStringInstrument",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "instrument.guitar",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "instrument.electricGuitar",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "instrument.bassGuitar",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "instrument.acousticGuitar",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "instrument.steelGuitarSlideGuitar",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "instrument.banjo",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "instrument.sitar",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "instrument.mandolin",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "instrument.zither",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "instrument.ukulele",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "instrument.keyboardMusical",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "instrument.piano",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "instrument.electricPiano",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "instrument.organ",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "instrument.electronicOrgan",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "instrument.hammondOrgan",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "instrument.synthesizer",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "instrument.sampler",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "instrument.harpsichord",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "instrument.percussion",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "instrument.drumKit",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "instrument.drumMachine",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "instrument.drum",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "instrument.snareDrum",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "instrument.bassDrum",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "instrument.timpani",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "instrument.tabla",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "instrument.cymbal",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "instrument.hiHat",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "instrument.woodBlock",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "instrument.tambourine",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "instrument.rattleInstrument",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "instrument.maraca",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "instrument.gong",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "instrument.tubularBells",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "instrument.malletPercussion",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "instrument.marimbaXylophone",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "instrument.glockenspiel",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "instrument.vibraphone",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "instrument.steelpan",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "instrument.orchestra",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "instrument.brassInstrument",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "instrument.frenchHorn",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "instrument.trumpet",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "instrument.trombone",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "instrument.bowedStringInstrument",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "instrument.stringSection",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "instrument.violinFiddle",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "instrument.cello",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "instrument.doubleBass",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "instrument.windInstrumentWoodwindInstrument",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "instrument.flute",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "instrument.saxophone",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "instrument.clarinet",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "instrument.harp",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "instrument.bell",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "instrument.churchBell",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "instrument.jingleBell",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "instrument.tuningFork",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "instrument.chime",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "instrument.windChime",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "instrument.harmonica",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "instrument.accordion",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "instrument.bagpipes",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "instrument.didgeridoo",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "instrument.shofar",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "instrument.theremin",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "instrument.singingBowl",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "voice.singing",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "voice.male",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "voice.female",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "voice.child",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "voice.choir",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "voice.rap",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "voice.speech",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     },
     {
       "id": "voice.humming",
       "metric": "Requires annotated audio",
       "results": {},
-      "cpuMicros": 4.06640000000596,
+      "cpuMicros": 6.579807999997089,
       "status": "unverified"
     }
   ],
