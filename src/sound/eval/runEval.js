@@ -1,6 +1,9 @@
 import { createHarmonyTracker } from '../../harmony/tracker.js';
 import { RELEVANT_LABELS } from '../../genre/taxonomy.js';
 import { AST_HEADS, pickAstScores } from '../extractors/semantic.js';
+import { CLAP_DIM } from '../extractors/descriptorPrompts.js';
+import { loadDescriptorVectors, scoreDescriptors } from '../extractors/descriptors.js';
+import descriptorEmbeddings from '../extractors/descriptorEmbeddings.json' with { type: 'json' };
 import { createLensEngine } from '../lensEngine.js';
 import { PARAMETERS } from '../registry.js';
 import { dateStamp } from '../review.js';
@@ -38,6 +41,12 @@ function rowFor({ id, source }, result, conditions, costs) {
   }
   if (!metric && id.startsWith('rhythm.')) {
     return { id, metric: 'See the rhythm evaluation', results: {}, cpuMicros: costs['tracker (shared)'] ?? null, status: 'separate report' };
+  }
+  if (source === 'affect-head') {
+    return { id, metric: 'See the emotion evaluation', results: {}, cpuMicros: costs['affect estimate'] ?? null, status: 'separate report' };
+  }
+  if (source === 'clap') {
+    return { id, metric: 'Requires expert/synesthete ratings', results: {}, cpuMicros: costs['descriptor mapping'] ?? null, status: 'unverified' };
   }
   if (!metric) return {
     id, metric: 'Requires annotated audio', results: {}, cpuMicros: costs['ast mapping'] ?? null, status: 'unverified',
@@ -78,6 +87,12 @@ export function runSynthetic({ clips = syntheticCases(), conditions = [clean, ..
   for (let i = 0; i < 200; i += 1) probe.receiveModel(pickAstScores(logits, names));
   costs['ast mapping per result'] = (performance.now() - modelStarted) * 5;
   costs['ast mapping'] = costs['ast mapping per result'] / (RATE / 1024);
+  const descriptors = loadDescriptorVectors(descriptorEmbeddings);
+  const descProbe = Array.from({ length: CLAP_DIM }, (_, i) => Math.sin(i + 1));
+  const descStarted = performance.now();
+  for (let i = 0; i < 200; i += 1) scoreDescriptors(descProbe, descriptors);
+  costs['descriptor mapping per result'] = (performance.now() - descStarted) * 5;
+  costs['descriptor mapping'] = costs['descriptor mapping per result'] / (RATE / 1024);
   return { suite: 'synthetic', date, rate: RATE, conditions: conditions.map(({ id, label }) => ({ id, label })),
     hops, costs, rows: PARAMETERS.map((param) => rowFor(param, result, conditions, costs)), details: result };
 }

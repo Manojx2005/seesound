@@ -4,6 +4,9 @@ import { hpssConfig, percussiveLoudness } from './dsp/hpss.js';
 import { createLevelMeter } from './extractors/level.js';
 import { onsetRate, onsetSpectrum, onsetStep } from './extractors/rhythm.js';
 import { semanticValues } from './extractors/semantic.js';
+import { affectEstimate, fittedAffect, prepareAffectHead, SILENCE_DB } from './extractors/affect.js';
+import { loadDescriptorVectors, scoreDescriptors } from './extractors/descriptors.js';
+import descriptorEmbeddings from './extractors/descriptorEmbeddings.json' with { type: 'json' };
 import { harmonicity, periodicity, richness, spectralCentroid } from './extractors/timbre.js';
 import { tuningEstimate, tuningObservation } from './extractors/tuning.js';
 import { noteReadings, spectralPitchHeight } from './notes/noteValues.js';
@@ -11,6 +14,7 @@ import { createHarmonyAnalysis } from './harmony/analysis.js';
 import { intervalReadings } from './harmony/features.js';
 
 const reading = (raw, conf = raw === null ? 0 : 1) => ({ raw, conf });
+const DEFAULT_DESCRIPTORS = loadDescriptorVectors(descriptorEmbeddings);
 
 export function trackerValues(before, events) {
   return events.reduce((values, event) => {
@@ -37,8 +41,9 @@ function pulseReadings({ bpm, pulse }) {
   };
 }
 
-export function createLensEngine({ sampleRate, profile = null }) {
+export function createLensEngine({ sampleRate, profile = null, affectHead = null, descriptorVectors = DEFAULT_DESCRIPTORS }) {
   if (!Number.isFinite(sampleRate) || sampleRate < 8000) throw new RangeError('Invalid lens sample rate');
+  const preparedHead = affectHead ? prepareAffectHead(affectHead) : null;
   const cache = createFrameCache(sampleRate);
   const meter = createLevelMeter(sampleRate);
   const hpss = hpssConfig(sampleRate, FFT_SIZE, HOP_SIZE);
@@ -52,6 +57,8 @@ export function createLensEngine({ sampleRate, profile = null }) {
   let tracker = {};
   let model = {};
   let lastModel = null;
+  let lastHeads = null;
+  let fitted = null;
   let lastSpectrum = null;
   let onsets = { flux: [], events: [] };
   let history = [];
@@ -127,7 +134,25 @@ export function createLensEngine({ sampleRate, profile = null }) {
 
   function frame(t = hop * HOP_SIZE / sampleRate * 1000) {
     const notes = noteEvents.filter(({ t0, t1 }) => t0 <= t && (t1 === null || t1 >= t - 1000));
-    const values = { ...dsp, ...tracker, ...model, ...noteReadings(notes, spellingKey, pitchHeight) };
+    const activeLevel = dsp['level.loudnessMomentary']?.raw ?? dsp['level.rms']?.raw ?? null;
+    const isSilent = hop > 0 && (activeLevel === null || activeLevel < SILENCE_DB);
+    const affect = isSilent
+      ? { valence: { raw: null, conf: 0 }, arousal: { raw: null, conf: 0 } }
+      : (fitted ?? measure('affect estimate', () => affectEstimate({
+        heads: lastHeads,
+        level: activeLevel,
+        onsetRate: dsp['rhythm.onsetRate']?.raw ?? null,
+        mode: harmony?.mode ?? null,
+        tempo: tracker['rhythm.tempo']?.raw?.bpm ?? null,
+      })));
+    const values = {
+      ...dsp,
+      ...tracker,
+      ...model,
+      ...noteReadings(notes, spellingKey, pitchHeight),
+      'affect.valence': affect.valence,
+      'affect.arousal': affect.arousal,
+    };
     if (harmony) Object.assign(values, harmonicReadings(harmony, notes));
     return toLensFrame(t, values, notes);
   }
@@ -155,8 +180,12 @@ export function createLensEngine({ sampleRate, profile = null }) {
   function receiveModel(result) {
     if (result === lastModel) return;
     lastModel = result;
+    lastHeads = result?.heads ?? null;
+    const descriptors = measure('descriptor mapping', () => scoreDescriptors(result?.embedding, descriptorVectors));
+    fitted = preparedHead && result?.embedding ? measure('affect head', () => fittedAffect(result.embedding, preparedHead)) : null;
     model = measure('ast mapping', () => ({
       ...semanticValues(result?.heads),
+      ...descriptors,
       'style.genre': reading(result?.genre ?? null, result?.genre?.scores[result.genre.top] ?? 0),
     }));
   }

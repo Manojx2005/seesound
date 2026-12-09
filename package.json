@@ -11,11 +11,13 @@
     "export:taxonomy": "node scripts/export-taxonomy.js",
     "validate:data": "node scripts/validate-data.js",
     "build:styles": "node scripts/build-style-embeddings.js",
+    "build:descriptors": "node scripts/build-descriptor-embeddings.js",
     "checklist": "node scripts/checklist-status.js",
     "eval:sound": "node scripts/eval-sound.js",
     "eval:notes": "node scripts/eval-notes.js",
     "eval:harmony": "node scripts/eval-harmony.js",
-    "eval:rhythm": "node scripts/eval-rhythm.js"
+    "eval:rhythm": "node scripts/eval-rhythm.js",
+    "eval:emotion": "node scripts/eval-emotion.js"
   },
   "license": "UNLICENSED",
   "type": "module",

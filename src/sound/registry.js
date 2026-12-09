@@ -1,4 +1,5 @@
 import { AST_HEADS } from './extractors/semantic.js';
+import { DESCRIPTOR_PROMPTS } from './extractors/descriptorPrompts.js';
 import verification from './verification.json' with { type: 'json' };
 import noteVerification from './notes/verification.json' with { type: 'json' };
 import harmonyVerification from './harmony/verification.json' with { type: 'json' };
@@ -103,6 +104,22 @@ export const PARAMETERS = Object.freeze([
   parameter('harmony.changeRate', 'harmony', 'Chord change rate', 'How often the harmony changes over the last eight seconds.', 'changes/s', [0, 5],
     'Counts changes of root or quality. Bass inversions alone keep the same chord.',
     { ...harmonic, priority: 'P1', visual: ['motion'] }),
+  parameter('affect.valence', 'emotion', 'Emotional valence', 'Negative to positive emotional feel of the music.', '', [-1, 1],
+    'Linear regressor on CLAP audio embeddings when loaded, with a low-confidence estimate from mood, mode and loudness.', {
+      source: 'affect-head', rate: 'model', section: 'emotion', inducer: 'emotion', priority: 'P1',
+      visual: ['hue', 'lightness'], research: ['Palmer et al. 2013', 'Whiteford et al. 2018'],
+    }),
+  parameter('affect.arousal', 'emotion', 'Emotional arousal', 'Calm and still to energetic and intense emotional energy.', '', [-1, 1],
+    'Linear regressor on CLAP audio embeddings when loaded, with a low-confidence estimate from loudness, onset rate, tempo and mood.', {
+      source: 'affect-head', rate: 'model', section: 'emotion', inducer: 'emotion', priority: 'P1',
+      visual: ['saturation', 'motion', 'size'], research: ['Palmer et al. 2013', 'Whiteford et al. 2018'],
+    }),
+  ...DESCRIPTOR_PROMPTS.map(({ id, label, text }) => parameter('descriptor.' + id, 'emotion', label,
+    'How strongly the music matches the quality "' + label.toLowerCase() + '".', '', [-1, 1],
+    'Cosine similarity between the CLAP audio embedding and the text prompt "' + text + '".', {
+      source: 'clap', rate: 'model', section: 'emotion', inducer: 'emotion', priority: 'P1',
+      visual: ['hue', 'saturation', 'texture'], research: ['Palmer et al. 2013', 'Whiteford et al. 2018'],
+    })),
   ...AST_HEADS.map(({ id, group, label, labels }) => {
     const mood = group === 'mood';
     const category = mood ? 'emotion' : group === 'instrument' ? 'timbre' : 'context';

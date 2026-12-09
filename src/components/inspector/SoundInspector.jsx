@@ -6,6 +6,7 @@ import { ROLES, createReview, recordVerdict } from '../../sound/review.js';
 import { ParamRow } from './ParamRow.jsx';
 import { NoteRoll } from './NoteRoll.jsx';
 import { ChordKeyStrip } from './ChordKeyStrip.jsx';
+import { EmotionPanel } from './EmotionPanel.jsx';
 import { downloadReview } from './download.js';
 
 const groups = {
@@ -34,6 +35,7 @@ function ParameterGroup({ id, label, params, ...rowProps }) {
     <summary>{label}</summary>
     {open && id === 'harmony' && <ChordKeyStrip store={rowProps.store} frozen={rowProps.frozen} />}
     {open && id === 'notes' && <NoteRoll store={rowProps.store} frozen={rowProps.frozen} />}
+    {open && id === 'emotion' && <EmotionPanel store={rowProps.store} frozen={rowProps.frozen} />}
     {open && <ul>{params.map((param) => <ParamRow param={param} key={param.id} {...rowProps} />)}</ul>}
   </details>;
 }

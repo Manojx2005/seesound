@@ -113,6 +113,16 @@
 .lens-harmony-strip .lens-chord-beats { display: flex; flex-wrap: wrap; gap: 4px; list-style: none; margin: 0; padding: 0; }
 .lens-chord-beats li { border: 1px solid var(--line); border-bottom: 2px solid var(--beat-accent, var(--line)); border-radius: 5px; padding: 2px 6px; font-size: 12px; }
 .lens-beats-empty { color: var(--mute); font-size: 12px; margin: 0; }
+.lens-emotion-panel { margin: 0 12px 10px; }
+.lens-emotion-now { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0 0 8px; }
+.lens-emotion-now > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; }
+.lens-emotion-now dt { color: var(--mute); font-size: 12px; }
+.lens-emotion-now dd { margin: 0; font-weight: 650; font-variant-numeric: tabular-nums; }
+.lens-emotion-chart { display: block; width: 100%; max-width: 280px; height: auto; color: var(--mute); background: var(--bg); border-radius: 7px; }
+.lens-emotion-axis { font-size: 9px; fill: var(--mute); }
+.lens-descriptor-chips { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 8px 0 0; padding: 0; }
+.lens-descriptor-chips li { border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; font-size: 12px; color: #dacaf7; font-variant-numeric: tabular-nums; }
+.lens-emotion-empty { color: var(--mute); font-size: 12px; margin: 8px 0 0; }
 .lens-note-roll { padding: 0 14px 9px; }
 .lens-roll-controls, .lens-roll-axis { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
 .lens-roll-controls { margin-bottom: 8px; color: var(--mute); }

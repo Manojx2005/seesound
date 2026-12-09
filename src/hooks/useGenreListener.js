@@ -128,13 +128,23 @@ export function useGenreListener(onChunk) {
         if (!state.active) return;
         state.run.summary = summarize(smoothInto('fast', data.scores, TAU.fast));
         if (state.lensJob?.id === data.id && state.lensJob.run === state.run) {
-          state.run.lensModel = { heads: data.heads, genre: toMusicFrame(0, state.run.summary).genre };
+          state.run.lensModel = {
+            heads: data.heads,
+            genre: toMusicFrame(0, state.run.summary).genre,
+            embedding: state.run.lensModel?.embedding ?? null,
+          };
         }
         state.run.ms = data.ms;
         publish();
       } else if (data.type === 'style') {
         state.fastBusy = false;
         if (!state.active || STYLE_VECTORS.length === 0) return;
+        if (state.lensJob?.id === data.id && state.lensJob.run === state.run) {
+          state.run.lensModel = {
+            ...(state.run.lensModel ?? {}),
+            embedding: Array.from(data.embedding),
+          };
+        }
         state.run.japan = japaneseSummary(smoothInto('style', scoreStyles(data.embedding, STYLE_VECTORS).probs, TAU.style), STYLE_VECTORS);
         publish();
       } else if (data.type === 'error') {

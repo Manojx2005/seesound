@@ -85,3 +85,31 @@ it('shows the chord, key clarity and one labelled tile per resolved beat', () =>
   expect(screen.getByRole('listitem', { name: '1.00 seconds, Cmaj7/E' })).toBeTruthy();
   expect(screen.getByText('72%')).toBeTruthy();
 });
+
+it('shows the emotion plane, trail, top descriptors and freezes cleanly', () => {
+  const readings = (time, valence, arousal, warm, bright) => toLensFrame(1000 * time, {
+    'affect.valence': { raw: valence, conf: .82 },
+    'affect.arousal': { raw: arousal, conf: .85 },
+    'descriptor.warm': { raw: warm, conf: .5 },
+    'descriptor.bright': { raw: bright, conf: .5 },
+    'descriptor.smooth': { raw: .31, conf: .5 },
+    'descriptor.airy': { raw: .12, conf: .5 },
+  });
+  let history = [
+    { clip: 'live', elapsed: .5, frame: readings(.5, -.2, -.1, .4, .2) },
+    { clip: 'live', elapsed: 1.5, frame: readings(1.5, .64, .48, .75, .52) },
+  ];
+  let notify;
+  const store = { snapshot: () => history, subscribe: (listener) => { notify = listener; return () => {}; } };
+  render(<SoundInspector lens={{ store }} stopLive={vi.fn()} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Sound details' }));
+  expect(screen.getByText('Bright / energetic')).toBeTruthy();
+  expect(screen.getByText('CLAP head')).toBeTruthy();
+  expect(screen.getByRole('img', { name: /Valence \+0\.64, arousal \+0\.48, Bright \/ energetic, 2 trail points/ })).toBeTruthy();
+  expect(screen.getByText('Warm +0.75')).toBeTruthy();
+  expect(screen.getByText('Bright +0.52')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Freeze' }));
+  history = [{ clip: 'live', elapsed: 2.5, frame: readings(2.5, -.5, -.5, .1, .1) }];
+  notify();
+  expect(screen.getByText('Bright / energetic')).toBeTruthy();
+});

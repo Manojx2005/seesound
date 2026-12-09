@@ -33,6 +33,7 @@ Chromesthesia is a form of synesthesia where sounds produce colours. SeeSound li
 - **Live notes in Sound details.** The ten-second note roll shows when notes start and end, with letter names and fixed-do katakana together by default. It also reports pitch height and offers Latin fixed do and movable do. Basic Pitch runs in a browser worker, with spectral estimates available when the model cannot load. Reference clips, freeze and expert review work from the same overview.
 - **Extended harmony in Sound details.** The chord strip shows sevenths, suspended, diminished, augmented and power chords, with slash notation when a bass note differs from the root. The inspector also reports key clarity, major–minor balance, intervals, consonance, tension and chord-change rate.
 - **Sound review lab.** Open **Review lab** on the main page to check local audio or generated references, mark moments for review, import and export role-only reviews, and record parameter values to JSON or CSV.
+- **Emotion space in Sound details.** The Emotion section displays live valence and arousal on a 2D plane with a 10 s trail, top CLAP descriptors (`warm`, `bright`, `dark`, `dreamy`, `aggressive`, `smooth`, `metallic`, `airy`), and supports an offline-trained CLAP head with a low-confidence fallback when no head is loaded.
 - **Detailed styles with MAEST.** A music-specific model trained on Discogs scores **400 styles** (House, Acid, Boom Bap, Shoegaze, J-pop, City Pop, Kayōkyoku…) over the last 30 s of audio. The quick AudioSet model answers within about 3 s; MAEST then refines the answer in the background about every 10–15 s.
 - **Steady display.** The headline only changes when a new answer has held for 2.5 s. List rows swap only when one style clearly overtakes another. "Japanese" switches on at 55% and off below 40%. Scores are smoothed over time, not per update.
 - **Japanese music detection.** An "Is it Japanese?" score and the likely style: J-pop, anime song, idol pop, J-rock, city pop, Vocaloid, enka, traditional (hōgaku) or taiko. *Not yet measured on real Japanese songs.* See `data/README.md` §8.1.
@@ -66,10 +67,12 @@ The first launch downloads the models: about 51 MB on a computer with WebGPU, or
 | `npm run eval:notes -- --model path/to/nmp.onnx` | Benchmark Basic Pitch ONNX with the same scores and degradations |
 | `npm run eval:harmony` | Benchmark chords, bass, key profiles and other harmony measures on generated progressions |
 | `npm run eval:rhythm` | Benchmark tempo, beat accuracy and onset-grid measures with generated rhythms |
+| `npm run eval:emotion` | Benchmark synthetic emotion probes, CLAP descriptor vectors and optional fitted affect heads |
 | `npm run eval:sound -- --reviews path/to/reviews` | Merge role and parameter agreement into the current synthetic report |
 | `npm run export:taxonomy` | Regenerate `data/taxonomy.json` for the Python evaluation code |
 | `npm run validate:data` | Check the data team's CSV files |
 | `npm run build:styles` | Recompute the Japanese-style text embeddings after editing `src/style/styles.js` |
+| `npm run build:descriptors` | Recompute the CLAP descriptor text embeddings after editing `src/sound/extractors/descriptorPrompts.js` |
 
 The [local note corpus setup](eval/sound_bench/README.md) covers MIDI export, optional SoundFont rendering, and evaluation of a rendered manifest.
 

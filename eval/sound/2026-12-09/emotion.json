@@ -1,0 +1,608 @@
+{
+  "suite": "emotion",
+  "date": "2026-12-09",
+  "rate": 48000,
+  "corpus": "generated emotion probes",
+  "results": [
+    {
+      "id": "clean",
+      "label": "Clean",
+      "metrics": {
+        "valenceCheckRate": 1,
+        "arousalOrderRate": 1,
+        "silenceGating": 1,
+        "estimateMicros": 3.677665369648517
+      },
+      "outcomes": [
+        {
+          "id": "happy-fast",
+          "valence": 1,
+          "arousal": 0.41569245262320115,
+          "valenceConf": 0.36875,
+          "estimateMicros": 6.5875486381309045,
+          "hops": 257
+        },
+        {
+          "id": "sad-slow",
+          "valence": -1,
+          "arousal": -0.30236486315825456,
+          "valenceConf": 0.36875,
+          "estimateMicros": 4.747081712062806,
+          "hops": 257
+        },
+        {
+          "id": "tense-fast",
+          "valence": -0.6600305959884458,
+          "arousal": 0.5504646454201461,
+          "valenceConf": 0.446875,
+          "estimateMicros": 3.7206225680839675,
+          "hops": 257
+        },
+        {
+          "id": "calm-slow",
+          "valence": 0.35,
+          "arousal": -0.3402546452130869,
+          "valenceConf": 0.359375,
+          "estimateMicros": 3.3330739299649057,
+          "hops": 257
+        },
+        {
+          "id": "silence-stale-mood",
+          "valence": null,
+          "arousal": null,
+          "valenceConf": 0,
+          "estimateMicros": 0,
+          "hops": 93
+        }
+      ]
+    },
+    {
+      "id": "crowd-20",
+      "label": "20 dB SNR",
+      "metrics": {
+        "valenceCheckRate": 1,
+        "arousalOrderRate": 1,
+        "silenceGating": 1,
+        "estimateMicros": 2.256342412443764
+      },
+      "outcomes": [
+        {
+          "id": "happy-fast",
+          "valence": 1,
+          "arousal": 0.4229156197131917,
+          "valenceConf": 0.36875,
+          "estimateMicros": 2.603501945519376,
+          "hops": 257
+        },
+        {
+          "id": "sad-slow",
+          "valence": -1,
+          "arousal": -0.3398688329702043,
+          "valenceConf": 0.36875,
+          "estimateMicros": 3.1824902723691513,
+          "hops": 257
+        },
+        {
+          "id": "tense-fast",
+          "valence": -0.6597386328780556,
+          "arousal": 0.2811422456157469,
+          "valenceConf": 0.446875,
+          "estimateMicros": 2.537354085612917,
+          "hops": 257
+        },
+        {
+          "id": "calm-slow",
+          "valence": 0.35,
+          "arousal": -0.41665762495571784,
+          "valenceConf": 0.359375,
+          "estimateMicros": 2.958365758717377,
+          "hops": 257
+        },
+        {
+          "id": "silence-stale-mood",
+          "valence": null,
+          "arousal": null,
+          "valenceConf": 0,
+          "estimateMicros": 0,
+          "hops": 93
+        }
+      ]
+    },
+    {
+      "id": "crowd-10",
+      "label": "10 dB SNR",
+      "metrics": {
+        "valenceCheckRate": 1,
+        "arousalOrderRate": 1,
+        "silenceGating": 1,
+        "estimateMicros": 2.4857587548609117
+      },
+      "outcomes": [
+        {
+          "id": "happy-fast",
+          "valence": 1,
+          "arousal": 0.09215829138605823,
+          "valenceConf": 0.36875,
+          "estimateMicros": 2.958754863817227,
+          "hops": 257
+        },
+        {
+          "id": "sad-slow",
+          "valence": -1,
+          "arousal": -0.36953702468592736,
+          "valenceConf": 0.36875,
+          "estimateMicros": 3.109338521412097,
+          "hops": 257
+        },
+        {
+          "id": "tense-fast",
+          "valence": -0.6591010333571565,
+          "arousal": 0.3697799999750852,
+          "valenceConf": 0.446875,
+          "estimateMicros": 3.706225680935126,
+          "hops": 257
+        },
+        {
+          "id": "calm-slow",
+          "valence": 0.35,
+          "arousal": -0.34849215381268145,
+          "valenceConf": 0.359375,
+          "estimateMicros": 2.654474708140109,
+          "hops": 257
+        },
+        {
+          "id": "silence-stale-mood",
+          "valence": null,
+          "arousal": null,
+          "valenceConf": 0,
+          "estimateMicros": 0,
+          "hops": 93
+        }
+      ]
+    },
+    {
+      "id": "crowd-5",
+      "label": "5 dB SNR",
+      "metrics": {
+        "valenceCheckRate": 1,
+        "arousalOrderRate": 1,
+        "silenceGating": 1,
+        "estimateMicros": 4.885680933842581
+      },
+      "outcomes": [
+        {
+          "id": "happy-fast",
+          "valence": 1,
+          "arousal": 0.17757986387924812,
+          "valenceConf": 0.36875,
+          "estimateMicros": 3.0015564202391025,
+          "hops": 257
+        },
+        {
+          "id": "sad-slow",
+          "valence": -1,
+          "arousal": -0.34646345038694093,
+          "valenceConf": 0.36875,
+          "estimateMicros": 6.2782101167259405,
+          "hops": 257
+        },
+        {
+          "id": "tense-fast",
+          "valence": -0.6604606753356538,
+          "arousal": 0.29826766782292574,
+          "valenceConf": 0.446875,
+          "estimateMicros": 9.256420233419414,
+          "hops": 257
+        },
+        {
+          "id": "calm-slow",
+          "valence": 0.35,
+          "arousal": -0.379238886873514,
+          "valenceConf": 0.359375,
+          "estimateMicros": 5.8922178988284495,
+          "hops": 257
+        },
+        {
+          "id": "silence-stale-mood",
+          "valence": null,
+          "arousal": null,
+          "valenceConf": 0,
+          "estimateMicros": 0,
+          "hops": 93
+        }
+      ]
+    },
+    {
+      "id": "reverb-0.6",
+      "label": "RT60 0.6 s",
+      "metrics": {
+        "valenceCheckRate": 1,
+        "arousalOrderRate": 1,
+        "silenceGating": 1,
+        "estimateMicros": 3.174785992224998
+      },
+      "outcomes": [
+        {
+          "id": "happy-fast",
+          "valence": 1,
+          "arousal": 0.432347929686953,
+          "valenceConf": 0.36875,
+          "estimateMicros": 4.712840466928578,
+          "hops": 257
+        },
+        {
+          "id": "sad-slow",
+          "valence": -1,
+          "arousal": -0.31545880483529054,
+          "valenceConf": 0.36875,
+          "estimateMicros": 3.707782101146965,
+          "hops": 257
+        },
+        {
+          "id": "tense-fast",
+          "valence": -0.6183526230648725,
+          "arousal": 0.5252581232757905,
+          "valenceConf": 0.446875,
+          "estimateMicros": 4.786770427994206,
+          "hops": 257
+        },
+        {
+          "id": "calm-slow",
+          "valence": 0.35,
+          "arousal": -0.4081534485762077,
+          "valenceConf": 0.359375,
+          "estimateMicros": 2.666536965055241,
+          "hops": 257
+        },
+        {
+          "id": "silence-stale-mood",
+          "valence": null,
+          "arousal": null,
+          "valenceConf": 0,
+          "estimateMicros": 0,
+          "hops": 93
+        }
+      ]
+    },
+    {
+      "id": "reverb-1.5",
+      "label": "RT60 1.5 s",
+      "metrics": {
+        "valenceCheckRate": 1,
+        "arousalOrderRate": 1,
+        "silenceGating": 1,
+        "estimateMicros": 2.310972762639113
+      },
+      "outcomes": [
+        {
+          "id": "happy-fast",
+          "valence": 1,
+          "arousal": 0.41157141609823356,
+          "valenceConf": 0.36875,
+          "estimateMicros": 2.39922178990209,
+          "hops": 257
+        },
+        {
+          "id": "sad-slow",
+          "valence": -1,
+          "arousal": -0.2500580994360574,
+          "valenceConf": 0.36875,
+          "estimateMicros": 2.52879377432748,
+          "hops": 257
+        },
+        {
+          "id": "tense-fast",
+          "valence": -0.7548410487714998,
+          "arousal": 0.5585631830868303,
+          "valenceConf": 0.446875,
+          "estimateMicros": 4.4474708171207356,
+          "hops": 257
+        },
+        {
+          "id": "calm-slow",
+          "valence": 0.35,
+          "arousal": -0.43470509179678235,
+          "valenceConf": 0.359375,
+          "estimateMicros": 2.179377431845259,
+          "hops": 257
+        },
+        {
+          "id": "silence-stale-mood",
+          "valence": null,
+          "arousal": null,
+          "valenceConf": 0,
+          "estimateMicros": 0,
+          "hops": 93
+        }
+      ]
+    },
+    {
+      "id": "reverb-3",
+      "label": "RT60 3 s",
+      "metrics": {
+        "valenceCheckRate": 1,
+        "arousalOrderRate": 1,
+        "silenceGating": 1,
+        "estimateMicros": 2.474785992217575
+      },
+      "outcomes": [
+        {
+          "id": "happy-fast",
+          "valence": 1,
+          "arousal": 0.4138293966438027,
+          "valenceConf": 0.36875,
+          "estimateMicros": 3.49027237354414,
+          "hops": 257
+        },
+        {
+          "id": "sad-slow",
+          "valence": -1,
+          "arousal": -0.1579286026093124,
+          "valenceConf": 0.36875,
+          "estimateMicros": 2.911284046713829,
+          "hops": 257
+        },
+        {
+          "id": "tense-fast",
+          "valence": -0.6946339888528891,
+          "arousal": 0.5304864081064236,
+          "valenceConf": 0.446875,
+          "estimateMicros": 3.819455252964571,
+          "hops": 257
+        },
+        {
+          "id": "calm-slow",
+          "valence": 0.35,
+          "arousal": -0.2663244209196851,
+          "valenceConf": 0.359375,
+          "estimateMicros": 2.152918287865335,
+          "hops": 257
+        },
+        {
+          "id": "silence-stale-mood",
+          "valence": null,
+          "arousal": null,
+          "valenceConf": 0,
+          "estimateMicros": 0,
+          "hops": 93
+        }
+      ]
+    },
+    {
+      "id": "gain-30",
+      "label": "-30 dB gain",
+      "metrics": {
+        "valenceCheckRate": 1,
+        "arousalOrderRate": 1,
+        "silenceGating": 1,
+        "estimateMicros": 1.5371206225743534
+      },
+      "outcomes": [
+        {
+          "id": "happy-fast",
+          "valence": 1,
+          "arousal": 0.006880226450100273,
+          "valenceConf": 0.36875,
+          "estimateMicros": 1.6447470817088234,
+          "hops": 257
+        },
+        {
+          "id": "sad-slow",
+          "valence": -1,
+          "arousal": -0.7117616773899551,
+          "valenceConf": 0.36875,
+          "estimateMicros": 1.8023346303012049,
+          "hops": 257
+        },
+        {
+          "id": "tense-fast",
+          "valence": -0.660030596002269,
+          "arousal": 0.1340723915793914,
+          "valenceConf": 0.446875,
+          "estimateMicros": 1.908171206249213,
+          "hops": 257
+        },
+        {
+          "id": "calm-slow",
+          "valence": 0.35,
+          "arousal": -0.8383338001774456,
+          "valenceConf": 0.359375,
+          "estimateMicros": 2.3303501946125262,
+          "hops": 257
+        },
+        {
+          "id": "silence-stale-mood",
+          "valence": null,
+          "arousal": null,
+          "valenceConf": 0,
+          "estimateMicros": 0,
+          "hops": 93
+        }
+      ]
+    },
+    {
+      "id": "gain-50",
+      "label": "-50 dB gain",
+      "metrics": {
+        "valenceCheckRate": 1,
+        "arousalOrderRate": 1,
+        "silenceGating": 1,
+        "estimateMicros": 1.8214785991931208
+      },
+      "outcomes": [
+        {
+          "id": "happy-fast",
+          "valence": 1,
+          "arousal": -0.002274996016663597,
+          "valenceConf": 0.36875,
+          "estimateMicros": 1.8404669260344801,
+          "hops": 257
+        },
+        {
+          "id": "sad-slow",
+          "valence": -1,
+          "arousal": -0.7200037958903628,
+          "valenceConf": 0.36875,
+          "estimateMicros": 2.2758754862532773,
+          "hops": 257
+        },
+        {
+          "id": "tense-fast",
+          "valence": -0.660030596017324,
+          "arousal": 0.13041509786189612,
+          "valenceConf": 0.446875,
+          "estimateMicros": 2.9669260700771307,
+          "hops": 257
+        },
+        {
+          "id": "calm-slow",
+          "valence": 0.35,
+          "arousal": -0.8451634499197669,
+          "valenceConf": 0.359375,
+          "estimateMicros": 2.0241245136007167,
+          "hops": 257
+        },
+        {
+          "id": "silence-stale-mood",
+          "valence": null,
+          "arousal": null,
+          "valenceConf": 0,
+          "estimateMicros": 0,
+          "hops": 93
+        }
+      ]
+    },
+    {
+      "id": "clipping",
+      "label": "Clipping",
+      "metrics": {
+        "valenceCheckRate": 1,
+        "arousalOrderRate": 1,
+        "silenceGating": 1,
+        "estimateMicros": 2.5424124513985364
+      },
+      "outcomes": [
+        {
+          "id": "happy-fast",
+          "valence": 1,
+          "arousal": 0.47039800995024883,
+          "valenceConf": 0.36875,
+          "estimateMicros": 3.079377431949342,
+          "hops": 257
+        },
+        {
+          "id": "sad-slow",
+          "valence": -0.845655560307152,
+          "arousal": -0.15298507462686572,
+          "valenceConf": 0.45,
+          "estimateMicros": 2.6552529183645817,
+          "hops": 257
+        },
+        {
+          "id": "tense-fast",
+          "valence": -0.651588483696222,
+          "arousal": 0.6048346055979643,
+          "valenceConf": 0.446875,
+          "estimateMicros": 3.054863813289954,
+          "hops": 257
+        },
+        {
+          "id": "calm-slow",
+          "valence": 0.3184075600297267,
+          "arousal": -0.2291348600508906,
+          "valenceConf": 0.446875,
+          "estimateMicros": 3.922568093388804,
+          "hops": 257
+        },
+        {
+          "id": "silence-stale-mood",
+          "valence": null,
+          "arousal": null,
+          "valenceConf": 0,
+          "estimateMicros": 0,
+          "hops": 93
+        }
+      ]
+    },
+    {
+      "id": "phone",
+      "label": "Phone mic",
+      "metrics": {
+        "valenceCheckRate": 1,
+        "arousalOrderRate": 1,
+        "silenceGating": 1,
+        "estimateMicros": 2.0219455253402385
+      },
+      "outcomes": [
+        {
+          "id": "happy-fast",
+          "valence": 1,
+          "arousal": 0.39603241439757025,
+          "valenceConf": 0.36875,
+          "estimateMicros": 2.371206225720943,
+          "hops": 257
+        },
+        {
+          "id": "sad-slow",
+          "valence": -1,
+          "arousal": -0.362872642702814,
+          "valenceConf": 0.36875,
+          "estimateMicros": 2.3373540855994213,
+          "hops": 257
+        },
+        {
+          "id": "tense-fast",
+          "valence": -0.6622736661047192,
+          "arousal": 0.529029323405928,
+          "valenceConf": 0.446875,
+          "estimateMicros": 2.8284046693018423,
+          "hops": 257
+        },
+        {
+          "id": "calm-slow",
+          "valence": 0.35,
+          "arousal": -0.4448808747003501,
+          "valenceConf": 0.359375,
+          "estimateMicros": 2.5727626460789863,
+          "hops": 257
+        },
+        {
+          "id": "silence-stale-mood",
+          "valence": null,
+          "arousal": null,
+          "valenceConf": 0,
+          "estimateMicros": 0,
+          "hops": 93
+        }
+      ]
+    }
+  ],
+  "descriptors": {
+    "promptCount": 8,
+    "dim": 512,
+    "minSelfSimilarity": 0.9999999999999998,
+    "maxOffDiagonalSimilarity": 0.7439349562197741,
+    "microsPerResult": 50.34649999999601
+  },
+  "headEvaluation": {
+    "count": 40,
+    "valence": {
+      "n": 40,
+      "r": 0.9999999999999999,
+      "rmse": 8.037089815453661e-9,
+      "mae": 7.221038701710203e-9
+    },
+    "arousal": {
+      "n": 40,
+      "r": 1,
+      "rmse": 8.037089816833744e-9,
+      "mae": 7.2210387034449265e-9
+    },
+    "microsPerResult": 16.330000000016298,
+    "targetsMet": {
+      "valence": true,
+      "arousal": true
+    }
+  },
+  "usingRealDataset": false
+}
