@@ -18,6 +18,16 @@ coverage/
 *.onnx
 *.pt
 *.safetensors
+
+# Test photos and frames stay on the shared drive too (vision test set)
+*.jpg
+*.jpeg
+*.png
+*.webp
+*.avif
+testImages/
+eval/vision_bench/out/
+.pytest_cache/
 .venv/
 __pycache__/
 .ipynb_checkpoints/

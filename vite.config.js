@@ -2,6 +2,7 @@ import react from '@vitejs/plugin-react';
 import { defineConfig, loadEnv } from 'vite';
 import { checklistPlugin } from './server/checklistPlugin.js';
 import { identifyPlugin } from './server/identifyPlugin.js';
+import { visionRuntimePlugin } from './server/visionRuntimePlugin.js';
 
 // Cross-origin isolation lets the model run on several CPU threads (SharedArrayBuffer).
 // "credentialless" keeps Google Fonts, album art and the model downloads working.
@@ -15,17 +16,20 @@ export default defineConfig(({ mode }) => {
   // (only VITE_-prefixed variables reach the browser).
   const env = loadEnv(mode, process.cwd(), '');
   return {
-    plugins: [react(), checklistPlugin(), identifyPlugin({ shazamKey: env.SHAZAM_RAPIDAPI_KEY ?? '', audiotagKey: env.AUDIOTAG_API_KEY ?? '', acoustidKey: env.ACOUSTID_CLIENT_KEY ?? '' })],
+    plugins: [react(), visionRuntimePlugin(), checklistPlugin(), identifyPlugin({ shazamKey: env.SHAZAM_RAPIDAPI_KEY ?? '', audiotagKey: env.AUDIOTAG_API_KEY ?? '', acoustidKey: env.ACOUSTID_CLIENT_KEY ?? '' })],
     server: { headers: ISOLATION_HEADERS },
     preview: { headers: ISOLATION_HEADERS },
-    worker: { format: 'es' },
+    worker: { format: 'es', plugins: () => [visionRuntimePlugin()] },
+    // Two pages: the app, and the vision test lab (/vision-lab.html).
+    build: { rollupOptions: { input: { main: 'index.html', visionLab: 'vision-lab.html' } } },
     optimizeDeps: { exclude: ['@huggingface/transformers'] },
     test: {
       environment: 'node',
       include: ['tests/**/*.test.{js,jsx}'],
       coverage: {
         provider: 'v8',
-        include: ['server/**', 'scripts/lib/**', 'src/genre/**', 'src/ui/**', 'src/song/**', 'src/components/**', 'src/audio/resample.js', 'src/audio/ringBuffer.js'],
+        include: ['server/**', 'scripts/lib/**', 'src/genre/**', 'src/ui/**', 'src/song/**', 'src/components/**', 'src/audio/resample.js', 'src/audio/ringBuffer.js', 'src/vision/**', 'src/vision-lab/**'],
+        exclude: ['src/vision/detector.worker.js', 'src/vision-lab/main.jsx', 'src/vision-lab/useDetector.js', 'src/vision-lab/files.js'],
         thresholds: { lines: 80, functions: 80, branches: 80 },
       },
     },

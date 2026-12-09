@@ -1,0 +1,36 @@
+{
+  "_about": "Single source for the vision classes, used by src/vision/classes.js and the Python GPU bench (eval/vision_bench). prompts: text queries for open-vocabulary detectors. family: groups instruments a model may not tell apart (bass vs electric guitar). vocabularies: how fixed-class models name things, mapped to our classes; unlisted labels are ignored.",
+  "person": { "name": "Person", "prompts": ["a photo of a person"] },
+  "instruments": [
+    { "name": "Electric guitar", "family": "guitars", "weight": 1, "prompts": ["a photo of an electric guitar"] },
+    { "name": "Acoustic guitar", "family": "guitars", "weight": 1, "prompts": ["a photo of an acoustic guitar"] },
+    { "name": "Bass guitar", "family": "guitars", "weight": 1, "prompts": ["a photo of a bass guitar"] },
+    { "name": "Guitar", "family": "guitars", "weight": 1, "prompts": [] },
+    { "name": "Drum kit", "family": "drums", "weight": 1, "prompts": ["a photo of a drum kit", "a photo of drums and cymbals"] },
+    { "name": "Keyboard", "family": "keys", "weight": 1, "prompts": ["a photo of a keyboard instrument", "a photo of a piano"] },
+    { "name": "Violin", "family": "strings", "weight": 1, "prompts": ["a photo of a violin"] },
+    { "name": "Cello", "family": "strings", "weight": 1, "prompts": ["a photo of a cello"] },
+    { "name": "Saxophone", "family": "winds", "weight": 1, "prompts": ["a photo of a saxophone"] },
+    { "name": "Flute", "family": "winds", "weight": 1, "prompts": ["a photo of a flute"] },
+    { "name": "Trumpet", "family": "brass", "weight": 1, "prompts": ["a photo of a trumpet"] },
+    { "name": "Trombone", "family": "brass", "weight": 1, "prompts": ["a photo of a trombone"] },
+    { "name": "Microphone", "family": "vocals", "weight": 0.6, "prompts": ["a photo of a microphone"] }
+  ],
+  "vocabularies": {
+    "coco": { "person": "Person" },
+    "objects365": {
+      "Person": "Person",
+      "Guitar": "Guitar",
+      "Drum": "Drum kit",
+      "Cymbal": "Drum kit",
+      "Piano": "Keyboard",
+      "Violin": "Violin",
+      "Cello": "Cello",
+      "Saxophone": "Saxophone",
+      "Flute": "Flute",
+      "Trumpet": "Trumpet",
+      "Trombone": "Trombone",
+      "Microphone": "Microphone"
+    }
+  }
+}

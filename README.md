@@ -38,6 +38,7 @@ Chromesthesia is a form of synesthesia where sounds produce colours. SeeSound li
 - **A "music or not" check.** The app says so when it hears sound that isn't music, or when it hears silence.
 - **A colour wash** in the background, coloured by the family it hears. This is a placeholder until the real colour engine exists.
 - **Runs on the device.** No audio leaves the browser.
+- **Vision test build: who plays what, and where (still images).** A test lab at `/vision-lab.html` finds each performer, the instrument they hold and their stage position (left / centre / right) in photos, using a zero-shot detector (OWL-ViT, in the browser). It draws every stage on the image and measures accuracy against hand labels, and `npm run eval:vision` does the same from the command line. Every error is traced to the stage that caused it (detector, threshold, NMS, assignment or position). See [Vision test build](#vision-test-build). *Images only for now; live camera comes next.*
 
 ## Quick start
 
@@ -61,6 +62,7 @@ The first launch downloads the models: about 51 MB on a computer with WebGPU, or
 | `npm run coverage` | Run the tests with a coverage report (needs 80% or more) |
 | `npm run export:taxonomy` | Regenerate `data/taxonomy.json` for the Python evaluation code |
 | `npm run validate:data` | Check the data team's CSV files |
+| `npm run eval:vision` | Measure performer / instrument / position accuracy on labelled images (`-- --help` for options) |
 | `npm run build:styles` | Recompute the Japanese-style text embeddings after editing `src/style/styles.js` |
 
 ### Song identification setup (optional)
@@ -111,6 +113,38 @@ The keys are read only by the dev server (`server/identifyPlugin.js` adds them t
 - **Smoothing:** an exponential moving average stops the genre from flickering between updates.
 - **More labels for free:** the same model also scores instruments (guitar, drums, violin…) and moods (happy, sad, exciting…). These are the next things to add to the output.
 
+## Vision test build
+
+The camera side is being built and tested on **still images** first, so each part can be checked on its own before it runs live.
+
+```
+ image ─► detector (OWL-ViT, text prompts) ─► normalize ─► score threshold ─► NMS ─► who holds what + drop audience ─► stage position ─► SceneFrame
+          src/vision/detector.js               └──────── src/vision/postprocess.js ────────┘  assign.js, audience.js          position.js     pipeline.js
+```
+
+- **One slow stage, the rest instant.** Only the detector needs the model. Its raw output is kept (with a very low threshold), so every later stage can be re-run with new settings in milliseconds: move a slider in the lab, or use `--raw-in` on the command line.
+- **Every stage's output is kept** (`runPipeline().stages`), so a wrong answer can be traced. The lab draws them as switchable layers: all detections, after threshold + NMS, final performers, the labels (green dashed) and the errors (red).
+- **Errors name their cause:** `detector`, `threshold`, `nms`, `assignment`, `audience` or `position`. The report counts errors by cause, so you know which stage to fix first.
+- **Oracle mode** feeds the labels' own boxes in place of the detector. Anything still wrong is then a bug in assignment or position, not the model.
+- **Who holds what** is geometric for now: an instrument belongs to the person it overlaps most (a drummer who is mostly *inside* the kit's box counts too). Each person gets at most one instrument; microphones lose ties against real instruments. Pose ("hands on the instrument") can replace `associationScore()` later without touching the rest.
+- **The audience is left out** (`src/vision/audience.js`), by two rules with their own settings: people **cut off by the bottom edge** who start low in the frame (heads in front of the camera, `audienceLine`), and people **well below the highest instrument player** (a crowd further back, `belowStage`). Holding a real instrument always makes someone a performer; a microphone doesn't, because mic stands stand in front of the crowd. People on stage pick instruments first, so a head in front of the drum kit can't take it from the drummer. The lab shows removed audience as a grey layer, and labels can list `audience` boxes to measure the filter.
+- **How to use it:** with `npm run dev` running, open `http://localhost:5173/vision-lab.html`, add images, press *Load model* then *Run model on new images*, and load a labels file. The labelling format, metrics and command-line examples are in [`data/vision_testset/README.md`](data/vision_testset/README.md). The lab can run ten detectors (OWL-ViT, OWLv2, Grounding DINO, D-FINE Objects365, RF-DETR, RT-DETR) on the CPU or the GPU (WebGPU).
+
+### Comparing detectors on the GPU (prototype)
+
+`eval/vision_bench/` is a Python bench that runs 28 detectors on an NVIDIA GPU: OWL-ViT/OWLv2, Grounding DINO, MM-Grounding-DINO, YOLO-World, YOLOE, D-FINE (Objects365 and COCO), RF-DETR, RT-DETR, YOLO11 and YOLO26. It saves each one's raw output in the same format the lab reads. All scoring stays in the JavaScript above, so every model is judged the same way. Classes, prompts and each model's label names live in one file, `src/vision/classes.json`, shared by both sides.
+
+```bash
+cd eval/vision_bench
+export UV_PROJECT_ENVIRONMENT=~/.seesound-bench-venv     # keep the ~5 GB environment out of synced folders
+uv sync                                                  # Python 3.12, PyTorch + CUDA, transformers, ultralytics, rfdetr
+uv run --no-sync python -m seesound_bench.run --list
+uv run --no-sync python -m seesound_bench.run --labels labels.json --images <folder> --models all --out out/
+cd ../.. && npm run compare:vision -- --labels labels.json --raw-dir eval/vision_bench/out --sweep --combine yolo26n+owlvit-b32
+```
+
+`--combine person+instrument` pairs a people-only detector with an instrument detector. `--sweep` finds each model's best score thresholds, because models score on different scales; it's tuned on the test images themselves, so it's optimistic. A first run on 4 photos (too few to trust) found people easy (YOLO26n: 31 ms), while instrument type (bass vs electric vs acoustic guitar) was the weak point for every fast model. YOLO-World v2 L was the best fast option: 46 ms per image, every instrument family right, guitar type often wrong. All licences are fine for this non-commercial project. Ultralytics models are AGPL-3.0.
+
 ## Project structure
 
 ```
@@ -121,6 +155,9 @@ src/
 ├── hooks/          useGenreListener: connects audio, worker and React state
 ├── components/     React UI (Stage, Controls, Scores, Aura)
 ├── ui/             pure helpers for UI text and colour strength
+├── vision/         camera side: detector, pipeline stages, SceneFrame (no React)
+│   └── eval/       labels, matching, metrics with error causes, reports
+├── vision-lab/     the vision test lab page (vision-lab.html)
 ├── App.jsx
 └── main.jsx
 public/
@@ -131,7 +168,7 @@ docs/               project plan and week-1 checklists
 scripts/            build helpers
 ```
 
-Planned folders: `src/vision/` (camera models), `src/visual/` (colour renderer), `eval/` (evaluation notebooks and reports) and `design/` (exported design work).
+Planned folders: `src/visual/` (colour renderer), `eval/` (evaluation notebooks and reports) and `design/` (exported design work).
 
 ## The shared data formats
 
@@ -154,12 +191,13 @@ Every module talks through two small formats. That way the audio, vision and vis
   t: 18340.0,
   performers: [
     { id: 3, box: [0.12, 0.30, 0.18, 0.55],        // x, y, w, h as 0–1 fractions
-      instrument: "Electric guitar", conf: 0.88, playing: true }
+      instrument: "Electric guitar", conf: 0.88, playing: true,
+      position: "left" }                            // left | center | right, as the camera sees it (proposed)
   ]
 }
 ```
 
-The genre part of `MusicFrame` is already produced by `toMusicFrame()` in `src/genre/scoring.js`.
+The genre part of `MusicFrame` is already produced by `toMusicFrame()` in `src/genre/scoring.js`. `SceneFrame` is produced by `runPipeline()` in `src/vision/pipeline.js` (from still images for now). `playing` stays `null` until pose or sound matching exists. `position` is a proposed addition: agree it with the team before relying on it.
 
 ## Roadmap
 
@@ -226,6 +264,7 @@ The full plan is in `docs/plan.html` and the day-1 checklists are in `docs/week1
 - Cross-origin isolation uses `credentialless`, which Chromium browsers support. Other browsers fall back to a single CPU thread.
 - Not yet tested with loud, distorted concert audio.
 - Only tested in Chromium browsers so far.
+- The vision test build uses a general zero-shot detector, not one trained on stages. A first check on two real gig photos found every performer, but mixed up bass and electric guitar, and gave a drummer hidden behind the kit the wrong instrument. Expect many false instrument boxes until there's a trained detector; the real numbers will come from the labelled test set. Stage position uses fixed thirds of the image, so a performer near a boundary can land in the next column.
 
 ---
 

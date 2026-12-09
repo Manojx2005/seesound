@@ -11,7 +11,9 @@
     "export:taxonomy": "node scripts/export-taxonomy.js",
     "validate:data": "node scripts/validate-data.js",
     "build:styles": "node scripts/build-style-embeddings.js",
-    "checklist": "node scripts/checklist-status.js"
+    "checklist": "node scripts/checklist-status.js",
+    "eval:vision": "node scripts/eval-vision.js",
+    "compare:vision": "node scripts/compare-vision.js"
   },
   "license": "UNLICENSED",
   "type": "module",
