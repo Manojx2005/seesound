@@ -8,6 +8,13 @@ import { affectEstimate, fittedAffect, prepareAffectHead, SILENCE_DB } from './e
 import { loadDescriptorVectors, scoreDescriptors } from './extractors/descriptors.js';
 import descriptorEmbeddings from './extractors/descriptorEmbeddings.json' with { type: 'json' };
 import { harmonicity, periodicity, richness, spectralCentroid } from './extractors/timbre.js';
+import {
+  createAttackTracker, createMfccExtractor, distortionScore, octaveBandsDb,
+  psychoacousticRoughness, psychoacousticSharpness, spectralFlatness, spectralRolloff,
+} from './extractors/timbreExtra.js';
+import { createMelodyTracker } from './extractors/melody.js';
+import { createReverbTracker, stereoReadings } from './extractors/space.js';
+import { createStructureTracker } from './extractors/structure.js';
 import { tuningEstimate, tuningObservation } from './extractors/tuning.js';
 import { noteReadings, spectralPitchHeight } from './notes/noteValues.js';
 import { createHarmonyAnalysis } from './harmony/analysis.js';
@@ -26,6 +33,7 @@ export function trackerValues(before, events) {
       'harmony.chord': reading(chord, chord?.score ?? 0),
       'harmony.key': reading(event.key, event.key?.confidence ?? 0),
       ...(event.type === 'tick' ? pulseReadings(event) : {}),
+      ...(event.type === 'tick' ? { 'rhythm.meter': reading(event.meter ?? null, event.meter?.confidence ?? 0) } : {}),
       ...(event.type === 'beat' ? { 'rhythm.beat': reading({ time: event.time }) } : {}),
     };
   }, before);
@@ -33,8 +41,11 @@ export function trackerValues(before, events) {
 
 function pulseReadings({ bpm, pulse }) {
   const confidence = pulse?.strength ?? (bpm === null ? 0 : 1);
+  const alternatives = pulse?.alternatives ?? [];
+  const uncertain = Boolean(pulse && (pulse.clarity < .22
+    || alternatives.some(({ score }) => pulse.score - score < .07)));
   return {
-    'rhythm.tempo': reading(bpm === null ? null : { bpm, alternatives: pulse?.alternatives ?? [] }, confidence),
+    'rhythm.tempo': reading(bpm === null ? null : { bpm, alternatives, uncertain }, confidence),
     'rhythm.pulseClarity': reading(pulse?.clarity ?? null, confidence),
     'rhythm.syncopation': reading(pulse?.syncopation ?? null, confidence),
     ...(bpm === null ? { 'rhythm.beatStrength': reading(null) } : {}),
@@ -46,6 +57,11 @@ export function createLensEngine({ sampleRate, profile = null, affectHead = null
   const preparedHead = affectHead ? prepareAffectHead(affectHead) : null;
   const cache = createFrameCache(sampleRate);
   const meter = createLevelMeter(sampleRate);
+  const mfccExtractor = createMfccExtractor(sampleRate, FFT_SIZE);
+  const attackTracker = createAttackTracker(sampleRate);
+  const melodyTracker = createMelodyTracker(sampleRate);
+  const reverbTracker = createReverbTracker(sampleRate);
+  const structureTracker = createStructureTracker();
   const hpss = hpssConfig(sampleRate, FFT_SIZE, HOP_SIZE);
   const slowHops = Math.max(1, Math.round(0.5 * sampleRate / HOP_SIZE));
   // 0.5 s publishes, with HPSS computed at hop resolution so transients cannot fall between snapshots.
@@ -67,10 +83,12 @@ export function createLensEngine({ sampleRate, profile = null, affectHead = null
   let lastTuning = -Infinity;
   let peakPercussion = -Infinity;
   let noteEvents = [];
+  let hasModelNotes = false;
   let spellingKey = null;
   let pitchHeight = reading(null);
   let harmony = null;
   let pendingHarmony = [];
+  let latestStereo = null;
 
   const measure = profile ? (id, task) => {
     const started = performance.now();
@@ -104,11 +122,13 @@ export function createLensEngine({ sampleRate, profile = null, affectHead = null
     return dsp['timbre.percussiveLoudness'];
   }
 
-  function analyse(time) {
+  function analyse(time, captureTime) {
     const publishSlow = hop % slowHops === 0;
+    const hopAudio = window.subarray(FFT_SIZE - HOP_SIZE);
     const frame = measure('shared', () => buildAnalysisFrame(window, sampleRate, cache, tuning.raw ?? 0, true, measure));
-    const levels = measure('loudness', () => meter.push(window.subarray(FFT_SIZE - HOP_SIZE)));
+    const levels = measure('loudness', () => meter.push(hopAudio));
     const period = measure('periodicity', () => periodicity(frame));
+    const harm = measure('timbre.harmonicity', () => harmonicity(frame, period));
     pitchFrame(frame, time, publishSlow);
     if (publishSlow) pitchHeight = measure('pitch.height spectral', () => spectralPitchHeight(frame, tuning.raw ?? 0));
     const onset = measure('rhythm.onsetRate', () => {
@@ -117,18 +137,54 @@ export function createLensEngine({ sampleRate, profile = null, affectHead = null
       lastSpectrum = spectrum;
       return onsetRate(onsets.events, time);
     });
+    const centroid = measure('timbre.spectralCentroid', () => spectralCentroid(frame));
+    const bandsDb = measure('timbre.bands[7]', () => octaveBandsDb(frame, FFT_SIZE));
+    const activeNotes = hasModelNotes && Number.isFinite(captureTime)
+      ? noteEvents.filter(({ t0, t1 }) => t0 <= captureTime && (t1 === null || t1 >= captureTime - 100))
+      : [];
+    const melodic = measure('pitch.melody', () => melodyTracker.step({
+      frame, period, harm, tuning: tuning.raw ?? 0, activeNotes, time, publishSlow,
+    }));
+    const attack = measure('timbre.attack', () => attackTracker.push(hopAudio));
+    const astReverb = lastHeads?.effect ? Math.max(lastHeads.effect.Reverberation ?? 0, lastHeads.effect.Echo ?? 0) : null;
+    const reverb = measure('space.reverb', () => reverbTracker.push(hopAudio, astReverb));
+    const stereo = measure('space.stereo', () => stereoReadings(latestStereo));
+    const structure = publishSlow ? measure('structure', () => structureTracker.step({
+      time, chroma: frame.chroma, bandsDb, loudness: levels.momentary ?? frame.rms, onsetRate: onset, centroid,
+    })) : null;
     return {
       'level.rms': reading(frame.rms),
       'level.loudnessMomentary': reading(levels.momentary),
       'level.loudnessShortTerm': reading(levels.shortTerm),
       'level.accent': reading(levels.accent),
-      'timbre.spectralCentroid': reading(measure('timbre.spectralCentroid', () => spectralCentroid(frame))),
-      'timbre.harmonicity': reading(measure('timbre.harmonicity', () => harmonicity(frame, period))),
+      'level.dynamics': publishSlow ? reading(levels.dynamics) : (dsp['level.dynamics'] ?? reading(levels.dynamics)),
+      'timbre.spectralCentroid': reading(centroid),
+      'timbre.harmonicity': reading(harm),
       'timbre.richness': reading(measure('timbre.richness', () => richness(frame, period)), period?.r ?? 0),
       'timbre.percussiveLoudness': percussiveFrame(frame, publishSlow),
+      'timbre.flatness': reading(measure('timbre.flatness', () => spectralFlatness(frame))),
+      'timbre.rolloff': reading(measure('timbre.rolloff', () => spectralRolloff(frame))),
+      'timbre.bands[7]': reading(bandsDb),
+      'timbre.mfcc[13]': reading(measure('timbre.mfcc[13]', () => mfccExtractor(frame.spectrum, frame.power))),
+      'timbre.attack': publishSlow ? reading(attack) : (dsp['timbre.attack'] ?? reading(attack)),
+      'timbre.distortion': measure('timbre.distortion', () => distortionScore(frame, period, lastHeads?.effect?.Distortion)),
+      'timbre.roughness': publishSlow
+        ? reading(measure('timbre.roughness', () => harmony?.roughness ?? psychoacousticRoughness(frame)))
+        : (dsp['timbre.roughness'] ?? reading(harmony?.roughness ?? null)),
+      'timbre.sharpness': publishSlow
+        ? reading(measure('timbre.sharpness', () => psychoacousticSharpness(frame)))
+        : (dsp['timbre.sharpness'] ?? reading(null)),
       'rhythm.onsetRate': publishSlow ? reading(onset) : dsp['rhythm.onsetRate'],
       'tuning.offsetCents': tuning,
       'pitch.classes[12]': reading(frame.chroma, Math.max(...frame.chroma)),
+      'pitch.melody': melodic.melody,
+      'pitch.contour': melodic.contour,
+      'pitch.vibrato': melodic.vibrato,
+      'space.pan': stereo.pan,
+      'space.width': stereo.width,
+      'space.reverb': publishSlow ? reverb : (dsp['space.reverb'] ?? reverb),
+      'structure.novelty': structure ? structure.novelty : (dsp['structure.novelty'] ?? reading(null)),
+      'structure.energyTrend': structure ? structure.energyTrend : (dsp['structure.energyTrend'] ?? reading(null)),
     };
   }
 
@@ -158,20 +214,25 @@ export function createLensEngine({ sampleRate, profile = null, affectHead = null
   }
 
   // Private streaming buffers only. Capture data and published frames are never mutated.
-  function push(chunk, { events = [], captureTime, collect = true } = {}) {
+  function push(chunk, { events = [], captureTime, stereo = null, collect = true } = {}) {
+    latestStereo = stereo;
     tracker = measure('tracker merge', () => trackerValues(tracker, events));
-    pendingHarmony.push(...measure('harmony analysis', () => harmonyAnalysis.push(chunk, tuning.raw ?? 0)));
+    const simultaneousNotes = hasModelNotes && Number.isFinite(captureTime)
+      ? noteEvents.filter(({ t0, t1 }) => t0 <= captureTime && (t1 === null || t1 > captureTime - 250))
+      : [];
+    pendingHarmony.push(...measure('harmony analysis', () => harmonyAnalysis.push(chunk, tuning.raw ?? 0, simultaneousNotes)));
     const frames = [];
     let next = 0;
     for (let i = 0; i < chunk.length; i += 1) {
       window[fill++] = sanitizeSample(chunk[i]);
       if (fill !== FFT_SIZE) continue;
       hop += 1;
-      dsp = analyse(hop * HOP_SIZE / sampleRate);
+      const sampleTime = captureTime === undefined ? undefined : captureTime - (chunk.length - i - 1) * 1000 / sampleRate;
+      dsp = analyse(hop * HOP_SIZE / sampleRate, sampleTime);
       while (pendingHarmony[next]?.time <= hop * HOP_SIZE / sampleRate) harmony = pendingHarmony[next++];
       window.copyWithin(0, HOP_SIZE);
       fill = FFT_SIZE - HOP_SIZE;
-      if (collect) frames.push(frame(captureTime === undefined ? undefined : captureTime - (chunk.length - i - 1) * 1000 / sampleRate));
+      if (collect) frames.push(frame(sampleTime));
     }
     pendingHarmony = pendingHarmony.slice(next);
     return frames;
@@ -187,6 +248,7 @@ export function createLensEngine({ sampleRate, profile = null, affectHead = null
       ...semanticValues(result?.heads),
       ...descriptors,
       'style.genre': reading(result?.genre ?? null, result?.genre?.scores[result.genre.top] ?? 0),
+      'style.detail': reading(result?.detail ?? null, result?.detail?.score ?? 0),
     }));
   }
 
@@ -194,9 +256,10 @@ export function createLensEngine({ sampleRate, profile = null, affectHead = null
     return { key: harmony ? harmony.key : tracker['harmony.key']?.raw ?? null, tuning: tuning.raw ?? 0 };
   }
 
-  function receiveNotes(events, key = noteContext().key) {
+  function receiveNotes(events, key = noteContext().key, source = null) {
     noteEvents = [...events];
     spellingKey = key;
+    hasModelNotes = source === 'basic-pitch';
   }
 
   return { push, receiveModel, receiveNotes, noteContext, frame };

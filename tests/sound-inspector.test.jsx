@@ -1,11 +1,24 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { SoundInspector } from '../src/components/inspector/SoundInspector.jsx';
+import { SoundInspector, qualityMessages } from '../src/components/inspector/SoundInspector.jsx';
+import { FileAnalysis } from '../src/components/inspector/FileAnalysis.jsx';
 import { createReview, recordVerdict } from '../src/sound/review.js';
 import { toLensFrame } from '../src/sound/lensFrame.js';
 
 afterEach(cleanup);
+
+it('offers full-file analysis and renders piano and pedal timing', () => {
+  const analyze = vi.fn();
+  const results = { piano: { seconds: 20, inferenceMs: 650, notes: [{ midi: 60, t0: 500, t1: 1700 }],
+    pedal: [{ t0: 1000, t1: 2200 }] }, beats: { beats: [1, 2], downbeats: [1] } };
+  render(<FileAnalysis analysis={{ enabled: true, analyze, results }} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Transcribe solo piano' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Find beats and downbeats' }));
+  expect(analyze.mock.calls).toEqual([['piano'], ['beats']]);
+  expect(screen.getByRole('img', { name: /sustain pedal intervals.*1.0–2.2/i })).toBeTruthy();
+  expect(screen.getByText(/Beats 2 · Downbeats 1/)).toBeTruthy();
+});
 
 it('opens collapsed, compares a reference, freezes by key and records a correction', () => {
   const measure = (raw) => [{ clip: 'reference/a4-440', elapsed: 2.25, frame: toLensFrame(2000, {
@@ -53,6 +66,39 @@ it('replaces verdicts only for the same clip and moment', () => {
   const review = createReview('musician', recordVerdict(saved, { ...entry, verdict: 'unsure' }), new Date(2026, 11, 9));
   expect(review).toEqual({ version: 1, app: 'seesound', role: 'musician', date: '2026-12-09',
     verdicts: [{ ...entry, verdict: 'unsure', correction: '', comment: '' }] });
+});
+
+it('displays clipping, fallback and uncertainty for the displayed reading', () => {
+  const history = [{ clip: 'live', elapsed: 1, clipped: true, noteSource: 'spectral',
+    frame: toLensFrame(1000, {
+      'rhythm.tempo': { raw: { bpm: 120, uncertain: true } },
+      'pitch.classes[12]': { raw: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], conf: .8 },
+    }) }];
+  const store = { snapshot: () => history, subscribe: () => () => {} };
+  render(<SoundInspector inline lens={{ store }} stopLive={vi.fn()} />);
+  const quality = screen.getByRole('list', { name: 'Reading quality' });
+  expect(quality.textContent).toMatch(/clipping.*spectral estimate.*Tempo is uncertain.*No clear chord/);
+});
+
+it('holds a quality warning briefly so it does not blink, and keeps its line when there is none', () => {
+  const entry = (time, uncertain) => ({ clip: 'live', elapsed: time / 1000,
+    frame: toLensFrame(time, { 'rhythm.tempo': { raw: { bpm: 120, uncertain } } }) });
+  expect(qualityMessages([entry(1000, true), entry(2000, false)])).toEqual(['quality.tempo']);
+  expect(qualityMessages([entry(1000, true), entry(3000, false)])).toEqual([]);
+  expect(qualityMessages([])).toEqual([]);
+  const quiet = [entry(1000, false)];
+  const store = { snapshot: () => quiet, subscribe: () => () => {} };
+  render(<SoundInspector inline lens={{ store }} stopLive={vi.fn()} />);
+  expect(screen.getByRole('list', { name: 'Reading quality' }).children).toHaveLength(0);
+});
+
+it('keeps review buttons in place, disabled, while a row has no reading', () => {
+  const history = [{ clip: 'live', elapsed: 1, frame: toLensFrame(1000) }];
+  const store = { snapshot: () => history, subscribe: () => () => {} };
+  render(<SoundInspector inline lens={{ store }} stopLive={vi.fn()} />); // inline starts in review mode
+  const buttons = screen.getAllByRole('button', { name: /— Correct$/ });
+  expect(buttons.length).toBeGreaterThan(0);
+  expect(buttons.every((button) => button.disabled)).toBe(true);
 });
 
 it('renders note history and switches from both names to fixed-do katakana', () => {

@@ -1,0 +1,5 @@
+beat-this==1.1.0
+transkun==2.0.1
+ncls==0.0.68
+numpy<2
+soundfile

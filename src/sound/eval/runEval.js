@@ -1,5 +1,6 @@
 import { createHarmonyTracker } from '../../harmony/tracker.js';
 import { RELEVANT_LABELS } from '../../genre/taxonomy.js';
+import { stereoStats } from '../extractors/space.js';
 import { AST_HEADS, pickAstScores } from '../extractors/semantic.js';
 import { CLAP_DIM } from '../extractors/descriptorPrompts.js';
 import { loadDescriptorVectors, scoreDescriptors } from '../extractors/descriptors.js';
@@ -13,7 +14,7 @@ import { aggregate, scoreCase } from './metrics.js';
 
 const clean = { id: 'clean', label: 'Clean', apply: (samples) => samples };
 
-function runClip(samples, profile) {
+function runClip(samples, profile, stereoChannels = null) {
   const engine = createLensEngine({ sampleRate: RATE, profile });
   const tracker = createHarmonyTracker({ sampleRate: RATE });
   const trace = [];
@@ -21,10 +22,13 @@ function runClip(samples, profile) {
   const started = performance.now();
   for (let i = 0; i < samples.length; i += 2048) {
     const chunk = samples.subarray(i, i + 2048);
+    const stereo = stereoChannels
+      ? stereoStats([stereoChannels[0].subarray(i, i + 2048), stereoChannels[1].subarray(i, i + 2048)], false)
+      : null;
     const trackerStart = performance.now();
     const events = tracker.push(chunk);
     trackerMicros += 1000 * (performance.now() - trackerStart);
-    for (const item of engine.push(chunk, { events })) trace.push(item);
+    for (const item of engine.push(chunk, { events, stereo })) trace.push(item);
   }
   const wallMicros = 1000 * (performance.now() - started);
   profile('tracker (shared)', trackerMicros);
@@ -73,9 +77,11 @@ export function runSynthetic({ clips = syntheticCases(), conditions = [clean, ..
   let hops = 0;
   const result = Object.fromEntries(conditions.map((condition) => {
     const details = clips.flatMap((clip) => {
-      const trace = runClip(condition.apply(clip.samples, RATE), profile);
+      const audio = condition.apply(clip.samples, RATE);
+      const stereoChannels = clip.stereo ? clip.stereo.map((ch) => condition.apply(ch, RATE)) : null;
+      const trace = runClip(audio, profile, stereoChannels);
       hops += trace.length;
-      return scoreCase(clip, trace, METRICS);
+      return scoreCase({ ...clip, samples: audio }, trace, METRICS);
     });
     return [condition.id, details];
   }));

@@ -25,11 +25,17 @@ export function matchChord(chroma) {
   const norm = Math.hypot(...chroma);
   if (!(norm > 0)) return null;
   let best = null;
+  let runnerUp = 0;
   for (const template of TEMPLATES) {
     let dot = 0;
     for (let pc = 0; pc < 12; pc += 1) dot += template.vector[pc] * chroma[pc];
     const score = dot / (norm * template.norm);
-    if (!best || score > best.score) best = { root: template.root, quality: template.quality, score };
+    if (!best || score > best.score) {
+      runnerUp = best?.score ?? 0;
+      best = { root: template.root, quality: template.quality, score };
+    } else {
+      runnerUp = Math.max(runnerUp, score);
+    }
   }
-  return { ...best, isClear: best.score >= MIN_CHORD_SCORE, label: chordLabel(best) };
+  return { ...best, isClear: best.score >= MIN_CHORD_SCORE && best.score - runnerUp >= .045, label: chordLabel(best) };
 }

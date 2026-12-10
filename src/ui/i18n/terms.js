@@ -30,7 +30,7 @@ export const referenceLabel = (clip) => (getLang() === 'ja' ? REFERENCES[clip.id
 
 const VISUAL = Object.freeze({
   hue: '色相', lightness: '明度', saturation: '彩度', size: '大きさ', shape: '形', motion: '動き',
-  height: '高さ', texture: '質感', intensity: '強さ',
+  height: '高さ', texture: '質感', intensity: '強さ', position: '位置', depth: '奥行き',
 });
 export const visualWord = (word) => translateWord(word, VISUAL);
 

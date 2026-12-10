@@ -12,6 +12,18 @@ export const DOMINANT_RATIO = 4;
 export const toDbfs = (level) => (level > 0 ? 20 * Math.log10(level) : -Infinity);
 export const fromDbfs = (db) => 10 ** (db / 20);
 
+/** Detect sustained full-scale samples before channel mixing can hide them. */
+export function hasClippedChannel(channels) {
+  return channels.some((samples) => {
+    const limit = Math.max(3, Math.ceil(samples.length * .005));
+    let clipped = 0;
+    for (const value of samples) {
+      if (Math.abs(value) >= .999 && ++clipped >= limit) return true;
+    }
+    return false;
+  });
+}
+
 /**
  * Mix input channels to mono. Audio interfaces often carry the mic on one
  * channel and silence on the other; averaging would halve the signal (−6 dB),

@@ -8,11 +8,12 @@
 // (spectral flux) and every other hop a long FFT for chroma → tempo + phase from the
 // last 8 s of onsets → beats predicted ahead; chords and key from chroma.
 // Internal buffers are private and reused for speed (this runs ~47 times a second).
-import { hannWindow, magnitudeSpectrum } from '../audio/fft.js';
+import { fftRotations, hannWindow, magnitudeSpectrum } from '../audio/fft.js';
 import { DEFAULT_LOUDNESS, fromDbfs } from '../audio/loudness.js';
 import { logCompress, spectralFlux } from '../rhythm/onset.js';
 import { estimateTempo } from '../rhythm/tempo.js';
 import { energyNearBeat } from '../rhythm/grid.js';
+import { estimateMeter } from '../rhythm/meter.js';
 import { matchChord } from './chords.js';
 import { chromaFromSpectrum, chromaMap, normalizeChroma } from './chroma.js';
 import { estimateKey } from './key.js';
@@ -79,6 +80,8 @@ export function createHarmonyTracker({ sampleRate, config = TRACKER, measure = (
   const chromaFrame = new Float32Array(config.chromaSize);
   const onsetWindow = hannWindow(config.onsetSize);
   const chromaWindow = hannWindow(config.chromaSize);
+  const onsetRotations = fftRotations(config.onsetSize);
+  const chromaRotations = fftRotations(config.chromaSize);
   const map = chromaMap(config.chromaSize, rate);
 
   let s; // all mutable state, so reset() is one assignment
@@ -99,7 +102,9 @@ export function createHarmonyTracker({ sampleRate, config = TRACKER, measure = (
     const frameLevel = rmsOf(onsetFrame);
     s.level = s.level === null ? frameLevel : s.level + levelAlpha * (frameLevel - s.level);
     const gain = s.level > 0 ? Math.min(MAX_GAIN, TARGET_LEVEL / s.level) : 1;
-    const logMagnitudes = logCompress(magnitudeSpectrum(onsetFrame, onsetWindow).map((m) => m * gain));
+    const spectrum = magnitudeSpectrum(onsetFrame, onsetWindow, onsetRotations);
+    for (let i = 0; i < spectrum.length; i += 1) spectrum[i] *= gain;
+    const logMagnitudes = logCompress(spectrum);
     s.envelope.push(s.previousLog ? spectralFlux(s.previousLog, logMagnitudes) : 0);
     if (s.envelope.length > maxHistory) s.envelope.shift();
     s.previousLog = logMagnitudes;
@@ -109,7 +114,7 @@ export function createHarmonyTracker({ sampleRate, config = TRACKER, measure = (
     if (s.frame % config.chromaEveryHops !== 0 || !samples.has(config.chromaSize)) return;
     samples.copyLatest(chromaFrame);
     // Silence still decays the averages, so a stopped song fades out instead of lingering.
-    const raw = rmsOf(chromaFrame) < config.silenceLevel ? new Float64Array(12) : chromaFromSpectrum(magnitudeSpectrum(chromaFrame, chromaWindow), map);
+    const raw = rmsOf(chromaFrame) < config.silenceLevel ? new Float64Array(12) : chromaFromSpectrum(magnitudeSpectrum(chromaFrame, chromaWindow, chromaRotations), map);
     for (let pc = 0; pc < 12; pc += 1) s.beatChroma[pc] += raw[pc];
     ema(s.keyChroma, raw, keyAlpha);
     ema(s.recentChroma, raw, chordAlpha);
@@ -124,7 +129,9 @@ export function createHarmonyTracker({ sampleRate, config = TRACKER, measure = (
       s.beat = null;
       return;
     }
-    const lastBeat = s.frame - (s.envelope.length - 1 - tempo.phase);
+    // Spectral flux compares trailing windows. Move the grid back by one hop
+    // to compensate for the time between a transient and its flux peak.
+    const lastBeat = s.frame - (s.envelope.length - 1 - tempo.phase) - 1;
     const notBefore = Math.max(s.lastEmitted === null ? -Infinity : s.lastEmitted + tempo.period / 2, s.frame + lookaheadFrames - 1);
     let next = lastBeat;
     while (next <= notBefore) next += tempo.period;
@@ -154,7 +161,8 @@ export function createHarmonyTracker({ sampleRate, config = TRACKER, measure = (
       updateTempo();
       s.key = estimateKey(normalizeChroma(s.keyChroma));
       const chord = chordOf(s.recentChroma);
-      events.push({ type: 'tick', time: s.frame / frameRate, bpm: s.beat?.bpm ?? null, chord, key: s.key, pulse: s.beat });
+      const meter = s.beat ? estimateMeter(s.envelope, s.energy.slice(-s.envelope.length), s.beat) : null;
+      events.push({ type: 'tick', time: s.frame / frameRate, bpm: s.beat?.bpm ?? null, chord, key: s.key, pulse: s.beat, meter });
     }
     if (s.beat && s.frame + lookaheadFrames >= s.beat.next) {
       const { bpm, period, next, peakScale } = s.beat;
@@ -192,5 +200,6 @@ export function createHarmonyTracker({ sampleRate, config = TRACKER, measure = (
     s = fresh();
   }
 
-  return { push, reset, frameRate };
+  const elapsed = () => (s.frame * config.hop + s.sinceHop + s.decimateCount / factor) / rate;
+  return { push, reset, frameRate, elapsed };
 }

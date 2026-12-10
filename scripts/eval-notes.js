@@ -1,15 +1,16 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { runNoteEvaluation, notesMarkdown, notesVerification } from '../src/sound/eval/runNotes.js';
+import { CLEAN, compareNotePredictions, runNoteEvaluation, notesMarkdown, notesVerification } from '../src/sound/eval/runNotes.js';
 import { fallbackActivations } from '../src/sound/notes/fallback.js';
 import { createBasicPitch } from '../src/sound/notes/transcriber.js';
 import { noteCases } from '../src/sound/eval/noteCases.js';
-import { readNoteCorpus } from './lib/noteCorpus.js';
+import { readRecordingCorpus } from './lib/noteCorpus.js';
 
 const { values } = parseArgs({ options: {
   model: { type: 'string' }, out: { type: 'string' }, verification: { type: 'boolean' },
   score: { type: 'string' }, corpus: { type: 'string' },
+  clean: { type: 'boolean' }, compare: { type: 'string' },
 } });
 if (values.score) {
   await writeFile(values.score, JSON.stringify({ clips: noteCases() }, null, 2) + '\n');
@@ -24,8 +25,14 @@ if (values.model) {
   predict = await createBasicPitch(ort, new Uint8Array(await readFile(values.model)));
   source = 'Basic Pitch ONNX';
 }
-const clips = values.corpus ? await readNoteCorpus(values.corpus) : undefined;
-const report = await runNoteEvaluation({ predict, source, clips, corpus: values.corpus ? 'local SoundFont renders' : undefined });
+const { clips, corpus } = values.corpus ? await readRecordingCorpus(values.corpus) : {};
+if (clips?.some(({ notes }) => !Array.isArray(notes))) throw new Error('Each recording needs note annotations');
+if (values.compare && !clips) throw new Error('Provide --corpus when comparing offline predictions');
+const report = await runNoteEvaluation({ predict, source, clips, corpus, conditions: values.clean ? [CLEAN] : undefined });
+if (values.compare) {
+  const { predictions } = JSON.parse(await readFile(values.compare, 'utf8'));
+  report.comparison = compareNotePredictions(clips, predictions);
+}
 const directory = resolve(values.out ?? 'eval/sound/' + report.date);
 await mkdir(directory, { recursive: true });
 await Promise.all([

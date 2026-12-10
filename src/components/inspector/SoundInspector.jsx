@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
-import { PARAMETERS } from '../../sound/registry.js';
+import { PARAMETERS, parameterById } from '../../sound/registry.js';
 import { REFERENCES } from '../../sound/references.js';
 import { ROLES, createReview, recordVerdict } from '../../sound/review.js';
 import { t, useLang } from '../../ui/i18n/index.js';
@@ -10,9 +10,14 @@ import { NoteRoll } from './NoteRoll.jsx';
 import { ChordKeyStrip } from './ChordKeyStrip.jsx';
 import { EmotionPanel } from './EmotionPanel.jsx';
 import { downloadReview } from './download.js';
+import { CompactRow, TopReadings } from './OverviewRows.jsx';
+import { KEY_READINGS, OVERVIEW_ORDER, RANKED } from './overview.js';
 
-const GROUP_IDS = ['level', 'rhythm', 'harmony', 'pitch', 'timbre', 'style', 'notes', 'emotion', 'voice', 'instrument'];
+const GROUP_IDS = [
+  'level', 'rhythm', 'harmony', 'pitch', 'timbre', 'space', 'structure', 'style', 'notes', 'emotion', 'voice', 'context', 'instrument',
+];
 const groupRows = GROUP_IDS.map((id) => [id, PARAMETERS.filter((param) => param.section === id)]);
+const paramsBySection = new Map(groupRows);
 const referenceById = new Map(REFERENCES.map((clip) => [clip.id, clip]));
 const decorated = new WeakMap();
 const groupAnchor = (id) => 'lens-group-' + id;
@@ -41,6 +46,40 @@ function ParameterGroup({ id, params, ...rowProps }) {
   </details>;
 }
 
+/**
+ * A group in the Overview: its live panel (chord strip, note roll, emotion plane), a few chosen readings and the
+ * detectors most present right now, with a link to the group's full list.
+ */
+function OverviewGroup({ id, params, store, frozen, onShowAll }) {
+  const keyParams = (KEY_READINGS[id] ?? []).map(parameterById).filter(Boolean);
+  const ranked = RANKED[id];
+  const rankedParams = ranked ? params.filter((param) => param.id.startsWith(ranked.prefix)) : [];
+  return <section className="lens-group lens-card" data-section={id} aria-labelledby={'lens-card-' + id}>
+    <header className="lens-card-head">
+      <h3 id={'lens-card-' + id}>{t('group.' + id)}</h3>
+      <button className="lens-more" type="button" onClick={onShowAll}
+        aria-label={t('overview.showAllLabel', { group: t('group.' + id), count: params.length })}>
+        {t('overview.showAll', { count: params.length })}
+      </button>
+    </header>
+    {id === 'harmony' && <ChordKeyStrip store={store} frozen={frozen} />}
+    {id === 'notes' && <NoteRoll store={store} frozen={frozen} />}
+    {id === 'emotion' && <EmotionPanel store={store} frozen={frozen} />}
+    {keyParams.length > 0 && <ul className="lens-compact-list">
+      {keyParams.map((param) => <CompactRow key={param.id} param={param} store={store} frozen={frozen} />)}
+    </ul>}
+    {ranked && <TopReadings params={rankedParams} slots={ranked.slots} store={store} frozen={frozen} />}
+  </section>;
+}
+
+/** Overview (a few readings per group) or All parameters (every row, with review tools). */
+function ViewSwitch({ view, onChange }) {
+  return <div className="lens-view-switch" role="group" aria-label={t('overview.view')}>
+    {['overview', 'all'].map((id) => <button key={id} type="button" aria-pressed={view === id}
+      onClick={() => onChange(id)}>{t('overview.' + id)}</button>)}
+  </div>;
+}
+
 /** Jump links to each parameter group; opens a collapsed group before scrolling to it. */
 function GroupJump() {
   const jump = (event, id) => {
@@ -65,17 +104,48 @@ function FreezeControls({ store, frozen, onFreeze }) {
   return <>
     <button type="button" className="lens-button" disabled={!marked} aria-pressed={Boolean(frozen)}
       aria-keyshortcuts="M" onClick={onFreeze}>{frozen ? t('lens.resume') : t('lens.freeze')}</button>
-    <span className="lens-freeze-state" data-frozen={Boolean(frozen)} aria-live="polite">{state}</span>
+    <span className="lens-freeze-state lens-steady" data-frozen={Boolean(frozen)} aria-live="polite">{state}</span>
   </>;
+}
+
+const QUALITY_HOLD_MS = 1500;
+const QUALITY_CHECKS = [
+  ['quality.clipped', (entry) => entry.clipped],
+  ['quality.spectral', (entry) => entry.noteSource === 'spectral'],
+  ['quality.tempo', ({ frame }) => frame.params['rhythm.tempo']?.raw?.uncertain],
+  ['quality.chord', ({ frame }) => frame.params['pitch.classes[12]']?.conf >= .26 && !frame.params['harmony.chord']?.raw],
+];
+
+/** Warnings raised in the last QUALITY_HOLD_MS of readings, so one that flips every frame stays steady. */
+export function qualityMessages(history) {
+  const end = history.at(-1)?.frame.t;
+  if (end === undefined) return [];
+  const recent = history.filter(({ frame }) => frame.t >= end - QUALITY_HOLD_MS);
+  return QUALITY_CHECKS.filter(([, check]) => recent.some((entry) => check(entry))).map(([key]) => key);
+}
+
+/** One fixed-height line in the sticky toolbar: warnings coming and going never move the parameters below. */
+function ReadingQuality({ store, frozen }) {
+  const history = useSyncExternalStore(store.subscribe, store.snapshot);
+  const messages = qualityMessages(frozen ?? history);
+  const text = messages.map((key) => t(key)).join(' ');
+  return <ul className="lens-quality" aria-label={t('quality.label')} title={text || undefined}>
+    {messages.map((key) => <li key={key}>{t(key)}</li>)}
+  </ul>;
 }
 
 /**
  * The parameter inspector. inline: rendered in the page (review lab, Sound details tab) instead of a drawer.
  * startReviewing: whether review controls are on at first (defaults to inline).
+ * overview: open on the short Overview instead of every parameter (the Sound details tab does; the lab does not).
  */
-export const SoundInspector = memo(function SoundInspector({ lens, stopLive, saveReview = downloadReview, inline = false, startReviewing = inline }) {
+export const SoundInspector = memo(function SoundInspector({
+  lens, stopLive, saveReview = downloadReview, inline = false, startReviewing = inline, overview = false,
+}) {
   useLang();
   const [open, setOpen] = useState(false);
+  const [view, setView] = useState(overview && !startReviewing ? 'overview' : 'all');
+  const [jumpTo, setJumpTo] = useState(null);
   const [reviewing, setReviewing] = useState(startReviewing);
   const [frozen, setFrozen] = useState(null);
   const [role, setRole] = useState('');
@@ -87,6 +157,21 @@ export const SoundInspector = memo(function SoundInspector({ lens, stopLive, sav
   const store = useState(() => decorateStore(lens.store))[0];
 
   useEffect(() => { if (open) closeButton.current?.focus(); }, [open]);
+  useEffect(() => {
+    if (view !== 'all' || !jumpTo) return;
+    const group = document.getElementById(groupAnchor(jumpTo));
+    group?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+    group?.querySelector('summary')?.focus({ preventScroll: true });
+    setJumpTo(null);
+  }, [view, jumpTo]);
+
+  const isAll = view === 'all';
+  const showView = (next, group = null) => {
+    setView(next);
+    setJumpTo(group);
+    if (next === 'overview') setReviewing(false); // review works row by row, so it belongs to the full list
+  };
+  const toggleReview = () => setReviewing(!reviewing);
 
   const freeze = () => {
     const history = store.snapshot();
@@ -119,23 +204,24 @@ export const SoundInspector = memo(function SoundInspector({ lens, stopLive, sav
 
   const inspector = <section className={inline ? 'lens-drawer lens-inline' : 'lens-drawer'}
     id="sound-inspector" aria-label={t('lens.region')} onKeyDown={onKey}>
-      <div className="lens-toolbar">
+      <div className="lens-toolbar" data-view={view}>
         <div className="lens-actions">
           <h2>{t('lens.title')}</h2>
+          <ViewSwitch view={view} onChange={showView} />
           {!inline && <button className="lens-button" type="button" ref={closeButton} onClick={() => { setOpen(false); anchor.current.focus(); }}>{t('lens.close')}</button>}
         </div>
         <div className="lens-actions">
           <FreezeControls store={store} frozen={frozen} onFreeze={freeze} />
-          <button className="lens-button" type="button" aria-pressed={reviewing} onClick={() => setReviewing(!reviewing)}>{t('lens.review')}</button>
+          {isAll && <button className="lens-button" type="button" aria-pressed={reviewing} onClick={toggleReview}>{t('lens.review')}</button>}
         </div>
-        <div className="lens-actions">
+        {isAll && <div className="lens-actions">
           <label>{t('lens.referenceClip')} <select value={reference} onChange={(event) => setReference(event.target.value)}>
             {REFERENCES.map((clip) => <option key={clip.id} value={clip.id}>{referenceLabel(clip)}</option>)}
           </select></label>
           <button className="lens-button" type="button" onClick={play}>{t('lens.playReference')}</button>
-        </div>
+        </div>}
         {error && <p role="alert">{error}</p>}
-        {reviewing && <>
+        {isAll && reviewing && <>
           <div className="lens-actions">
             {inline && <button className="lens-button" type="button" aria-keyshortcuts="M"
               onClick={() => { const history = store.snapshot(); if (history.length) setFrozen(history); }}>{t('lens.markMoment')}</button>}
@@ -148,12 +234,16 @@ export const SoundInspector = memo(function SoundInspector({ lens, stopLive, sav
           </div>
           <p className="lens-review-hint">{t('lens.guide')} {t('lens.hint')}</p>
         </>}
-        <GroupJump />
+        {isAll && <GroupJump />}
+        <ReadingQuality store={store} frozen={frozen} />
       </div>
-      <div className="lens-groups">
+      {isAll ? <div className="lens-groups">
         {groupRows.map(([id, params]) => <ParameterGroup key={id} id={id} params={params}
           store={store} frozen={frozen} reviewing={reviewing} verdicts={verdicts} onRecord={record} />)}
-      </div>
+      </div> : <div className="lens-groups lens-overview">
+        {OVERVIEW_ORDER.map((id) => <OverviewGroup key={id} id={id} params={paramsBySection.get(id)}
+          store={store} frozen={frozen} onShowAll={() => showView('all', id)} />)}
+      </div>}
     </section>;
 
   if (inline) return inspector;

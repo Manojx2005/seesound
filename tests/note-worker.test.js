@@ -2,7 +2,7 @@ import { expect, it, vi } from 'vitest';
 import { createNoteWorkerClient } from '../src/sound/notes/noteWorkerClient.js';
 import { createLensReceiver } from '../src/sound/lens.worker.js';
 import { noteCases } from '../src/sound/eval/noteCases.js';
-import { runNoteEvaluation, notesMarkdown, notesVerification } from '../src/sound/eval/runNotes.js';
+import { evaluateNoteClip, runNoteEvaluation, notesMarkdown, notesVerification, scoreNoteEvents } from '../src/sound/eval/runNotes.js';
 import { fallbackActivations } from '../src/sound/notes/fallback.js';
 import { DEGRADATIONS } from '../src/sound/eval/degrade.js';
 
@@ -75,4 +75,20 @@ it('runs the generated note score through the reporting pipeline and separates f
   expect(notesVerification(report)).toEqual({});
   const simulatedModel = { ...report, source: 'Basic Pitch ONNX' };
   expect(notesVerification(simulatedModel)['pitch.height'].status).toBe('tested');
+});
+
+it('scores notes beyond the lifetime of the live roll and measures pedal-extended releases separately', async () => {
+  const notes = [{ midi: 60, t0: 100, t1: 220, sustainEnd: 450 }, { midi: 60, t0: 14500, t1: 14620 }];
+  const clip = { id: 'long', seconds: 15, samples: new Float32Array(15 * 48000), notes };
+  const result = await evaluateNoteClip(clip, clean, ({ commitStart, commitEnd }) =>
+    Array.from({ length: Math.ceil((commitEnd - commitStart) / 10) }, (_, i) => {
+      const t = commitStart + i * 10;
+      const pitches = notes.some(({ t0, t1 }) => t0 <= t && t < t1)
+        ? [{ midi: 60, activation: .9, velocity: .6, onset: 0, cents: 0 }] : [];
+      return { t, pitches };
+    }));
+  expect(result.events.map(({ t0 }) => t0)).toEqual([100, 14500]);
+  expect(result.offset.f1).toBe(1);
+  expect(result.sustainOffset.f1).toBe(.5);
+  expect(scoreNoteEvents(result.events, clip, [{ t0: 180, t1: 450 }]).sustainOffset.f1).toBe(1);
 });

@@ -14,8 +14,12 @@ export function fft(re, im, rotations = null) {
     for (; j & bit; bit >>= 1) j ^= bit;
     j ^= bit;
     if (i < j) {
-      [re[i], re[j]] = [re[j], re[i]];
-      [im[i], im[j]] = [im[j], im[i]];
+      const tr = re[i];
+      re[i] = re[j];
+      re[j] = tr;
+      const ti = im[i];
+      im[i] = im[j];
+      im[j] = ti;
     }
   }
   for (let size = 2; size <= n; size <<= 1) {
@@ -60,6 +64,6 @@ export function magnitudeSpectrum(frame, window, rotations) {
   fft(re, im, rotations);
   const bins = n / 2 + 1;
   const out = new Float64Array(bins);
-  for (let k = 0; k < bins; k += 1) out[k] = Math.hypot(re[k], im[k]);
+  for (let k = 0; k < bins; k += 1) out[k] = Math.sqrt(re[k] * re[k] + im[k] * im[k]);
   return out;
 }

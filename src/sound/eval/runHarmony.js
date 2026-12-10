@@ -50,8 +50,9 @@ function chordScores(clip, frames) {
         cause: chordCause(block, chord, bass),
         majmin: REDUCED[block.quality] ? Number(sameRoot(chord, block) && REDUCED[chord.quality] === REDUCED[block.quality]) : null,
         sevenths: REDUCED[block.quality] ? Number(exact) : null,
-        vocabulary: Number(exact), inversion: Number(exact && chord.bass === block.bass),
-        bass: Number(bass !== null && bass !== undefined && Math.round(bass.midi) === block.bassMidi),
+        vocabulary: Number(exact), shown: Number(Boolean(chord)), shownAccuracy: chord ? Number(exact) : null,
+        inversion: Number.isInteger(block.bass) ? Number(exact && chord.bass === block.bass) : null,
+        bass: Number.isInteger(block.bassMidi) ? Number(bass != null && Math.round(bass.midi) === block.bassMidi) : null,
       });
     }
     return bins;
@@ -128,6 +129,7 @@ function summarize(clips) {
   return {
     majmin: weightedChordScore(bins, 'majmin'), sevenths: weightedChordScore(bins, 'sevenths'),
     vocabulary: weightedChordScore(bins, 'vocabulary'), inversion: weightedChordScore(bins, 'inversion'),
+    shown: weightedChordScore(bins, 'shown'), shownAccuracy: weightedChordScore(bins, 'shownAccuracy'),
     bass: weightedChordScore(bins, 'bass'), interval: average(clips.map(({ interval }) => interval).filter(Number.isFinite)),
     consonance: ratio(correct, total), tension: average(clips.flatMap(({ tension }) => tension ? [tension.ordered] : [])),
     changeRate: average(clips.map(({ changeRate }) => changeRate).filter(Number.isFinite)),
@@ -137,7 +139,8 @@ function summarize(clips) {
   };
 }
 
-export function runHarmonyEval({ clips = harmonyCases(RATE), conditions = [CLEAN, ...DEGRADATIONS], date = dateStamp() } = {}) {
+export function runHarmonyEval({ clips = harmonyCases(RATE), conditions = [CLEAN, ...DEGRADATIONS], date = dateStamp(),
+  corpus = 'generated harmony fixtures' } = {}) {
   const costs = new Map();
   let totalHops = 0;
   const measure = (id, task) => {
@@ -153,6 +156,6 @@ export function runHarmonyEval({ clips = harmonyCases(RATE), conditions = [CLEAN
     return { id, label, metrics: summarize(details),
       details: details.map(({ chords, ...clip }) => ({ ...clip, chordSegments: chordSegments(chords) })) };
   });
-  return { date, rate: RATE, defaultProfile: DEFAULT_KEY_PROFILE, results,
+  return { date, corpus, rate: RATE, defaultProfile: DEFAULT_KEY_PROFILE, results,
     microsecondsPerHop: Object.fromEntries([...costs].map(([id, ms]) => [id, 1000 * ms / totalHops])) };
 }

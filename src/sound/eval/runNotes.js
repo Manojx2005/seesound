@@ -6,7 +6,27 @@ import { noteReadings } from '../notes/noteValues.js';
 import { dateStamp } from '../review.js';
 
 const RATE = 48000;
-const CLEAN = { id: 'clean', label: 'Clean', apply: (audio) => audio };
+export const CLEAN = { id: 'clean', label: 'Clean', apply: (audio) => audio };
+
+function extendWithPedal(events, pedal) {
+  const nextAttack = new Map();
+  return [...events].sort((a, b) => b.t0 - a.t0).map((note) => {
+    const interval = pedal.find(({ t0, t1 }) => t0 <= note.t1 && note.t1 < t1);
+    const until = Math.min(interval?.t1 ?? note.t1, nextAttack.get(note.midi) ?? Infinity);
+    nextAttack.set(note.midi, note.t0);
+    return { ...note, t1: Math.max(note.t1, until) };
+  });
+}
+
+export function scoreNoteEvents(events, clip, pedal = []) {
+  const sustained = clip.notes.map((note) => ({ ...note, t1: note.sustainEnd ?? note.t1 }));
+  return {
+    onset: noteScores(events, clip.notes),
+    offset: noteScores(events, clip.notes, true),
+    sustainOffset: clip.notes.some(({ sustainEnd }) => Number.isFinite(sustainEnd))
+      ? noteScores(pedal.length ? extendWithPedal(events, pedal) : events, sustained, true) : null,
+  };
+}
 
 function pitchSamples(events, reference) {
   const probeTimes = [...new Set(reference.map(({ t0, t1 }) => (t0 + t1) / 2))];
@@ -26,8 +46,10 @@ export async function evaluateNoteClip(clip, condition, predict) {
   const known = clip.samples ?? makePhrase(clip.notes, clip.seconds, RATE, clip.cents);
   const audio = condition.apply(known, RATE);
   const stream = createNoteStream(RATE);
-  const tracker = createNoteTracker();
+  const events = [];
+  const tracker = createNoteTracker((event) => events.push(event));
   const delays = [];
+  const seen = new Set();
   let computeMs = 0;
   let windows = 0;
 
@@ -40,8 +62,10 @@ export async function evaluateNoteClip(clip, condition, predict) {
       if (window.final) tracker.finish(window.commitEnd);
       windows += 1;
       computeMs += took;
-      for (const note of tracker.snapshot(stream.time(), clip.seconds * 1000)) {
-        if (!delays.some(({ id }) => id === note.id)) delays.push({ id: note.id, ms: stream.time() + took - note.t0 });
+      for (const note of tracker.snapshot(stream.time(), 12000)) {
+        if (seen.has(note.id)) continue;
+        seen.add(note.id);
+        delays.push({ id: note.id, ms: stream.time() + took - note.t0 });
       }
     }
   }
@@ -54,16 +78,17 @@ export async function evaluateNoteClip(clip, condition, predict) {
   stream.finish();
   await processWindows();
   tracker.finish(stream.time());
-  const events = tracker.snapshot(stream.time(), audio.length * 1000 / RATE);
+  events.sort((a, b) => a.t0 - b.t0 || a.midi - b.midi);
   return {
     clip: clip.id, audioSeconds: audio.length / RATE, computeMs, windows, delays,
-    expected: clip.notes, events, onset: noteScores(events, clip.notes), offset: noteScores(events, clip.notes, true),
+    expected: clip.notes, events, ...scoreNoteEvents(events, clip),
     pitch: pitchSamples(events, clip.notes),
   };
 }
 
-function countScores(cases, withOffsets) {
-  const score = cases.map((result) => withOffsets ? result.offset : result.onset);
+function countScores(cases, measure) {
+  const score = cases.map((result) => result[measure]).filter(Boolean);
+  if (!score.length) return null;
   const totals = score.reduce((acc, row) => ({
     matches: acc.matches + row.truePositives, predicted: acc.predicted + row.predicted, expected: acc.expected + row.expected,
   }), { matches: 0, predicted: 0, expected: 0 });
@@ -72,6 +97,17 @@ function countScores(cases, withOffsets) {
     recall: totals.expected ? totals.matches / totals.expected : 1,
     f1: totals.predicted + totals.expected ? 2 * totals.matches / (totals.predicted + totals.expected) : 1,
   };
+}
+
+export function compareNotePredictions(clips, predictions) {
+  const byId = new Map(predictions.map((prediction) => [prediction.id, prediction]));
+  const cases = clips.map((clip) => {
+    const prediction = byId.get(clip.id);
+    if (!Array.isArray(prediction?.notes)) throw new Error('Missing note predictions for ' + clip.id);
+    return { clip: clip.id, ...scoreNoteEvents(prediction.notes, clip, prediction.pedal), inferenceMs: prediction.inferenceMs };
+  });
+  return { model: predictions[0].model, cases, onset: countScores(cases, 'onset'), offset: countScores(cases, 'offset'),
+    sustainOffset: countScores(cases, 'sustainOffset') };
 }
 
 function summarize(cases) {
@@ -84,7 +120,7 @@ function summarize(cases) {
   const cpu = cases.reduce((sum, clip) => sum + clip.computeMs, 0);
   const seconds = cases.reduce((sum, clip) => sum + clip.audioSeconds, 0);
   return {
-    onset: countScores(cases, false), offset: countScores(cases, true),
+    onset: countScores(cases, 'onset'), offset: countScores(cases, 'offset'), sustainOffset: countScores(cases, 'sustainOffset'),
     spellingAccuracy: count ? named.reduce((sum, row) => sum + row.truePositives * row.nameAccuracy, 0) / count : null,
     spellingMatches: count, pitchMae: errors.length ? errors.reduce((sum, error) => sum + error, 0) / errors.length : null,
     pitchMeasured: errors.length, pitchExpected: pitch.length, windows, msPerWindow: cpu / windows,
@@ -109,10 +145,10 @@ export function notesMarkdown(report) {
   return [
     '# SeeSound note evaluation · ' + report.date,
     'Transcriber: ' + report.source + '. Audio: ' + report.corpus + ' at ' + report.rate + ' Hz.',
-    '| Condition | Precision | Recall | Onset F1 | Onset + offset F1 | Spelling on matches | Pitch height MAE (semitones) | Pitch coverage | ms/window | Core % | Median latency (ms) |',
-    '|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|',
+    '| Condition | Precision | Recall | Onset F1 | Onset + key-up F1 | Onset + sustained end F1 | Spelling on matches | Pitch height MAE (semitones) | Pitch coverage | ms/window | Core % | Median latency (ms) |',
+    '|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|',
     ...report.results.map((result) => '| ' + [result.label, num(result.onset.precision), num(result.onset.recall),
-      num(result.onset.f1), num(result.offset.f1), num(result.spellingAccuracy), num(result.pitchMae),
+      num(result.onset.f1), num(result.offset.f1), num(result.sustainOffset?.f1), num(result.spellingAccuracy), num(result.pitchMae),
       result.pitchMeasured + '/' + result.pitchExpected, num(result.msPerWindow), num(result.corePercent),
       num(result.p50LatencyMs)].join(' | ') + ' |'),
     '',
@@ -120,7 +156,11 @@ export function notesMarkdown(report) {
     '',
     report.corpus === 'generated scores'
       ? 'The fixtures are original symbolic phrases rendered with generated partials. SoundFont and real-instrument recordings remain separate validation work.'
-      : 'The MIDI events define the note ground truth. SoundFont attacks and releases may extend beyond the MIDI timestamps.',
+      : 'The note annotations define onset and release ground truth. Sustained-end scoring uses pedal annotations where available.',
+    ...(report.comparison ? ['', '| Clean audio | Onset F1 | Onset + key-up F1 | Onset + sustained end F1 |',
+      '|---|---:|---:|---:|',
+      ...[report.results[0], report.comparison].map((result) => '| ' + [result.model ?? report.source, num(result.onset.f1),
+        num(result.offset.f1), num(result.sustainOffset?.f1)].join(' | ') + ' |')] : []),
   ].join('\n') + '\n';
 }
 

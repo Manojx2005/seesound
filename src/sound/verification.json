@@ -8,7 +8,13 @@
   "rhythm.beat": {
     "status": "tested",
     "checks": [
-      "Beat F1 (±70 ms) 0.931"
+      "Beat F1 (±70 ms) 1.000"
+    ]
+  },
+  "rhythm.tempo": {
+    "status": "tested",
+    "checks": [
+      "Tempo Acc1 (±4%) 1.000"
     ]
   },
   "harmony.chord": {
@@ -47,6 +53,12 @@
       "Step recall within 30 ms 1.000"
     ]
   },
+  "level.dynamics": {
+    "status": "tested",
+    "checks": [
+      "Mean absolute LRA error (LU) 0.000"
+    ]
+  },
   "timbre.spectralCentroid": {
     "status": "tested",
     "checks": [
@@ -71,16 +83,118 @@
       "Exact count accuracy 1.000"
     ]
   },
+  "timbre.flatness": {
+    "status": "tested",
+    "checks": [
+      "Mean absolute flatness error (sine/noise) 0.009"
+    ]
+  },
+  "timbre.rolloff": {
+    "status": "tested",
+    "checks": [
+      "Mean relative rolloff error 0.017"
+    ]
+  },
+  "timbre.bands[7]": {
+    "status": "tested",
+    "checks": [
+      "Mean band-sine level error (dB) 0.029"
+    ]
+  },
+  "timbre.mfcc[13]": {
+    "status": "tested",
+    "checks": [
+      "Mean correlation with reference MFCC 1.000"
+    ]
+  },
+  "timbre.attack": {
+    "status": "tested",
+    "checks": [
+      "Mean relative attack-time error 0.028"
+    ]
+  },
+  "timbre.distortion": {
+    "status": "tested",
+    "checks": [
+      "Clean vs overdriven ordering 1.000"
+    ]
+  },
+  "timbre.roughness": {
+    "status": "tested",
+    "checks": [
+      "Dyad roughness ordering 1.000"
+    ]
+  },
+  "timbre.sharpness": {
+    "status": "tested",
+    "checks": [
+      "Relative error vs DIN 1 kHz (1 acum) 0.000"
+    ]
+  },
   "rhythm.onsetRate": {
     "status": "tested",
     "checks": [
       "Mean relative rate error 0.000"
     ]
   },
+  "rhythm.meter": {
+    "status": "tested",
+    "checks": [
+      "3/4 vs 4/4 meter accuracy 1.000"
+    ]
+  },
   "tuning.offsetCents": {
     "status": "tested",
     "checks": [
       "Mean absolute tuning error (cents) 1.167"
+    ]
+  },
+  "pitch.melody": {
+    "status": "tested",
+    "checks": [
+      "Voiced pitch & noise-rejection accuracy 1.000"
+    ]
+  },
+  "pitch.contour": {
+    "status": "tested",
+    "checks": [
+      "Scale slope sign accuracy 1.000"
+    ]
+  },
+  "pitch.vibrato": {
+    "status": "tested",
+    "checks": [
+      "FM rate (±0.3 Hz) & depth (±10 c) pass rate 1.000"
+    ]
+  },
+  "space.pan": {
+    "status": "tested",
+    "checks": [
+      "Mean absolute stereo pan error 0.000"
+    ]
+  },
+  "space.width": {
+    "status": "tested",
+    "checks": [
+      "Mean absolute stereo width error 0.002"
+    ]
+  },
+  "space.reverb": {
+    "status": "tested",
+    "checks": [
+      "RT60 monotonic ordering 1.000"
+    ]
+  },
+  "structure.novelty": {
+    "status": "tested",
+    "checks": [
+      "Boundary hit within ±3 s 1.000"
+    ]
+  },
+  "structure.energyTrend": {
+    "status": "tested",
+    "checks": [
+      "Build-up / breakdown sign accuracy 1.000"
     ]
   }
 }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { memo, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { PITCH_NAMES } from '../../harmony/chroma.js';
 import { VERDICTS, sameReviewRow } from '../../sound/review.js';
 import { referenceComparison } from '../../sound/references.js';
@@ -15,10 +15,18 @@ const percent = (value) => Math.round(100 * value) + '%';
 const rowVisibility = new WeakMap();
 let observer;
 
+const BAND_KEYS = ['sub', 'bass', 'lowMid', 'mid', 'highMid', 'presence', 'air'];
+
 export function formatReading(raw, unit, kind) {
   if (raw === null || raw === undefined) return '—';
   if (kind === 'events') return raw.length ? raw.map(({ name }) => name.letter + ' / ' + name.fixedDo).join(' · ') : t('reading.noNotes');
-  if (Array.isArray(raw)) return raw.map((value, pc) => PITCH_NAMES[pc] + ' ' + percent(value)).join(' · ');
+  if (Array.isArray(raw)) {
+    if (raw.length === 7 && unit === 'dB') {
+      return raw.map((value, i) => t('band.' + BAND_KEYS[i]) + ' ' + fmt(value) + ' dB').join(' · ');
+    }
+    if (raw.length === 13) return raw.map((value, i) => 'c' + i + ' ' + fmt(value)).join(' · ');
+    return raw.map((value, pc) => PITCH_NAMES[pc] + ' ' + percent(value)).join(' · ');
+  }
   if (typeof raw === 'number') return fmt(raw) + (unit ? ' ' + unit : '');
   if ('bpm' in raw) {
     const alternatives = (raw.alternatives ?? []).map(({ bpm }) => Math.round(bpm)).join(' / ');
@@ -28,9 +36,26 @@ export function formatReading(raw, unit, kind) {
   if ('tristimulus' in raw) {
     return t('reading.harmonics', { count: raw.count }) + ' · T1/T2/T3 ' + raw.tristimulus.map(percent).join(' / ');
   }
+  if ('rate' in raw && 'depth' in raw) return fmt(raw.rate) + ' Hz · ±' + fmt(raw.depth) + ' cents';
+  if ('logAttack' in raw && 'ms' in raw) return fmt(raw.ms) + ' ms (' + fmt(raw.logAttack) + ' ' + unit + ')';
+  if ('lra' in raw && 'crest' in raw) return fmt(raw.lra) + ' ' + unit + ' · ' + t('reading.crest', { db: fmt(raw.crest) });
   if ('rise' in raw) return raw.rise > 0 ? '+' + fmt(raw.rise) + ' ' + unit : t('reading.noAccent');
   if ('time' in raw) return fmt(raw.time) + ' ' + unit;
   return keyLabel(raw.label) ?? raw.top ?? t('reading.unclear');
+}
+
+/**
+ * A list reading (pitch classes, bands, MFCC) as one cell per entry. The count of cells is fixed per parameter, so
+ * the row keeps its height as values change; one long string re-wrapped onto a different number of lines instead.
+ */
+export function ReadingValue({ raw, unit, kind }) {
+  const text = formatReading(raw, unit, kind);
+  if (Array.isArray(raw) && kind !== 'events' && raw.length > 1) {
+    return <span className="lens-reading-cells" data-count={raw.length} title={text}>
+      {text.split(' · ').map((part, i) => <span key={i}>{part}</span>)}
+    </span>;
+  }
+  return <span className="lens-reading-value" title={text}>{text}</span>;
 }
 
 function Sparkline({ history, id, plot }) {
@@ -64,11 +89,19 @@ export function useInView(ref) {
   return visible;
 }
 
+/** Always mounted while reviewing: without a reading the buttons are disabled instead of vanishing. */
+/** The history to draw: frozen if marked, live while on screen, and a one-off read while scrolled away. */
+export function useLiveHistory(store, frozen, ref) {
+  const visible = useInView(ref);
+  const live = useSyncExternalStore(visible && !frozen ? store.subscribe : ignore, visible && !frozen ? store.snapshot : emptySnapshot);
+  return frozen ?? (visible ? live : store.snapshot());
+}
+
 function RowReview({ label, row, saved, onRecord }) {
   return <div className="lens-verdict">
     {Object.keys(VERDICTS).map((verdict) => {
       const text = t('verdict.' + verdict);
-      return <button className="lens-button" key={verdict} type="button" aria-pressed={saved?.verdict === verdict}
+      return <button className="lens-button" key={verdict} type="button" disabled={!row} aria-pressed={saved?.verdict === verdict}
         data-verdict={verdict} aria-label={t('row.verdictLabel', { label, verdict: text })}
         onClick={() => onRecord({ ...row, verdict })}>{text}</button>;
     })}
@@ -81,7 +114,7 @@ function RowReview({ label, row, saved, onRecord }) {
   </div>;
 }
 
-export function ParamRow({ param, store, frozen, reviewing, verdicts, onRecord }) {
+export const ParamRow = memo(function ParamRow({ param, store, frozen, reviewing, verdicts, onRecord }) {
   useLang();
   const text = paramText(param);
   const ref = useRef(null);
@@ -106,7 +139,7 @@ export function ParamRow({ param, store, frozen, reviewing, verdicts, onRecord }
       </span>
     </div>
     <div className="lens-reading">
-      <span>{formatReading(sample?.raw, param.unit, param.kind)}</span>
+      <ReadingValue raw={sample?.raw} unit={param.unit} kind={param.kind} />
       <span className="lens-confidence">{sample?.raw != null ? t('row.confidence', { percent: percent(sample.conf) }) : t('row.noConfidence')}</span>
     </div>
     {expected && <div className="lens-expected">{t('row.expected', { value: expected })}
@@ -124,6 +157,6 @@ export function ParamRow({ param, store, frozen, reviewing, verdicts, onRecord }
       <p>{text.method}</p>
       <p>{t('row.research', { visual: param.visual.map(visualWord).join(', '), research: param.research.join(', ') })}</p>
     </details>
-    {reviewing && row && <RowReview label={text.label} row={row} saved={saved} onRecord={(entry) => onRecord(entry, history)} />}
+    {reviewing && <RowReview label={text.label} row={row} saved={saved} onRecord={(entry) => onRecord(entry, history)} />}
   </li>;
-}
+});

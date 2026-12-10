@@ -43,12 +43,13 @@ export function useSoundLens() {
     };
   }, [publish]);
 
-  const send = useCallback((samples, { sampleRate, run, events, model, clip = LIVE }) => {
+  const send = useCallback((samples, { sampleRate, run, events, quality, model, clip = LIVE }) => {
     const port = worker.current;
     if (!port) return;
     if (stream.current?.run !== run || stream.current?.sampleRate !== sampleRate) {
       const trackHere = clip !== LIVE;
-      stream.current = { run, sampleRate, elapsed: 0, model: null, clip };
+      stream.current = { run, sampleRate, elapsed: 0, model: null, clip,
+        origin: Math.max(0, (quality?.capturedAt ?? performance.now()) - samples.length * 1000 / sampleRate) };
       generation.current += 1;
       publish(EMPTY);
       port.postMessage({ type: 'reset', generation: generation.current, sampleRate, trackHere });
@@ -57,8 +58,8 @@ export function useSoundLens() {
     if (current.finished) return;
     current.elapsed += samples.length / sampleRate;
     port.postMessage({
-      type: 'chunk', generation: generation.current, samples, events, clip,
-      t: performance.now(), elapsed: current.elapsed,
+      type: 'chunk', generation: generation.current, samples, events, quality, clip,
+      t: current.origin + current.elapsed * 1000, elapsed: current.elapsed,
       model: model === current.model ? undefined : model,
     }, [samples.buffer]);
     current.model = model;
@@ -94,8 +95,8 @@ export function useSoundLens() {
     const request = state.request;
     try {
       state.opening ??= createAudioEngine({
-        onChunk: (samples) => {
-          if (state.active) send(samples, { sampleRate: state.engine.sampleRate, run: state.run, clip: state.clip });
+        onChunk: (samples, quality) => {
+          if (state.active) send(samples, { sampleRate: state.engine.sampleRate, run: state.run, clip: state.clip, quality });
         },
       }).catch((error) => {
         state.opening = null;

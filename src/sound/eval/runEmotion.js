@@ -124,6 +124,7 @@ function pearsonR(preds, targets) {
 
 function axisStats(preds, targets) {
   const n = preds.length;
+  if (!n) return { n: 0, r: null, rmse: null, mae: null };
   let sq = 0;
   let abs = 0;
   for (let i = 0; i < n; i += 1) {
@@ -132,6 +133,44 @@ function axisStats(preds, targets) {
     abs += Math.abs(err);
   }
   return { n, r: pearsonR(preds, targets), rmse: Math.sqrt(sq / n), mae: abs / n };
+}
+
+export async function evaluateRatedRecordings(clips, inferHeads = null) {
+  const results = [];
+  for (const clip of clips) {
+    const lens = createLensEngine({ sampleRate: RATE });
+    const tracker = createHarmonyTracker({ sampleRate: RATE });
+    const totals = { valence: [], arousal: [] };
+    let nextProbe = 4;
+    let nextModel = 3;
+    for (let start = 0; start < clip.samples.length; start += 2048) {
+      const chunk = clip.samples.subarray(start, start + 2048);
+      const samples = start + chunk.length;
+      const seconds = samples / RATE;
+      if (inferHeads && seconds >= nextModel) {
+        lens.receiveModel({ heads: await inferHeads(clip.samples.subarray(Math.max(0, samples - 4 * RATE), samples)) });
+        nextModel += 8;
+      }
+      lens.push(chunk, { events: tracker.push(chunk), collect: false });
+      if (seconds < nextProbe) continue;
+      const { params } = lens.frame();
+      for (const axis of ['valence', 'arousal']) {
+        const value = params['affect.' + axis].raw;
+        if (Number.isFinite(value)) totals[axis].push(value);
+      }
+      nextProbe += 1;
+    }
+    const prediction = Object.fromEntries(Object.entries(totals).map(([axis, values]) =>
+      [axis, values.length ? values.reduce((sum, x) => sum + x, 0) / values.length : null]));
+    results.push({ id: clip.id, expected: { valence: clip.valence, arousal: clip.arousal }, prediction });
+  }
+  const stats = (axis) => {
+    const points = results.filter(({ prediction, expected }) =>
+      Number.isFinite(prediction[axis]) && Number.isFinite(expected[axis]));
+    return axisStats(points.map(({ prediction }) => prediction[axis]), points.map(({ expected }) => expected[axis]));
+  };
+  return { model: inferHeads ? 'AudioSet + DSP heuristic' : 'DSP-only heuristic',
+    count: clips.length, valence: stats('valence'), arousal: stats('arousal'), results };
 }
 
 export function evaluateAffectDataset(dataset, head) {

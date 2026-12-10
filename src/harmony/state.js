@@ -9,8 +9,8 @@ function step(state, event) {
   if (event.type === 'tick') return { ...state, key: event.key, bpm: event.bpm, chord: event.chord };
   if (event.type !== 'beat') return state;
   const count = state.count + 1;
-  const { time, chord, key, bpm } = event;
-  const beat = { id: count, time, chord, key, bpm, color: beatColor(event) };
+  const { time, chord, key, bpm, flashAt } = event;
+  const beat = { id: count, time, chord, key, bpm, color: beatColor(event), ...(flashAt === undefined ? {} : { flashAt }) };
   return { ...state, key: key ?? state.key, bpm, beats: [...state.beats, beat].slice(-BEAT_HISTORY), count };
 }
 

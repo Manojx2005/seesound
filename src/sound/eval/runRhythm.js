@@ -20,7 +20,7 @@ export function tempoAccuracy(reference, observed) {
 }
 
 /** Earliest feasible one-to-one alignment is optimal for sorted beat times. */
-export function beatAccuracy(reference, observed, tolerance = .07) {
+export function beatAccuracy(reference, observed, tolerance = .07, onMatch = null) {
   let i = 0;
   let j = 0;
   let matched = 0;
@@ -28,10 +28,24 @@ export function beatAccuracy(reference, observed, tolerance = .07) {
     const delta = observed[j] - reference[i];
     if (delta < -tolerance) j += 1;
     else if (delta > tolerance) i += 1;
-    else { i += 1; j += 1; matched += 1; }
+    else { onMatch?.(i, j); i += 1; j += 1; matched += 1; }
   }
   return { matched, expected: reference.length, predicted: observed.length,
     f1: reference.length + observed.length ? 2 * matched / (reference.length + observed.length) : 1 };
+}
+
+export function compareBeatPredictions(clips, predictions) {
+  const byId = new Map(predictions.map((prediction) => [prediction.id, prediction]));
+  const rows = clips.map((clip) => {
+    const prediction = byId.get(clip.id);
+    if (!Array.isArray(prediction?.beats)) throw new Error('Missing beat predictions for ' + clip.id);
+    const times = (values) => values.filter((t) => t >= START && t < clip.seconds).sort((a, b) => a - b);
+    return { id: clip.id, beats: beatAccuracy(times(clip.beats), times(prediction.beats)),
+      downbeats: clip.downbeats && prediction.downbeats ? beatAccuracy(times(clip.downbeats), times(prediction.downbeats)) : null,
+      inferenceMs: prediction.inferenceMs };
+  });
+  return { model: predictions[0].model, rows, beatF1: mean(rows.map(({ beats }) => beats.f1)),
+    downbeatF1: mean(rows.flatMap(({ downbeats }) => downbeats ? [downbeats.f1] : [])) };
 }
 
 function correlation(points) {
@@ -66,19 +80,28 @@ function clipScore(clip, samples) {
   let chunks = 0;
   for (let i = 0; i < samples.length; i += 2048) {
     const start = performance.now();
-    events.push(...tracker.push(samples.subarray(i, i + 2048)));
+    const issuedAt = Math.min(i + 2048, samples.length) / RATE;
+    for (const event of tracker.push(samples.subarray(i, i + 2048))) {
+      events.push(event.type === 'beat' ? { ...event, issuedAt } : event);
+    }
     micros += 1000 * (performance.now() - start);
     chunks += 1;
   }
   const end = samples.length / RATE;
-  const observed = events.filter((e) => e.type === 'beat' && e.time >= START && e.time < end).map(({ time }) => time);
+  const beatEvents = events.filter((e) => e.type === 'beat' && e.time >= START && e.time < end);
+  const observed = beatEvents.map(({ time }) => time);
   const expected = clip.beats.filter((time) => time >= START && time < end);
+  const flashErrorsMs = [];
+  const beats = beatAccuracy(expected, observed, .07, (i, j) => {
+    const event = beatEvents[j];
+    flashErrorsMs.push(1000 * (Math.max(event.time, event.issuedAt) - expected[i]));
+  });
   const last = events.findLast(({ type }) => type === 'tick');
   const tempo = last?.bpm ?? null;
   const pulse = last?.pulse;
   return {
     id: clip.id, expectedBpm: clip.bpm, bpm: tempo, alternatives: pulse?.alternatives ?? [],
-    accuracy: tempoAccuracy(clip.bpm, tempo), beats: beatAccuracy(expected, observed),
+    accuracy: tempoAccuracy(clip.bpm, tempo), beats, flashErrorsMs,
     expectedTimes: expected, observedTimes: observed, pulseClarity: pulse?.clarity ?? 0,
     syncopation: pulse?.syncopation ?? null, strengthPairs: strengthMatches(clip, events),
     micros, chunks, costs,
@@ -94,6 +117,7 @@ function summarize(details) {
   const sync = named('syncopated-drums');
   const chunks = details.reduce((sum, clip) => sum + clip.chunks, 0);
   const perChunk = (key) => chunks ? details.reduce((sum, clip) => sum + (clip.costs[key] ?? 0), 0) / chunks : null;
+  const flashErrors = details.flatMap(({ flashErrorsMs }) => flashErrorsMs.map(Math.abs)).sort((a, b) => a - b);
   return {
     acc1: mean(eligible.map(({ accuracy }) => accuracy.acc1)), acc2: mean(eligible.map(({ accuracy }) => accuracy.acc2)),
     beatF1: mean(eligible.map(({ beats }) => beats.f1)),
@@ -102,6 +126,7 @@ function summarize(details) {
     strengthCorrelation: correlation(details.flatMap(({ strengthPairs }) => strengthPairs)),
     microsPerChunk: chunks ? details.reduce((sum, clip) => sum + clip.micros, 0) / chunks : null,
     tempoGridMicros: perChunk('tempo and grid'), beatStrengthMicros: perChunk('beat strength'),
+    flashP95Ms: flashErrors.length ? flashErrors[Math.ceil(.95 * flashErrors.length) - 1] : null,
   };
 }
 

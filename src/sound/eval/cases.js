@@ -1,4 +1,5 @@
 import { additive, calibration, chord, clicks, midiHz, seededNoise, tone, tuningCents } from './synthetic.js';
+import { phase7Cases } from './phase7Cases.js';
 
 export const RATE = 48000;
 export const METRICS = {
@@ -17,6 +18,24 @@ export const METRICS = {
   'harmony.key': { label: 'Exact key accuracy on cadences', target: 0.75, higher: true, cost: 'harmony.key' },
   'rhythm.tempo': { label: 'Tempo Acc1 (±4%)', target: 0.75, higher: true, cost: 'tracker (shared)' },
   'rhythm.beat': { label: 'Beat F1 (±70 ms)', target: 0.8, higher: true, cost: 'tracker (shared)' },
+  'rhythm.meter': { label: '3/4 vs 4/4 meter accuracy', target: 0.85, higher: true, cost: 'tracker (shared)' },
+  'pitch.melody': { label: 'Voiced pitch & noise-rejection accuracy', target: 0.85, higher: true, cost: 'pitch.melody' },
+  'pitch.contour': { label: 'Scale slope sign accuracy', target: 0.95, higher: true, cost: 'pitch.melody' },
+  'pitch.vibrato': { label: 'FM rate (±0.3 Hz) & depth (±10 c) pass rate', target: 1, higher: true, cost: 'pitch.melody' },
+  'timbre.flatness': { label: 'Mean absolute flatness error (sine/noise)', target: 0.02, cost: 'timbre.flatness' },
+  'timbre.rolloff': { label: 'Mean relative rolloff error', target: 0.02, cost: 'timbre.rolloff' },
+  'timbre.bands[7]': { label: 'Mean band-sine level error (dB)', target: 0.5, cost: 'timbre.bands[7]' },
+  'timbre.mfcc[13]': { label: 'Mean correlation with reference MFCC', target: 0.99, higher: true, cost: 'timbre.mfcc[13]' },
+  'timbre.attack': { label: 'Mean relative attack-time error', target: 0.1, cost: 'timbre.attack' },
+  'timbre.distortion': { label: 'Clean vs overdriven ordering', target: 0.9, higher: true, ordered: true, cost: 'timbre.distortion' },
+  'timbre.roughness': { label: 'Dyad roughness ordering', target: 1, higher: true, ordered: true, cost: 'timbre.roughness' },
+  'timbre.sharpness': { label: 'Relative error vs DIN 1 kHz (1 acum)', target: 0.05, cost: 'timbre.sharpness' },
+  'level.dynamics': { label: 'Mean absolute LRA error (LU)', target: 1, cost: 'loudness' },
+  'space.pan': { label: 'Mean absolute stereo pan error', target: 0.05, cost: 'space.stereo' },
+  'space.width': { label: 'Mean absolute stereo width error', target: 0.05, cost: 'space.stereo' },
+  'space.reverb': { label: 'RT60 monotonic ordering', target: 1, higher: true, ordered: true, cost: 'space.reverb' },
+  'structure.novelty': { label: 'Boundary hit within ±3 s', target: 1, higher: true, cost: 'structure' },
+  'structure.energyTrend': { label: 'Build-up / breakdown sign accuracy', target: 1, higher: true, cost: 'structure' },
 };
 
 const stats = (samples) => samples.reduce((sum, x) => sum + x * x, 0);
@@ -92,5 +111,5 @@ export function syntheticCases() {
     const parts = progression.map((notes, i) => chord(notes.map((n) => n + 60 + tonic), i === 3 ? 2.8 : 1.2, RATE));
     return { id: 'cadence-' + tonic, samples: sequence(parts), expected: { 'harmony.key': { tonic, mode: 'major' } } };
   });
-  return [...loudnessCases(), ...pulse, ...pitchCases(), ...timbreCases(), ...cadence];
+  return [...loudnessCases(), ...pulse, ...pitchCases(), ...timbreCases(), ...cadence, ...phase7Cases(RATE)];
 }

@@ -31,13 +31,12 @@ export function JapanCard({ japanese, isJapanese, status }) {
             <div className="track"><div className="fill japan-fill" style={{ transform: `scaleX(${clamp01(japanese.japanese)})` }} /></div>
             <b>{percent(japanese.japanese)}</b>
           </div>
-          {isJapanese && (
-            <ol className="styles">
-              {styles.map((style) => (
-                <li key={style.id}><span>{style.label}</span><b>{style.share === null ? japanese.source : percent(style.share)}</b></li>
-              ))}
-            </ol>
-          )}
+          {/* Space for the style rows is kept while hidden, so the verdict flipping never resizes the panel. */}
+          <ol className="styles" data-hidden={!isJapanese} aria-hidden={!isJapanese}>
+            {styles.map((style) => (
+              <li key={style.id}><span>{style.label}</span><b>{style.share === null ? japanese.source : percent(style.share)}</b></li>
+            ))}
+          </ol>
         </>
       )}
     </section>

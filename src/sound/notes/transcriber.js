@@ -2,6 +2,7 @@ import { resample } from '../../audio/resample.js';
 import { sanitizeSample } from '../frame.js';
 
 export const BASIC_PITCH = Object.freeze({ sampleRate: 22050, samples: 43844, hop: 256, firstMidi: 21 });
+export const BASIC_PITCH_FRAME_MS = BASIC_PITCH.hop * 1000 / BASIC_PITCH.sampleRate;
 export const NOTE_BINS = 88;
 export const CONTOUR_BINS = NOTE_BINS * 3;
 export const BASIC_PITCH_URL = 'https://raw.githubusercontent.com/spotify/basic-pitch/v0.4.0/basic_pitch/saved_models/icassp_2022/nmp.onnx';
@@ -56,14 +57,14 @@ export function decodeActivations({ note, onset, contour }, { windowStart, commi
     throw new Error('Basic Pitch output shape changed');
   }
   const rows = note.length / NOTE_BINS;
-  const frameMs = BASIC_PITCH.hop * 1000 / BASIC_PITCH.sampleRate;
   const readings = [];
   for (let row = 0; row < rows; row += 1) {
-    const t = windowStart + row * frameMs;
+    const t = windowStart + row * BASIC_PITCH_FRAME_MS;
     if (t < commitStart || t >= commitEnd) continue;
     const pitches = readFrame(note, onset, contour, row, tuning);
     const croppedEdge = suppressEdgeOnsets && t - windowStart < 100;
-    readings.push({ t, pitches: croppedEdge ? pitches.map((pitch) => ({ ...pitch, onset: 0 })) : pitches });
+    readings.push({ t, source: 'basic-pitch', croppedEdge,
+      pitches: croppedEdge ? pitches.map((pitch) => ({ ...pitch, onset: 0 })) : pitches });
   }
   return readings;
 }
@@ -86,9 +87,9 @@ export async function createBasicPitch(ort, model) {
     const result = await session.run({ [INPUT]: tensor }, OUTPUTS);
     const [note, onset, contour] = OUTPUTS.map((name) => result[name].data);
     return decodeActivations({ note, onset, contour }, { ...window, tuning })
-      .map(({ t, pitches }) => {
-        const velocity = pitches.length ? onsetVelocity(input, t, window.windowStart) : 0;
-        return { t, pitches: pitches.map((pitch) => ({ ...pitch, velocity })) };
+      .map((reading) => {
+        const velocity = reading.pitches.length ? onsetVelocity(input, reading.t, window.windowStart) : 0;
+        return { ...reading, pitches: reading.pitches.map((pitch) => ({ ...pitch, velocity })) };
       });
   };
 }

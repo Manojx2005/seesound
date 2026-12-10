@@ -17,9 +17,25 @@ export function makePhrase(notes, duration, rate, detune = 0) {
 
 function matchNotes(found, expected, includeOffsets) {
   const matching = new Map();
-  const edges = found.map((a) => expected.flatMap((b, i) =>
-    Math.abs(a.t0 - b.t0) <= 50 && Math.abs((a.midi - b.midi) * 100 + (a.cents ?? 0)) <= 50
-      && (!includeOffsets || a.t1 !== null && Math.abs(a.t1 - b.t1) <= Math.max(50, .2 * (b.t1 - b.t0))) ? [i] : []));
+  const pitches = new Map();
+  expected.forEach((note, index) => {
+    if (!pitches.has(note.midi)) pitches.set(note.midi, []);
+    pitches.get(note.midi).push(index);
+  });
+  const edges = found.map((a) => {
+    const pitch = a.midi + (a.cents ?? 0) / 100;
+    const matches = [];
+    for (let midi = Math.ceil(pitch - .5); midi <= Math.floor(pitch + .5); midi += 1) {
+      for (const index of pitches.get(midi) ?? []) {
+        const b = expected[index];
+        if (Math.abs(a.t0 - b.t0) <= 50
+          && (!includeOffsets || a.t1 !== null && Math.abs(a.t1 - b.t1) <= Math.max(50, .2 * (b.t1 - b.t0)))) {
+          matches.push(index);
+        }
+      }
+    }
+    return matches;
+  });
   function assign(index, visited) {
     for (const target of edges[index]) {
       if (visited.has(target)) continue;

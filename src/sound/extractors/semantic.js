@@ -6,6 +6,22 @@ const voices = {
   singing: ['Singing'], male: ['Male singing'], female: ['Female singing'], child: ['Child singing'],
   choir: ['Choir'], rap: ['Rapping'], speech: ['Speech'], humming: ['Humming'],
 };
+const contexts = {
+  applause: { labels: ['Applause'], label: 'Applause' },
+  cheering: { labels: ['Cheering'], label: 'Cheering' },
+  crowd: { labels: ['Crowd', 'Hubbub, speech noise, speech babble'], label: 'Crowd' },
+  silence: { labels: ['Silence'], label: 'Silence' },
+  speechBetweenSongs: { labels: ['Speech', 'Conversation'], label: 'Speech between songs' },
+};
+const soundEvents = {
+  laughter: { labels: ['Laughter'], label: 'Laughter' },
+  alarm: { labels: ['Alarm', 'Siren'], label: 'Alarm / siren' },
+  rain: { labels: ['Rain', 'Raindrop'], label: 'Rain' },
+  thunder: { labels: ['Thunder', 'Thunderstorm'], label: 'Thunder' },
+  bird: { labels: ['Bird', 'Bird vocalization, bird call, bird song'], label: 'Bird' },
+  traffic: { labels: ['Traffic noise, roadway noise'], label: 'Traffic noise' },
+};
+const effectLabels = ['Reverberation', 'Echo', 'Distortion'];
 const instruments = [
   'Musical instrument', 'Plucked string instrument', 'Guitar', 'Electric guitar', 'Bass guitar', 'Acoustic guitar',
   'Steel guitar, slide guitar', 'Banjo', 'Sitar', 'Mandolin', 'Zither', 'Ukulele', 'Keyboard (musical)', 'Piano',
@@ -19,20 +35,25 @@ const instruments = [
   'Shofar', 'Theremin', 'Singing bowl',
 ];
 const idOf = (label) => label.toLowerCase().replace(/[,()]/g, '').replace(/[ -]+(.)/g, (_, next) => next.toUpperCase());
-const head = (group, id, labels, label = labels[0]) => Object.freeze({
-  id: group + '.' + id, group, labels: Object.freeze(labels), label,
+const head = (group, id, labels, label = labels[0], prefix = group) => Object.freeze({
+  id: prefix + '.' + id, group, labels: Object.freeze(labels), label,
 });
 
 export const AST_HEADS = Object.freeze([
   ...moods.map((mood) => head('mood', mood.toLowerCase(), [mood + ' music'])),
   ...instruments.map((label) => head('instrument', idOf(label), [label])),
   ...Object.entries(voices).map(([id, labels]) => head('voice', id, labels)),
+  ...Object.entries(contexts).map(([id, { labels, label }]) => head('context', id, labels, label)),
+  ...Object.entries(soundEvents).map(([id, { labels, label }]) => head('event', id, labels, label, 'sound.event')),
 ]);
 
-const groups = ['mood', 'instrument', 'voice'];
-const groupLabels = Object.fromEntries(groups.map((group) =>
-  [group, new Set(AST_HEADS.filter((h) => h.group === group).flatMap((h) => h.labels))]));
-const wanted = [...new Set([...RELEVANT_LABELS, ...AST_HEADS.flatMap(({ labels }) => labels)])];
+const groups = ['mood', 'instrument', 'voice', 'context', 'event', 'effect'];
+const groupLabels = {
+  ...Object.fromEntries(['mood', 'instrument', 'voice', 'context', 'event'].map((group) =>
+    [group, new Set(AST_HEADS.filter((h) => h.group === group).flatMap((h) => h.labels))])),
+  effect: new Set(effectLabels),
+};
+const wanted = [...new Set([...RELEVANT_LABELS, ...AST_HEADS.flatMap(({ labels }) => labels), ...effectLabels])];
 
 function groupScores(scores) {
   const entries = Object.entries(scores).filter(([, value]) => Number.isFinite(value));

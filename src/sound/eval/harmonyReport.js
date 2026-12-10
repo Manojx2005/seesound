@@ -1,5 +1,6 @@
 const fields = [
   ['Maj/min WCSR', 'majmin'], ['Sevenths WCSR', 'sevenths'], ['Full vocabulary WCSR', 'vocabulary'],
+  ['Chord coverage', 'shown'], ['Accuracy when shown', 'shownAccuracy'],
   ['Inversion agreement', 'inversion'], ['Bass agreement', 'bass'], ['Dyad intervals', 'interval'],
   ['Consonance ordering', 'consonance'], ['Tension ordering', 'tension'], ['Change-rate relative error', 'changeRate'],
 ];
@@ -9,7 +10,7 @@ export function harmonyMarkdown(report) {
   const profile = report.defaultProfile;
   const parts = [
     '# SeeSound harmony evaluation · ' + report.date,
-    report.rate + ' Hz mono. The detuned inversion probes supply the authored tuning offset to isolate harmonic inference.',
+    report.corpus + ' · ' + report.rate + ' Hz mono.',
     '| Condition | ' + fields.map(([label]) => label).join(' | ') + ' | MIREX key | Mode sign |',
     '|---|' + '---:|'.repeat(fields.length + 2),
     ...report.results.map(({ label, metrics }) => '| ' + [label, ...fields.map(([, field]) => n(metrics[field])),
@@ -29,7 +30,7 @@ export function harmonyMarkdown(report) {
     '',
     'Chord scores are duration-weighted across the authored pitch sets. The 100 ms decision stream includes startup and chord change lag. Bass agreement compares the estimated octave as well as pitch class. Dyad and tension probes use generated partials. The per-clip JSON records chord substitutions, missing bass estimates and key error classes. [Chord evaluation vocabulary](https://mir-eval.readthedocs.io/latest/api/chord.html)',
     '',
-    'The corpus contains generated tones and original score progressions. GuitarSet, GiantSteps and expert-rating validation remain pending.',
+    'Coverage measures how often a chord is shown in annotated passages. Accuracy when shown measures agreement on those readings.',
   ];
   return parts.join('\n') + '\n';
 }

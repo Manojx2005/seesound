@@ -4,7 +4,8 @@ coverage/
 .env
 .env.*
 
-# Data safety: never commit audio, video or model files
+# Data safety: never commit audio, video, photo or model files
+testImages/
 *.wav
 *.mp3
 *.flac

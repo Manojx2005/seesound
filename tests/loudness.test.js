@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { rms } from '../src/audio/resample.js';
-import { DEFAULT_LOUDNESS, fromDbfs, mixToMono, normalizeLoudness, toDbfs } from '../src/audio/loudness.js';
+import { DEFAULT_LOUDNESS, fromDbfs, hasClippedChannel, mixToMono, normalizeLoudness, toDbfs } from '../src/audio/loudness.js';
 
 const tone = (amplitude, n = 1600) => Float32Array.from({ length: n }, (_, i) => amplitude * Math.sin((2 * Math.PI * 440 * i) / 16000));
 
@@ -34,6 +34,15 @@ describe('mixToMono', () => {
     const right = new Float32Array([0.4, 0.2]);
     expect(Array.from(mixToMono([left, right])).map((v) => v.toFixed(3))).toEqual(['0.300', '0.300']);
   });
+});
+
+test('detects repeated full-scale samples in a single input before mixing', () => {
+  const input = tone(.6);
+  input[0] = 1;
+  expect(hasClippedChannel([input])).toBe(false);
+  input.fill(-1, 20, 40);
+  expect(hasClippedChannel([input, tone(.6)])).toBe(true);
+  expect(hasClippedChannel([mixToMono([input, tone(.3)])])).toBe(false);
 });
 
 describe('normalizeLoudness', () => {

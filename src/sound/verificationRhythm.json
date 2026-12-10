@@ -8,7 +8,7 @@
   "rhythm.beat": {
     "status": "tested",
     "checks": [
-      "Synthetic beat F1 0.953"
+      "Synthetic beat F1 0.960"
     ]
   },
   "rhythm.pulseClarity": {
@@ -20,7 +20,7 @@
   "rhythm.beatStrength": {
     "status": "tested",
     "checks": [
-      "Synthetic accent correlation 0.947"
+      "Synthetic accent correlation 0.945"
     ]
   },
   "rhythm.syncopation": {

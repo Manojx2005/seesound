@@ -1,28 +1,36 @@
 import { spellNote } from './spelling.js';
+import { BASIC_PITCH_FRAME_MS } from './transcriber.js';
 
-const RULES = Object.freeze({ on: .5, attack: .55, off: .26, holdMs: 60, minMs: 50, repeatMs: 100 });
+const SPECTRAL = Object.freeze({ on: .5, attack: .55, off: .26, minMs: 50, repeatMs: 100,
+  releaseRatio: 0, onsetOffsetMs: 0 });
+// Calibrated against known note events. The model anticipates attacks by about
+// one hop, and a fixed release floor often keeps counting the decaying tail.
+const MODEL = Object.freeze({ on: .8, attack: .6, off: .26, minMs: 35, repeatMs: 90,
+  releaseRatio: .72, onsetOffsetMs: BASIC_PITCH_FRAME_MS });
+const HOLD_MS = 60;
 const MAX_MISSING_WINDOW_MS = 1200;
 const unit = (value) => Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0;
 
-function begin(pitch, t, key, id, direction) {
+function begin(pitch, t, key, id, direction, rules) {
   const { midi } = pitch;
   return {
     event: {
-      id: 'n' + id, t0: t, t1: null, midi, cents: Number.isFinite(pitch.cents) ? pitch.cents : 0,
+      id: 'n' + id, t0: t + rules.onsetOffsetMs, t1: null, midi, cents: Number.isFinite(pitch.cents) ? pitch.cents : 0,
       pitchClass: midi % 12, octave: Math.floor(midi / 12) - 1, name: spellNote(midi, key, direction),
       velocity: unit(pitch.velocity), instrument: null, conf: unit(pitch.activation),
     },
-    missingAt: null, onsetHigh: pitch.onset >= RULES.attack, confirmed: false,
+    startedAt: t, minMs: rules.minMs, missingAt: null, onsetHigh: pitch.onset >= rules.attack, confirmed: false,
   };
 }
 
-function advance(active, pitch, t) {
-  const sounding = pitch && pitch.activation >= RULES.off;
+function advance(active, pitch, t, rules) {
+  const release = Math.max(rules.off, rules.releaseRatio * active.event.conf);
+  const sounding = pitch && pitch.activation >= release;
   const missingAt = sounding ? null : active.missingAt ?? t;
-  const confirmed = active.confirmed || (sounding && t - active.event.t0 >= RULES.minMs);
+  const confirmed = active.confirmed || (sounding && t - active.startedAt >= active.minMs);
   let event = active.event;
   if (sounding) event = { ...event, conf: Math.max(event.conf, unit(pitch.activation)) };
-  return { ...active, event, confirmed, missingAt, onsetHigh: Boolean(sounding && pitch.onset >= RULES.attack) };
+  return { ...active, event, confirmed, missingAt, onsetHigh: Boolean(pitch && pitch.onset >= rules.attack) };
 }
 
 function pitchMap(pitches) {
@@ -35,7 +43,7 @@ function pitchMap(pitches) {
   return byMidi;
 }
 
-export function createNoteTracker() {
+export function createNoteTracker(onComplete) {
   const tracks = new Map();
   let recent = [];
   let serial = 0;
@@ -43,38 +51,45 @@ export function createNoteTracker() {
   let melodicMidi = null;
 
   function close(midi, track, time) {
-    if (track.confirmed && time - track.event.t0 >= RULES.minMs) recent.push({ ...track.event, t1: time });
+    if (track.confirmed && time - track.event.t0 >= track.minMs) {
+      const completed = { ...track.event, t1: time };
+      recent.push(completed);
+      onComplete?.(completed);
+    }
     tracks.delete(midi);
   }
 
-  function step({ t, pitches }, key) {
+  function step({ t, pitches, source, croppedEdge }, key) {
     if (!Number.isFinite(t) || t <= lastT) return;
+    const rules = source === 'basic-pitch' ? MODEL : SPECTRAL;
     const current = pitchMap(pitches);
     for (const [midi, track] of tracks) {
       const pitch = current.get(midi);
-      if (t - lastT > RULES.holdMs) {
+      if (t - lastT > HOLD_MS) {
         // A missing model window provides no evidence that a still-sustained pitch stopped.
         const heldAcrossGap = t - lastT <= MAX_MISSING_WINDOW_MS && track.confirmed && track.missingAt === null
-          && pitch?.activation >= RULES.on && pitch.onset < RULES.attack;
+          && pitch?.activation >= SPECTRAL.on && pitch.onset < rules.attack;
         if (!heldAcrossGap) {
           close(midi, track, track.missingAt ?? lastT);
           continue;
         }
       }
-      const repeated = pitch?.onset >= RULES.attack && !track.onsetHigh && t - track.event.t0 >= RULES.repeatMs;
+      const repeated = pitch?.onset >= rules.attack && pitch.activation >= rules.off
+        && !track.onsetHigh && t - track.startedAt >= rules.repeatMs;
       if (repeated) {
-        close(midi, track, t);
+        close(midi, track, track.missingAt ?? t + rules.onsetOffsetMs);
       } else {
-        const next = advance(track, pitch, t);
-        if (next.missingAt !== null && t - next.missingAt >= RULES.holdMs) close(midi, next, next.missingAt);
+        const next = advance(track, pitch, t, rules);
+        if (next.missingAt !== null && t - next.missingAt >= HOLD_MS) close(midi, next, next.missingAt);
         else tracks.set(midi, next);
       }
     }
+    const startLevel = croppedEdge || t - lastT > HOLD_MS ? SPECTRAL.on : rules.on;
     const starting = [...current.values()].filter((pitch) => !tracks.has(pitch.midi)
-      && (pitch.activation >= RULES.on || pitch.onset >= RULES.attack && pitch.activation >= RULES.off));
+      && (pitch.activation >= startLevel || pitch.onset >= rules.attack && pitch.activation >= rules.off));
     const dominant = starting.reduce((best, pitch) => !best || pitch.activation > best.activation ? pitch : best, null);
     const direction = dominant && melodicMidi !== null ? Math.sign(dominant.midi - melodicMidi) : 0;
-    for (const pitch of starting) tracks.set(pitch.midi, begin(pitch, t, key, ++serial, direction));
+    for (const pitch of starting) tracks.set(pitch.midi, begin(pitch, t, key, ++serial, direction, rules));
     if (dominant) melodicMidi = dominant.midi;
     lastT = t;
   }

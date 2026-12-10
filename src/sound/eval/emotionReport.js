@@ -44,8 +44,16 @@ export function emotionMarkdown(report) {
       n(headEvaluation.microsPerResult),
     ].join(' | ') + ' |',
     '',
-    'Real DEAM/PMEmo training and held-out correlation, live browser CLAP inference, and expert/synesthete descriptor ratings remain pending. `affect.*` and `descriptor.*` stay `unverified`.',
+    'The fitted head and the listener evaluation test different estimators. Descriptor prompts require separate listener ratings.',
   ];
+  if (report.listenerEvaluation) {
+    const { model, corpus: recordings, count, valence, arousal } = report.listenerEvaluation;
+    lines.push('', '## Held-out listener ratings', '', model + ' on ' + count + ' ' + recordings + ' recordings.',
+      '', '| Axis | Estimates | Pearson r | RMSE | MAE |', '|---|---:|---:|---:|---:|',
+      ...[['Valence', valence], ['Arousal', arousal]].map(([axis, stats]) =>
+        '| ' + [axis, stats.n, n(stats.r), n(stats.rmse), n(stats.mae)].join(' | ') + ' |'),
+      '', 'One-second readings after warm-up were averaged per clip and compared with the clip-level listener mean.');
+  }
   return lines.join('\n') + '\n';
 }
 

@@ -33,9 +33,14 @@ export function decodeCorpusWav(buffer) {
 }
 
 export async function readNoteCorpus(path) {
-  const { clips, rendered } = JSON.parse(await readFile(path, 'utf8'));
+  return (await readRecordingCorpus(path)).clips;
+}
+
+export async function readRecordingCorpus(path) {
+  const { clips, rendered, corpus } = JSON.parse(await readFile(path, 'utf8'));
   if (!rendered || !Array.isArray(clips) || !clips.length) throw new Error('Use a rendered note corpus manifest');
-  return Promise.all(clips.map(async (clip) => ({
+  const recordings = await Promise.all(clips.map(async (clip) => ({
     ...clip, samples: decodeCorpusWav(await readFile(resolve(dirname(path), clip.wav))),
   })));
+  return { clips: recordings, corpus: corpus ?? 'local annotated recordings' };
 }

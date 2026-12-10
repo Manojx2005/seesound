@@ -1,12 +1,12 @@
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { CLEAN, runRhythmEval } from '../src/sound/eval/runRhythm.js';
+import { CLEAN, compareBeatPredictions, runRhythmEval } from '../src/sound/eval/runRhythm.js';
 import { rhythmMarkdown, rhythmVerification } from '../src/sound/eval/rhythmReport.js';
-import { readNoteCorpus } from './lib/noteCorpus.js';
+import { readRecordingCorpus } from './lib/noteCorpus.js';
 
-const { values } = parseArgs({ options: { out: { type: 'string' }, corpus: { type: 'string' }, clean: { type: 'boolean' } } });
-const clips = values.corpus ? await readNoteCorpus(values.corpus) : undefined;
+const { values } = parseArgs({ options: { out: { type: 'string' }, corpus: { type: 'string' }, clean: { type: 'boolean' }, compare: { type: 'string' } } });
+const { clips, corpus } = values.corpus ? await readRecordingCorpus(values.corpus) : {};
 for (const clip of clips ?? []) {
   if (!Number.isFinite(clip.bpm) || !Array.isArray(clip.beats)
       || clip.beats.some((time, i) => !Number.isFinite(time) || time < 0 || (i > 0 && time <= clip.beats[i - 1]))) {
@@ -14,8 +14,13 @@ for (const clip of clips ?? []) {
   }
 }
 const report = runRhythmEval({
-  clips, corpus: clips ? 'local annotated rhythm corpus' : undefined, conditions: values.clean ? [CLEAN] : undefined,
+  clips, corpus, conditions: values.clean ? [CLEAN] : undefined,
 });
+if (values.compare) {
+  if (!clips) throw new Error('Provide --corpus when comparing offline beat predictions');
+  const { predictions } = JSON.parse(await readFile(values.compare, 'utf8'));
+  report.comparison = compareBeatPredictions(clips, predictions);
+}
 const output = resolve(values.out ?? 'eval/sound/' + report.date);
 await mkdir(output, { recursive: true });
 await Promise.all([

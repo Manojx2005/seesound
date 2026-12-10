@@ -20,6 +20,8 @@ const TEMPLATES = PITCH_NAMES.flatMap((_, root) => Object.entries(CHORD_QUALITIE
 })));
 const EMPTY_CHORD = TEMPLATES.length;
 const TRANSITION_PENALTY = .19;
+const AUDIBLE_THIRD = .3; // share of the strongest pitch class above which a third counts as played
+const HIDDEN_THIRD_PENALTY = .12;
 const KEY_SCALES = { major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10] };
 
 export function chordSymbol(chord) {
@@ -44,6 +46,16 @@ function contextBonus(template, bass, key) {
   return score;
 }
 
+/**
+ * A power chord has no third. When a major or minor third above the root is clearly audible, the "5" template only
+ * wins because reverb made the third quieter than root and fifth, so it is held back in favour of the triad.
+ */
+function hiddenThirdPenalty(template, chroma, peak) {
+  if (template.quality !== '5') return 0;
+  const third = Math.max(chroma[(template.root + 3) % 12], chroma[(template.root + 4) % 12]);
+  return third >= AUDIBLE_THIRD * peak ? HIDDEN_THIRD_PENALTY : 0;
+}
+
 /** Chord observation scores, with a separate no-chord state. */
 export function chordCandidates(chroma, bass, key = null) {
   const norm = Math.hypot(...chroma);
@@ -54,7 +66,9 @@ export function chordCandidates(chroma, bass, key = null) {
     const support = template.pcs.map((pc) => chroma[pc]);
     const affinity = support.reduce((sum, value) => sum + value, 0) / (norm * template.norm);
     const missing = support.filter((value) => value < .15 * peak).length;
-    return affinity - .17 * missing + contextBonus(template, bass, key);
+    const weakExtension = template.pcs.length === 4 && support[3] < .33 * peak;
+    return affinity - .17 * missing - (weakExtension ? .10 : 0) - hiddenThirdPenalty(template, chroma, peak)
+      + contextBonus(template, bass, key);
   });
   const best = Math.max(...states);
   return { scores: [...states, best < .70 ? .79 : .55], bass };
@@ -76,9 +90,14 @@ export function smoothChord(history) {
   if (index === EMPTY_CHORD) return null;
   const { root, quality: name } = TEMPLATES[index];
   const { scores: latest, bass: observed } = history.at(-1);
-  const bass = observed?.confidence >= .3 ? observed.pc : null;
+  const previous = history.at(-2)?.bass;
+  const reliableBass = observed?.confidence >= .55
+    && (!previous || previous.pc === observed.pc || observed.confidence >= .85);
+  const bass = reliableBass ? observed.pc : null;
   const chord = { root, quality: name, bass };
   const score = Math.max(0, Math.min(1, latest[index]));
   const label = PITCH_NAMES[root] + CHORD_QUALITIES[name].label + (bass !== null && bass !== root ? '/' + PITCH_NAMES[bass] : '');
-  return { ...chord, symbol: chordSymbol(chord), label, score, isClear: score >= .67 };
+  const challenger = Math.max(...scores.filter((_, candidate) => candidate !== index));
+  const margin = scores[index] - challenger;
+  return { ...chord, symbol: chordSymbol(chord), label, score, isClear: score >= .67 && margin >= .01 };
 }

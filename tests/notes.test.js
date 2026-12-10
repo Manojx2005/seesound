@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { spellNote } from '../src/sound/notes/spelling.js';
 import { createNoteTracker } from '../src/sound/notes/noteTracker.js';
-import { decodeActivations, NOTE_BINS, CONTOUR_BINS, BASIC_PITCH } from '../src/sound/notes/transcriber.js';
+import { decodeActivations, NOTE_BINS, CONTOUR_BINS, BASIC_PITCH, BASIC_PITCH_FRAME_MS } from '../src/sound/notes/transcriber.js';
 import { createNoteStream } from '../src/sound/notes/noteStream.js';
 import { fallbackActivations } from '../src/sound/notes/fallback.js';
 import { makePhrase, noteScores } from '../src/sound/eval/noteCases.js';
@@ -69,6 +69,22 @@ it('keeps a held note across a missing window without inventing an offset for th
   expect(tracker.snapshot(1640)).toEqual([expect.objectContaining({ id: held.id, t0: 100, t1: null })]);
 });
 
+it('uses model attacks to start notes and backdates releases past a decaying tail', () => {
+  const tracker = createNoteTracker();
+  const consume = (batch) => tracker.consume(batch.map((frame) => ({ ...frame, source: 'basic-pitch' })), null);
+  consume(frames(0, 100, []));
+  consume(frames(100, 170, [note(60, .6)]));
+  expect(tracker.snapshot(170)).toEqual([]);
+  consume([{ t: 170, pitches: [note(60, .5, .9)] }]);
+  consume(frames(180, 260, [note(60, .95)]));
+  consume(frames(260, 280, [note(60, .5)]));
+  consume(frames(280, 320, [note(60, .95)]));
+  consume(frames(320, 450, [note(60, .55)]));
+  expect(tracker.snapshot(450)).toEqual([
+    expect.objectContaining({ midi: 60, t0: 170 + BASIC_PITCH_FRAME_MS, t1: 320 }),
+  ]);
+});
+
 it('decodes named ONNX outputs, commits only the owned window and corrects detuning before rounding', () => {
   const data = new Float32Array(10 * NOTE_BINS);
   const contour = new Float32Array(10 * CONTOUR_BINS);
@@ -78,6 +94,7 @@ it('decodes named ONNX outputs, commits only the owned window and corrects detun
     windowStart: 100, commitStart: 130, commitEnd: 150, tuning: -30,
   });
   expect(readings.map(({ t }) => t)).toHaveLength(2);
+  expect(readings[0].source).toBe('basic-pitch');
   expect(readings[0].pitches[0]).toMatchObject({ midi: 69, cents: expect.closeTo(-3.333, 2), activation: expect.closeTo(.8, 4) });
   expect(() => decodeActivations({ note: new Float32Array(2), onset: new Float32Array(2) }, {
     windowStart: 0, commitStart: 0, commitEnd: 50, tuning: 0,

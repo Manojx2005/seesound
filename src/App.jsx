@@ -8,10 +8,12 @@ import { DeepNote, GenreList, Meters } from './components/Scores.jsx';
 import { Lyrics, SongCard, SongControls } from './components/SongCard.jsx';
 import { Stage } from './components/Stage.jsx';
 import { SoundInspector } from './components/inspector/SoundInspector.jsx';
+import { FileAnalysis } from './components/inspector/FileAnalysis.jsx';
 import { AppHeader } from './components/nav/AppHeader.jsx';
 import { useHashTab } from './components/nav/useHashTab.js';
 import { useGenreListener } from './hooks/useGenreListener.js';
 import { useSoundLens } from './hooks/useSoundLens.js';
+import { useFileAnalysis, useFileBeat } from './hooks/useFileAnalysis.js';
 import { useLibrary } from './hooks/useLibrary.js';
 import { useSongId } from './hooks/useSongId.js';
 import { applySong } from './ui/display.js';
@@ -54,6 +56,9 @@ export default function App() {
   const isListening = LIVE.has(session.status);
   const library = useLibrary();
   const [isFlashOn, setFlash] = useBeatFlashSetting();
+  const fileAnalysis = useFileAnalysis(listener.currentFile);
+  const fileBeats = fileAnalysis.results.beats?.beats;
+  const fileBeat = useFileBeat(player, fileBeats, harmony, isListening && isFlashOn);
   const songId = useSongId({
     getClip: listener.getClip, isListening, sessionKey: listener.sessionKey, library, file: listener.currentFile, player,
   });
@@ -84,7 +89,7 @@ export default function App() {
   return (
     <>
       <Aura families={display?.aura} />
-      {isListening && isFlashOn && <BeatPulse beat={harmony.beats.at(-1) ?? null} />}
+      {isListening && isFlashOn && <BeatPulse beat={fileBeats?.length ? fileBeat : harmony.beats.at(-1) ?? null} />}
 
       <AppHeader tabs={tabs} current={tab} onChange={setTab} labHref={import.meta.env.BASE_URL + 'sound-lab.html'} />
 
@@ -127,7 +132,8 @@ export default function App() {
 
       {tab === 'details' && (
         <main className="details-view" id="view-details" role="tabpanel" aria-labelledby="tab-details">
-          <SoundInspector inline startReviewing={false} lens={lens} stopLive={stop} />
+          {listener.currentFile && <FileAnalysis analysis={fileAnalysis} player={player} />}
+          <SoundInspector inline overview startReviewing={false} lens={lens} stopLive={stop} />
         </main>
       )}
 

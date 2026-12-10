@@ -87,7 +87,7 @@
   cursor: pointer;
   padding: 11px 14px;
 }
-.lens-group ul { list-style: none; padding: 0 12px; margin: 0; }
+.lens-group > ul { list-style: none; padding: 0 12px; margin: 0; }
 .lens-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; padding: 9px 2px; border-top: 1px solid var(--line); }
 .lens-row-heading, .lens-reading, .lens-expected, .lens-verdict, .lens-help[open] { grid-column: 1 / -1; }
 .lens-row-heading, .lens-reading { display: flex; gap: 8px; align-items: baseline; justify-content: space-between; }
@@ -126,46 +126,71 @@
 .lens-descriptor-chips { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 8px 0 0; padding: 0; }
 .lens-descriptor-chips li { border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; font-size: 12px; color: #dacaf7; font-variant-numeric: tabular-nums; }
 .lens-emotion-empty { color: var(--mute); font-size: 12px; margin: 8px 0 0; }
-.lens-note-roll { padding: 0 14px 9px; }
+.lens-note-roll { --key-col: 86px; padding: 0 14px 12px; }
 .lens-roll-controls, .lens-roll-axis { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
-.lens-roll-controls { margin-bottom: 8px; color: var(--mute); }
-.lens-roll-axis { margin-top: 5px; color: var(--mute); font-size: 11px; }
-.lens-roll-chart {
-  overflow: auto;
-  max-height: 220px;
-  border: 1px solid var(--line);
-  border-radius: 7px;
-  background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), var(--line) calc(10% - 1px) 10%), var(--bg);
+.lens-roll-controls { margin-bottom: 10px; color: var(--mute); }
+.lens-roll-axis { margin-top: 6px; padding-left: var(--key-col); color: var(--mute); font-size: 12px; }
+/* Sounding now: the notes in large type, on one fixed-height line. */
+.lens-notes-now { display: flex; align-items: center; gap: 14px; height: 52px; margin-bottom: 10px; overflow: hidden; }
+.lens-notes-now-label { flex: none; color: var(--mute); font-size: 13px; }
+.lens-notes-now ul { display: flex; gap: 8px; margin: 0; padding: 0; list-style: none; overflow: hidden; }
+.lens-notes-now li {
+  flex: none;
+  padding: 4px 14px;
+  border-radius: 10px;
+  background: #dac5f2;
+  color: #1e1928;
+  font: 600 26px/1.3 var(--font-sans);
+  font-variant-numeric: tabular-nums;
 }
-.lens-roll-lane { position: relative; height: 26px; border-bottom: 1px solid var(--line); }
+.lens-notes-now-none { color: var(--mute); font-size: 15px; }
+/* The roll: a fixed height whatever the number of lanes; names beside each lane, bars on a 1 s grid. */
+.lens-roll-chart, .lens-roll-empty { height: 300px; }
+.lens-roll-chart { overflow: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+.lens-roll-lane { display: grid; grid-template-columns: var(--key-col) minmax(0, 1fr); height: 36px; border-bottom: 1px solid var(--line); }
 .lens-roll-lane:last-child { border-bottom: 0; }
-.lens-roll-note {
-  position: absolute;
-  top: 3px;
-  height: 19px;
-  padding-inline: 4px;
+.lens-roll-key {
+  position: sticky;
+  left: 0;
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  background: #1a1624;
+  border-right: 1px solid var(--line);
+  font: 600 15px/1 var(--font-sans);
+  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
-  background: #78638f;
-  color: white;
-  border-radius: 4px;
-  font-size: 12px;
-  font-weight: 600;
 }
-.lens-roll-note[data-active="true"] { background: #dac5f2; color: #1e1928; }
-.lens-roll-empty { margin: 0; padding: 16px 12px; border: 1px solid var(--line); border-radius: 7px; color: var(--mute); }
+.lens-roll-lane[data-active="true"] .lens-roll-key { background: #dac5f2; color: #1e1928; }
+.lens-roll-track { position: relative; background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), var(--line) calc(10% - 1px) 10%); }
+.lens-roll-note {
+  position: absolute;
+  top: 5px;
+  bottom: 5px;
+  min-width: 6px;
+  padding-inline: 6px;
+  overflow: hidden;
+  white-space: nowrap;
+  color: transparent; /* the lane name carries the label unless the bar has room for it */
+  background: #8d76a8;
+  border-radius: 5px;
+  font: 600 14px/26px var(--font-sans);
+}
+.lens-roll-note[data-wide="true"] { color: white; }
+.lens-roll-note[data-active="true"] { background: #dac5f2; color: #1e1928; box-shadow: 0 0 12px rgba(218, 197, 242, 0.6); }
+.lens-roll-empty { display: flex; align-items: center; justify-content: center; margin: 0; padding: 16px 12px; border: 1px solid var(--line); border-radius: 8px; color: var(--mute); }
 @media (min-width: 640px) {
   .lens-groups { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .lens-group[data-section="instrument"] { grid-column: 1 / -1; }
-  .lens-group[data-section="instrument"] ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 20px; }
-  .lens-group[data-section="notes"] ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 20px; }
+  .lens-group[data-section="instrument"] > ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 20px; }
+  .lens-group[data-section="notes"] > ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 20px; }
 }
 @media (min-width: 1000px) {
   .lens-groups { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .lens-group[data-section="voice"] { grid-column: span 2; }
-  .lens-group[data-section="voice"] ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 20px; }
-  .lens-group[data-section="instrument"] ul { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .lens-group[data-section="voice"] > ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 20px; }
+  .lens-group[data-section="instrument"] > ul { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 html, body { height: 100%; }
 body {
@@ -483,7 +508,8 @@ body {
 .panel-stack .panel { padding: 18px 20px; }
 .panel > :first-child, .panel > section:first-child > :first-child, .panel .meters:first-child { margin-top: 0; }
 .foot { margin: 4px 0 0; }
-.fact dd { white-space: normal; }
+/* One line each: a long key or chord name wrapping onto a second line resized the panel on every change. */
+.fact dd { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .details-view, .songs-view {
   position: relative;
@@ -529,3 +555,151 @@ body {
   .lab-link { display: none; }
   .lens-group { scroll-margin-top: 16px; }
 }
+.file-analysis {
+  display: grid;
+  gap: .8rem;
+  margin-bottom: 1rem;
+}
+
+.file-analysis-cursor {
+  display: grid;
+  gap: .35rem;
+}
+
+.file-analysis-pedal {
+  position: relative;
+  height: .45rem;
+  border-radius: .25rem;
+  background: var(--line);
+}
+
+.file-analysis-pedal span {
+  position: absolute;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+}
+
+/* ── Layout stability: live values change many times a second, so nothing they drive may change size. ── */
+.source-status { flex: 1 1 220px; text-align: end; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.genre-name { white-space: nowrap; overflow: hidden; }
+.genre-name small { overflow: hidden; text-overflow: ellipsis; }
+.styles { min-height: calc(3 * 1.5em + 2 * 6px); }
+.styles[data-hidden="true"] { visibility: hidden; }
+.lyric-now { min-height: 2.4em; }
+
+/* Inspector toolbar (sticky): its height must not change, or every group below it moves. */
+.lens-steady { display: inline-block; min-width: 16ch; }
+.lens-quality {
+  flex-basis: 100%;
+  display: flex;
+  gap: 4px 14px;
+  height: 1.5em;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow: hidden;
+  white-space: nowrap;
+  color: #ffc98a;
+  font-size: 13px;
+  line-height: 1.5em;
+}
+.lens-quality li { overflow: hidden; text-overflow: ellipsis; }
+.lens-quality li::before { content: "⚠ "; }
+
+/* Parameter rows: one line for a value, a fixed grid of cells for a list. */
+.lens-reading { align-items: start; }
+.lens-reading-value { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lens-confidence { min-width: 9ch; text-align: end; white-space: nowrap; }
+.lens-reading-cells {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(7.5ch, 1fr));
+  gap: 0 8px;
+  font-size: 13px;
+}
+.lens-reading-cells[data-count="7"] { grid-template-columns: repeat(auto-fill, minmax(15ch, 1fr)); }
+.lens-reading-cells[data-count="13"] { grid-template-columns: repeat(auto-fill, minmax(10ch, 1fr)); }
+.lens-reading-cells > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Harmony and emotion panels: fixed columns and a single scrolling-free row of beat chips. */
+.lens-harmony-now, .lens-emotion-now { display: grid; grid-template-columns: repeat(auto-fill, minmax(11ch, 1fr)); }
+.lens-harmony-now > div, .lens-emotion-now > div { flex-wrap: nowrap; overflow: hidden; white-space: nowrap; }
+.lens-harmony-now dd, .lens-emotion-now dd { overflow: hidden; text-overflow: ellipsis; }
+.lens-harmony-strip .lens-chord-beats, .lens-beats-empty {
+  flex-wrap: nowrap;
+  justify-content: flex-end; /* newest on the right; the oldest slide out of view on narrow columns */
+  height: 26px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.lens-beats-empty { display: flex; align-items: center; justify-content: flex-start; }
+.lens-chord-beats li { flex: none; }
+.lens-descriptor-chips, .lens-emotion-empty { min-height: 26px; }
+.lens-descriptor-chips { flex-wrap: nowrap; overflow: hidden; }
+.lens-descriptor-chips li { flex: none; white-space: nowrap; }
+
+
+/* Full-file analysis */
+.file-analysis-status { margin: 0; min-height: 1.5em; color: var(--mute); font-size: 14px; }
+.file-analysis-status[data-error="true"] { color: #ff8c7a; }
+
+/* ── Overview: a few readings per group, read at a glance. ── */
+.lens-view-switch { display: flex; padding: 3px; border: 1px solid var(--line); border-radius: 999px; margin-right: auto; margin-left: 18px; }
+.lens-view-switch button {
+  font: 600 13px/1 var(--font-sans);
+  min-height: 32px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--mute);
+  cursor: pointer;
+  transition: background var(--fast), color var(--fast);
+}
+.lens-view-switch button:hover { color: var(--ink); }
+.lens-view-switch button[aria-pressed="true"] { background: #daccf5; color: #1b1428; }
+/* Masonry columns: cards of different heights pack top to bottom instead of leaving holes in grid rows. */
+.lens-groups.lens-overview { display: block; columns: 3 300px; column-gap: 14px; }
+.lens-overview > .lens-card { break-inside: avoid; margin-bottom: 14px; }
+.lens-overview > .lens-group[data-section="notes"] { column-span: all; }
+/* Emotion: the four facts as a steady 2 × 2 grid, the plane as wide as the card allows. */
+.lens-card .lens-emotion-now { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px; }
+.lens-card .lens-emotion-chart { max-width: 100%; max-height: 190px; margin-inline: auto; }
+.lens-card { padding: 12px 0 10px; }
+.lens-card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 0 14px 8px; }
+.lens-card-head h3 { margin: 0; font: 23px/1.2 var(--font-serif); }
+.lens-more {
+  font: 500 12px var(--font-sans);
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #cbb2f5;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.lens-more:hover { background: rgba(203, 178, 245, 0.12); }
+.lens-card .lens-harmony-strip, .lens-card .lens-emotion-panel { margin: 0 14px 10px; }
+.lens-card .lens-note-roll { padding: 0 14px 6px; }
+.lens-card > .lens-compact-list, .lens-card > .lens-top { list-style: none; margin: 0; padding: 0 14px; }
+.lens-compact {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto) 64px;
+  align-items: center;
+  gap: 12px;
+  height: 34px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+.lens-compact-label { color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lens-compact .lens-reading-value, .lens-compact .lens-reading-cells { font-weight: 600; font-variant-numeric: tabular-nums; text-align: end; max-width: 22ch; }
+.lens-compact .lens-reading-cells { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14px; }
+.lens-compact .lens-reading-cells > span + span::before { content: " · "; }
+.lens-compact[data-doubtful="true"] .lens-reading-value, .lens-compact[data-doubtful="true"] .lens-reading-cells { opacity: 0.5; }
+.lens-bar { display: block; height: 5px; background: var(--line); border-radius: 5px; overflow: hidden; }
+.lens-bar > span { display: block; height: 100%; background: #cbb2f5; transform-origin: left; transition: transform 300ms linear; }
+.lens-top-empty { color: var(--mute); font-size: 13px; }
+.lens-overview .lens-group[data-section="instrument"], .lens-overview .lens-group[data-section="voice"] { grid-column: auto; }
+@media (prefers-reduced-motion: reduce) { .lens-bar > span { transition: none; } }
+

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CHORD_QUALITIES, chordCandidates, chordSymbol, smoothChord } from '../src/sound/harmony/chord.js';
 import { tonalKey, KEY_PROFILE_SETS } from '../src/sound/harmony/key.js';
 import { chordTension, intervalReadings, spectralConsonance, harmonyChangeRate } from '../src/sound/harmony/features.js';
-import { createHarmonyAnalysis } from '../src/sound/harmony/analysis.js';
+import { createHarmonyAnalysis, supportedChroma } from '../src/sound/harmony/analysis.js';
 import { makePhrase } from '../src/sound/eval/noteCases.js';
 import { createLensEngine } from '../src/sound/lensEngine.js';
 import { isLensFrame } from '../src/sound/lensFrame.js';
@@ -12,6 +12,15 @@ const chroma = (pcs) => Array.from({ length: 12 }, (_, i) => pcs.includes(i) ? 1
 const chordOf = (pcs, bass, context) => smoothChord([chordCandidates(chroma(pcs), bass, context)]);
 
 describe('extended chords', () => {
+  it('uses model evidence to confirm current pitches without adding stale or unsupported ones', () => {
+    const notes = [{ pitchClass: 0, conf: .9 }, { pitchClass: 3, conf: .95 }, { pitchClass: 4, conf: .6 }];
+    const spectrum = chroma([0, 4, 7]);
+    const fused = supportedChroma(spectrum, notes);
+    expect(fused[0]).toBeGreaterThan(spectrum[0]);
+    expect(fused[3]).toBe(0);
+    expect(fused[4]).toBe(spectrum[4]);
+  });
+
   it.each(Object.entries({
     major: [0, 4, 7], minor: [0, 3, 7], 7: [0, 4, 7, 10], maj7: [0, 4, 7, 11], m7: [0, 3, 7, 10],
     dim: [0, 3, 6], aug: [0, 4, 8], sus2: [0, 2, 7], sus4: [0, 5, 7], 5: [0, 7],

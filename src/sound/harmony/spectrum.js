@@ -1,9 +1,37 @@
-import { fftRotations, hannWindow, magnitudeSpectrum } from '../../audio/fft.js';
+import { fft, fftRotations, hannWindow } from '../../audio/fft.js';
 
 export const SIZE = 4096;
+export const ACTIVE_SIZE = 2640;
+export const MIN_SIZE = 1200;
 const WINDOW = hannWindow(SIZE);
 const ROTATIONS = fftRotations(SIZE);
+const WINDOWS = new Map([[SIZE, WINDOW], [ACTIVE_SIZE, hannWindow(ACTIVE_SIZE)]]);
 const mod12 = (midi) => ((midi % 12) + 12) % 12;
+
+function windowFor(length) {
+  let win = WINDOWS.get(length);
+  if (!win) {
+    win = hannWindow(length);
+    WINDOWS.set(length, win);
+  }
+  return win;
+}
+
+function zeroPaddedSpectrum(audio) {
+  const n = Math.min(SIZE, audio.length);
+  let sum = 0;
+  for (let i = 0; i < n; i += 1) sum += audio[i];
+  const mean = sum / n;
+  const win = windowFor(n);
+  const re = new Float64Array(SIZE);
+  const im = new Float64Array(SIZE);
+  for (let i = 0; i < n; i += 1) re[i] = (audio[i] - mean) * win[i];
+  fft(re, im, ROTATIONS);
+  const bins = SIZE / 2 + 1;
+  const out = new Float64Array(bins);
+  for (let k = 0; k < bins; k += 1) out[k] = Math.sqrt(re[k] * re[k] + im[k] * im[k]);
+  return out;
+}
 
 function interpolatedPeak(spectrum, i, binHz) {
   const amplitude = spectrum[i];
@@ -16,8 +44,9 @@ function interpolatedPeak(spectrum, i, binHz) {
 }
 
 export function harmonicPeaks(audio, rate) {
-  const mean = audio.reduce((sum, value) => sum + value, 0) / SIZE;
-  const spectrum = magnitudeSpectrum(audio.map((value) => value - mean), WINDOW, ROTATIONS);
+  const n = Math.min(SIZE, audio.length);
+  if (n < MIN_SIZE) return [];
+  const spectrum = zeroPaddedSpectrum(audio);
   const binHz = rate / SIZE;
   const start = Math.ceil(53 / binHz);
   const end = Math.min(spectrum.length - 2, Math.floor(2500 / binHz));
@@ -27,7 +56,7 @@ export function harmonicPeaks(audio, rate) {
     power += spectrum[i] ** 2;
     strongest = Math.max(strongest, spectrum[i]);
   }
-  if (strongest < .001 || strongest ** 2 < .044 * power) return [];
+  if (strongest < .001 * (n / SIZE) || strongest ** 2 < .044 * power) return [];
   const peaks = [];
   const cutoff = Math.max(strongest * .07, Math.sqrt(.004 * power));
   for (let i = start; i <= end; i += 1) {
@@ -64,7 +93,9 @@ export function pitchEvidence(peaks, tuning) {
 
 export function bassEstimate({ bassChroma, notes }) {
   if (!notes.length) return null;
-  const first = notes[0];
+  const lowNotes = notes.filter(({ hz }) => hz <= 260);
+  const peakLow = lowNotes.reduce((m, n) => Math.max(m, n.velocity), 0);
+  const first = lowNotes.find(({ velocity }) => velocity >= .42 * peakLow) ?? notes[0];
   const low = first.hz <= 250;
   const confidence = low ? Math.min(.95, .5 + first.velocity * .35 + .1 * bassChroma[first.pc]) : .38;
   return { pc: first.pc, midi: first.tuned, confidence };

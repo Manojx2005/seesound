@@ -132,6 +132,7 @@ export function useGenreListener(onChunk) {
           state.run.lensModel = {
             heads: data.heads,
             genre: toMusicFrame(0, state.run.summary).genre,
+            detail: state.run.lensModel?.detail ?? null,
             embedding: state.run.lensModel?.embedding ?? null,
           };
         }
@@ -165,6 +166,16 @@ export function useGenreListener(onChunk) {
         state.deepBusy = false;
         if (!state.active) return;
         state.run.deepSummary = summarizeMaest(smoothInto('deep', data.scores, TAU.deep));
+        const topDetail = state.run.deepSummary?.top;
+        state.run.lensModel = {
+          ...(state.run.lensModel ?? {}),
+          detail: topDetail ? {
+            top: topDetail.style,
+            genre: topDetail.genre,
+            label: `${topDetail.genre} · ${topDetail.style}`,
+            score: topDetail.score,
+          } : null,
+        };
         state.run.deepMs = data.ms;
         publish();
       } else if (data.type === 'error') {
@@ -224,13 +235,16 @@ export function useGenreListener(onChunk) {
     const state = live.current;
     if (state.engine) return state.engine;
     state.engine = await createAudioEngine({
-      onChunk: (chunk) => {
+      onChunk: (chunk, quality) => {
         state.buffer.push(chunk);
         state.level = rms(chunk);
         if (state.active && state.harmony) {
+          const receivedAt = quality?.presentAt ?? performance.now();
           const events = state.harmony.push(chunk); // ~1 ms per chunk, so it runs right here
-          if (events.length > 0) setHarmony((h) => applyHarmonyEvents(h, events));
-          onChunk?.(chunk, { sampleRate: state.engine.sampleRate, run: state.run, events, model: state.run.lensModel ?? null });
+          const elapsed = state.harmony.elapsed();
+          if (events.length > 0) setHarmony((h) => applyHarmonyEvents(h, events.map((event) => event.type === 'beat'
+            ? { ...event, flashAt: receivedAt + (event.time - elapsed) * 1000 } : event)));
+          onChunk?.(chunk, { sampleRate: state.engine.sampleRate, run: state.run, events, quality, model: state.run.lensModel ?? null });
         }
         // Coalesce ~20 chunks/s into at most one render per frame.
         state.levelFrame ||= requestAnimationFrame((now) => {

@@ -14,7 +14,7 @@
   "pitch.height": {
     "status": "tested",
     "checks": [
-      "Synthetic error 0.234 semitones"
+      "Synthetic error 0.248 semitones"
     ]
   }
 }

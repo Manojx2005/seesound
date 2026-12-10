@@ -2,16 +2,31 @@ import { createRingBuffer } from '../../audio/ringBuffer.js';
 import { sanitizeSample } from '../frame.js';
 import { chordCandidates, smoothChord } from './chord.js';
 import { chordTension, harmonyChangeRate, intervalReadings, spectralConsonance } from './features.js';
+import { psychoacousticRoughness } from '../extractors/timbreExtra.js';
 import { DEFAULT_KEY_PROFILE, tonalKey } from './key.js';
-import { bassEstimate, harmonicPeaks, pitchEvidence, SIZE } from './spectrum.js';
+import { ACTIVE_SIZE, bassEstimate, harmonicPeaks, MIN_SIZE, pitchEvidence, SIZE } from './spectrum.js';
 
 const plain = (_, fn) => fn();
+// Late-reverb estimate: a slow average of recent chroma, partly subtracted so the previous chord's tail does not
+// outvote the notes just played. Tuned on the harmony evaluation (RT60 1.5 s maj/min 0.777 → 0.790, clean unchanged).
+const REVERB_SUBTRACT = .25;
+const REVERB_DECAY = .85; // per 100 ms analysis step
+
+export function supportedChroma(chroma, notes) {
+  if (!notes.length) return chroma;
+  const floor = .24 * Math.max(...chroma);
+  const confirmed = new Set(notes.filter(({ conf, pitchClass }) => conf >= .75 && chroma[pitchClass] >= floor)
+    .map(({ pitchClass }) => pitchClass));
+  return chroma.map((value, pc) => confirmed.has(pc) ? value * 1.12 : value);
+}
 
 export function createHarmonyAnalysis(sampleRate, { keyProfile = DEFAULT_KEY_PROFILE, measure = plain } = {}) {
   const factor = Math.max(1, Math.round(sampleRate / 12000));
   const rate = sampleRate / factor;
   const hop = Math.round(rate / 10);
   const ring = createRingBuffer(SIZE);
+  let chordChroma = new Array(12).fill(0);
+  let lingering = new Array(12).fill(0);
   let windowScores = [];
   let accumulated = new Array(12).fill(0);
   let key = { key: null, clarity: null, mode: null };
@@ -43,8 +58,8 @@ export function createHarmonyAnalysis(sampleRate, { keyProfile = DEFAULT_KEY_PRO
     return harmonyChangeRate(chordChanges, time);
   }
 
-  function analyse(time, tuning) {
-    const peaks = measure('harmony spectrum', () => harmonicPeaks(ring.latest(), rate));
+  function analyse(time, tuning, notes) {
+    const peaks = measure('harmony spectrum', () => harmonicPeaks(ring.latest(Math.min(ring.size, ACTIVE_SIZE)), rate));
     const evidence = measure('harmony chroma', () => pitchEvidence(peaks, tuning));
     const bass = measure('pitch.bass', () => bassEstimate(evidence));
     silence = peaks.length ? 0 : silence + 1;
@@ -57,7 +72,12 @@ export function createHarmonyAnalysis(sampleRate, { keyProfile = DEFAULT_KEY_PRO
       return silence >= 5 ? { key: null, clarity: null, mode: null } : key;
     });
     const chord = measure('harmony.chord', () => {
-      windowScores = [...windowScores.slice(-9), chordCandidates(evidence.chroma, bass, tonality.key)];
+      const raw = supportedChroma(evidence.chroma, notes);
+      const observed = raw.map((value, pc) => Math.max(0, value - REVERB_SUBTRACT * lingering[pc]));
+      lingering = raw.map((value, pc) => REVERB_DECAY * lingering[pc] + (1 - REVERB_DECAY) * value);
+      // Short memory collects the notes of a strum without holding a chord through silence.
+      chordChroma = peaks.length ? observed.map((value, pc) => .71 * value + .29 * chordChroma[pc]) : observed;
+      windowScores = [...windowScores.slice(-9), chordCandidates(chordChroma, bass, tonality.key)];
       const result = smoothChord(windowScores);
       return result?.isClear ? result : null;
     });
@@ -66,12 +86,13 @@ export function createHarmonyAnalysis(sampleRate, { keyProfile = DEFAULT_KEY_PRO
       time, chord, bass, changeRate, ...tonality, keyChroma: accumulated,
       intervals: measure('harmony.intervals', () => intervalReadings(evidence.notes)),
       consonance: measure('harmony.consonance', () => spectralConsonance(peaks)),
+      roughness: peaks.length ? psychoacousticRoughness({ peaks, power: 1 }) : null,
       tension: measure('harmony.tension', () => chordTension(chord, tonality.key)),
     };
   }
 
   // Decimate once and analyse a longer window at 10 Hz for bass resolution.
-  function push(chunk, tuning = 0) {
+  function push(chunk, tuning = 0, notes = []) {
     const reduced = new Float32Array(Math.floor((chunk.length + remaining) / factor));
     let written = 0;
     for (const value of chunk) {
@@ -87,7 +108,7 @@ export function createHarmonyAnalysis(sampleRate, { keyProfile = DEFAULT_KEY_PRO
       ring.push(reduced.subarray(offset, offset + count));
       offset += count;
       cursor += count;
-      if (ring.size === SIZE && cursor % hop === 0) observations.push(analyse(cursor / rate, tuning));
+      if (ring.size >= MIN_SIZE && cursor % hop === 0) observations.push(analyse(cursor / rate, tuning, notes));
     }
     return observations;
   }

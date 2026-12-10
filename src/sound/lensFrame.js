@@ -5,7 +5,11 @@ const clamp = (x) => Math.max(0, Math.min(1, x));
 export function normalise(description, raw) {
   if (raw === null || !description.range) return null;
   const [min, max] = description.range;
-  const scalar = Array.isArray(raw) ? Math.max(...raw) : typeof raw === 'object' ? raw.hnr ?? raw.count ?? raw.rise ?? raw.bpm : raw;
+  const scalar = Array.isArray(raw)
+    ? Math.max(...raw)
+    : typeof raw === 'object'
+      ? raw.hnr ?? raw.count ?? raw.rise ?? raw.bpm ?? raw.rate ?? raw.logAttack ?? raw.lra
+      : raw;
   if (!Number.isFinite(scalar)) return null;
   return description.scale === 'log'
     ? clamp(Math.log(Math.max(min, scalar) / min) / Math.log(max / min))
@@ -33,7 +37,11 @@ function isJson(value) {
 
 function validRaw(description, raw) {
   if (raw === null) return true;
-  if (description.kind === 'vector') return Array.isArray(raw) && raw.length === 12 && raw.every(fraction);
+  if (description.kind === 'vector') {
+    const expected = description.vectorLength ?? 12;
+    const isUnit = description.range?.[0] === 0 && description.range?.[1] === 1;
+    return Array.isArray(raw) && raw.length === expected && raw.every(isUnit ? fraction : Number.isFinite);
+  }
   if (description.kind === 'category') return typeof raw === 'object' && !Array.isArray(raw) && isJson(raw);
   if (description.kind === 'events') return Array.isArray(raw) && raw.every(validNote);
   return isJson(raw) && normalise(description, raw) !== null;

@@ -1,7 +1,8 @@
 // Routes either a microphone or an audio file through a capture worklet.
 // Microphone audio is never sent to the speakers (that would cause feedback);
 // file audio is, so you can hear what is being analysed.
-import { mixToMono } from './loudness.js';
+import { hasClippedChannel, mixToMono } from './loudness.js';
+import { stereoStats } from '../sound/extractors/space.js';
 
 // Browser voice processing would distort music and fight quiet signals, so turn it all off.
 const VOICE_PROCESSING_OFF = Object.freeze({ echoCancellation: false, noiseSuppression: false, autoGainControl: false });
@@ -25,7 +26,20 @@ export async function createAudioEngine({ onChunk }) {
   await ctx.audioWorklet.addModule(`${import.meta.env.BASE_URL}capture-worklet.js`);
 
   const capture = new AudioWorkletNode(ctx, 'capture-processor', { channelCountMode: 'max' });
-  capture.port.onmessage = (event) => onChunk(mixToMono(event.data));
+  let audible = false;
+  capture.port.onmessage = ({ data: { channels, endFrame } }) => {
+    const endTime = endFrame / ctx.sampleRate;
+    const capturedAt = performance.now() + (endTime - ctx.currentTime) * 1000;
+    const output = audible ? ctx.getOutputTimestamp?.() : null;
+    const presentAt = output?.performanceTime > 0
+      ? output.performanceTime + (endTime - output.contextTime) * 1000 : capturedAt;
+    onChunk(mixToMono(channels), {
+      clipped: hasClippedChannel(channels),
+      stereo: stereoStats(channels, !audible),
+      capturedAt,
+      presentAt,
+    });
+  };
 
   // A worklet only runs while connected to the output, so feed it into a muted gain.
   const mute = ctx.createGain();
@@ -37,6 +51,7 @@ export async function createAudioEngine({ onChunk }) {
   function stop() {
     teardown();
     teardown = () => {};
+    audible = false;
   }
 
   /** Returns the label of the input actually opened. */
@@ -61,6 +76,7 @@ export async function createAudioEngine({ onChunk }) {
     const element = new Audio(url);
     element.controls = true;
     const source = ctx.createMediaElementSource(element);
+    audible = true;
     source.connect(capture);
     source.connect(ctx.destination);
     teardown = () => {
@@ -81,6 +97,7 @@ export async function createAudioEngine({ onChunk }) {
     const buffer = ctx.createBuffer(1, samples.length, ctx.sampleRate);
     buffer.copyToChannel(samples, 0);
     const source = ctx.createBufferSource();
+    audible = true;
     source.buffer = buffer;
     source.connect(capture);
     source.connect(ctx.destination);

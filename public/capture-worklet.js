@@ -23,7 +23,7 @@ class CaptureProcessor extends AudioWorkletProcessor {
       for (let c = 0; c < channels.length; c += 1) this.blocks[c][this.filled] = channels[c][i];
       this.filled += 1;
       if (this.filled === BLOCK_SIZE) {
-        this.port.postMessage(this.blocks.map((block) => block.slice()));
+        this.port.postMessage({ channels: this.blocks.map((block) => block.slice()), endFrame: currentFrame + i + 1 });
         this.filled = 0;
       }
     }

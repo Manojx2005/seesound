@@ -2,7 +2,7 @@
   "harmony.chord": {
     "status": "tested",
     "checks": [
-      "Synthetic maj/min WCSR 0.820"
+      "Synthetic maj/min WCSR 0.899"
     ]
   },
   "harmony.key": {
@@ -42,9 +42,9 @@
     ]
   },
   "pitch.bass": {
-    "status": "unverified",
+    "status": "tested",
     "checks": [
-      "Synthetic bass agreement 0.838"
+      "Synthetic bass agreement 0.914"
     ]
   }
 }
