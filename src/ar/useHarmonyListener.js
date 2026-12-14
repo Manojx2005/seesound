@@ -5,6 +5,7 @@ import { t } from '../ui/i18n/index.js';
 import { createHarmonyRun } from './harmonyRun.js';
 
 const EMPTY_STATS = Object.freeze({ levelDb: -Infinity, processMs: 0, chunks: 0, leadMs: null });
+const RESUME_TIMEOUT_MS = 800;
 
 function audioErrorMessage(error) {
   if (error?.name === 'NotAllowedError') return t('error.micBlocked');
@@ -21,6 +22,19 @@ function unlockAudio(state) {
   }
   state.context.resume?.().catch(() => {});
   return state.context;
+}
+
+async function waitForRunning(context) {
+  let timer = null;
+  try {
+    await Promise.race([
+      Promise.resolve(context.resume?.()).catch(() => {}),
+      new Promise((resolve) => { timer = setTimeout(resolve, RESUME_TIMEOUT_MS); }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+  return context?.state === 'running';
 }
 
 async function ensureEngine(state, onChunk) {
@@ -45,7 +59,10 @@ async function ensureEngine(state, onChunk) {
 export function useHarmonyListener() {
   const [session, setSession] = useState({ status: 'idle', source: null, error: null });
   const [harmony, setHarmony] = useState(initialHarmony);
-  const live = useRef({ context: null, engine: null, enginePromise: null, run: null, active: false, source: null, runId: 0 });
+  const live = useRef({
+    context: null, engine: null, enginePromise: null, run: null,
+    active: false, source: null, pausedSource: null, runId: 0,
+  });
 
   const handleChunk = useCallback((chunk, quality) => {
     const state = live.current;
@@ -60,6 +77,8 @@ export function useHarmonyListener() {
     const state = live.current;
     const runId = state.runId + 1;
     state.runId = runId;
+    state.pausedSource = null;
+    state.source = source;
     setSession({ status: 'starting', source, error: null });
     try {
       unlockAudio(state);
@@ -73,7 +92,6 @@ export function useHarmonyListener() {
         return false;
       }
       state.active = true;
-      state.source = source;
       setSession({ status: 'listening', source, error: null });
       return true;
     } catch (error) {
@@ -85,14 +103,50 @@ export function useHarmonyListener() {
     }
   }, [handleChunk]);
 
-  const startMicrophone = useCallback(() => start((engine) => engine.useMicrophone(null), 'microphone'), [start]);
+  const connectFor = useCallback((source) => {
+    if (source === 'microphone') return (engine) => engine.useMicrophone(null);
+    return null;
+  }, []);
+
+  const startMicrophone = useCallback(() => start(connectFor('microphone'), 'microphone'), [start, connectFor]);
   const startDemo = useCallback(async () => false, []);
-  const pause = useCallback(() => {}, []);
-  const resume = useCallback(async () => false, []);
+
+  const pause = useCallback(() => {
+    const state = live.current;
+    if (!state.active && !state.source) return;
+    const source = state.source;
+    state.active = false;
+    state.pausedSource = source;
+    state.runId += 1;
+    state.engine?.stop();
+    state.context?.suspend?.().catch(() => {});
+    setSession({ status: 'paused', source, error: null });
+  }, []);
+
+  const resume = useCallback(async () => {
+    const state = live.current;
+    const source = state.pausedSource;
+    if (!source) return false;
+    try {
+      const ctx = unlockAudio(state);
+      const running = await waitForRunning(ctx);
+      if (!running) {
+        setSession({ status: 'paused', source, error: null, blocked: true });
+        return false;
+      }
+      const connect = connectFor(source);
+      if (!connect) return false;
+      return start(connect, source, { keepHarmony: true });
+    } catch (error) {
+      setSession({ status: 'error', source, error: audioErrorMessage(error) });
+      return false;
+    }
+  }, [connectFor, start]);
 
   const stop = useCallback(() => {
     const state = live.current;
     state.active = false;
+    state.pausedSource = null;
     state.runId += 1;
     state.engine?.stop();
     setSession((prev) => ({ ...prev, status: 'stopped' }));

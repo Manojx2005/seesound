@@ -5,12 +5,13 @@ const stopStream = (stream) => stream?.getTracks().forEach((track) => track.stop
 
 /**
  * The live camera behind the AR overlay. Attach videoRef to a <video playsInline muted>.
- * status: 'off' | 'starting' | 'on' | 'error'; errorKey is a translation key when status is 'error'.
+ * status: 'off' | 'starting' | 'on' | 'paused' | 'error'; errorKey is a translation key when status is 'error'.
  */
 export function useCamera() {
   const videoRef = useRef(null);
   const streamRef = useRef(null);
   const requestRef = useRef(0); // a newer start() wins over a slower earlier one
+  const facingRef = useRef(FACING.back);
   const [state, setState] = useState({ status: 'off', facing: FACING.back, errorKey: null });
 
   const stop = useCallback(() => {
@@ -21,7 +22,18 @@ export function useCamera() {
     setState((prev) => ({ ...prev, status: 'off', errorKey: null }));
   }, []);
 
+  const pause = useCallback(() => {
+    requestRef.current += 1;
+    stopStream(streamRef.current);
+    streamRef.current = null;
+    if (videoRef.current) videoRef.current.srcObject = null;
+    setState((prev) => (prev.status === 'on' || prev.status === 'starting'
+      ? { ...prev, status: 'paused', errorKey: null }
+      : prev));
+  }, []);
+
   const start = useCallback(async (facing = FACING.back) => {
+    facingRef.current = facing;
     const support = cameraSupport();
     if (support !== 'ok') {
       setState({ status: 'error', facing, errorKey: cameraErrorKey(support) });
@@ -52,12 +64,13 @@ export function useCamera() {
     }
   }, []);
 
-  const flip = useCallback(() => start(otherFacing(state.facing)), [start, state.facing]);
+  const resume = useCallback(() => start(facingRef.current), [start]);
+  const flip = useCallback(() => start(otherFacing(facingRef.current)), [start]);
 
   useEffect(() => () => {
     requestRef.current += 1;
     stopStream(streamRef.current);
   }, []);
 
-  return { videoRef, ...state, start, stop, flip };
+  return { videoRef, ...state, start, stop, pause, resume, flip };
 }

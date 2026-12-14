@@ -12,13 +12,9 @@ import { ChordCards } from './ChordCards.jsx';
 import { StaffStrip } from './StaffStrip.jsx';
 import { StageLight } from './StageLight.jsx';
 import { StartScreen } from './StartScreen.jsx';
-import { useCamera } from './useCamera.js';
-import { useHarmonyListener } from './useHarmonyListener.js';
+import { useArSession } from './useArSession.js';
 
 export { ChordCards } from './ChordCards.jsx';
-
-const ACTIVE = new Set(['starting', 'listening', 'silent', 'paused']);
-const LIVE = new Set(['listening', 'silent']);
 
 /**
  * The camera with coloured stage light on top: each note of the chord is a beam in its colour, fog catches
@@ -26,26 +22,14 @@ const LIVE = new Set(['listening', 'silent']);
  */
 export default function ArView() {
   useLang();
-  const camera = useCamera();
-  const listener = useHarmonyListener();
+  const { camera, listener, wakeLock, isActive, isListening, begin, end, resumeFromTap } = useArSession();
   const { session, harmony } = listener;
   const [isFlashOn, setFlash] = useBeatFlashSetting();
   const [isChartOpen, setChartOpen] = useState(false);
-  const isActive = ACTIVE.has(session.status) || camera.status === 'starting' || camera.status === 'on';
-  const isListening = LIVE.has(session.status);
   const now = isListening ? harmony.changes.at(-1) ?? null : null;
   const next = now ? predictNext(harmony.changes, harmony.key) : null;
   const musicalKey = isListening ? harmony.key : null;
   const status = arStatusLine(session);
-
-  const begin = () => {
-    listener.startMicrophone(); // first, while the tap still counts as a user gesture (audio needs one)
-    camera.start(camera.facing);
-  };
-  const end = () => {
-    listener.stop();
-    camera.stop();
-  };
 
   return (
     <div className={`ar-root${camera.status === 'on' ? ' has-camera' : ''}`}>
@@ -69,7 +53,7 @@ export default function ArView() {
       )}
 
       {!isActive && (
-        <StartScreen errorKey={camera.errorKey} audioError={session.status === 'error' ? session.error : null} onStart={begin} />
+        <StartScreen errorKey={camera.errorKey} audioError={session.status === 'error' ? session.error : null} onStart={() => begin('microphone')} />
       )}
 
       {isActive && (
@@ -80,8 +64,11 @@ export default function ArView() {
           <ArControls
             isFlipDisabled={camera.status === 'starting'}
             isFlashOn={isFlashOn}
+            isResumeBlocked={Boolean(session.blocked)}
+            wakeLockError={wakeLock.error}
             onFlip={camera.flip}
             onFlashChange={setFlash}
+            onResume={resumeFromTap}
             onStop={end}
           />
         </>

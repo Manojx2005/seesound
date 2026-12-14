@@ -87,11 +87,9 @@ describe('useHarmonyListener', () => {
     expect(result.current.getStats().chunks).toBe(26);
     expect(result.current.getStats().source).toBe('microphone');
 
-    // Exercise stubs so exports remain stable across steps.
+    // Exercise demo stub so exports remain stable across steps.
     await act(async () => {
       await result.current.startDemo();
-      result.current.pause();
-      await result.current.resume();
     });
 
     act(() => result.current.stop());
@@ -100,6 +98,28 @@ describe('useHarmonyListener', () => {
 
     unmount();
     expect(contexts[0].close).toHaveBeenCalled();
+  });
+
+  it('pauses and resumes cleanly, and sets blocked when AudioContext cannot resume without a tap', async () => {
+    const { result } = renderHook(() => useHarmonyListener());
+    await act(() => result.current.startMicrophone());
+    expect(result.current.session.status).toBe('listening');
+
+    act(() => result.current.pause());
+    expect(result.current.session).toEqual({ status: 'paused', source: 'microphone', error: null });
+    expect(contexts[0].suspend).toHaveBeenCalledTimes(1);
+
+    // Resume succeeds when AudioContext enters running state.
+    await act(() => result.current.resume());
+    expect(result.current.session).toEqual({ status: 'listening', source: 'microphone', error: null });
+    expect(engines[0].useMicrophone).toHaveBeenCalledTimes(2);
+
+    // Pause again, then simulate iOS refusing resume() without a tap (context stays suspended).
+    act(() => result.current.pause());
+    contexts[0].resume = vi.fn(() => Promise.resolve()); // leaves state === 'suspended'
+    await act(() => result.current.resume());
+    expect(result.current.session).toEqual({ status: 'paused', source: 'microphone', error: null, blocked: true });
+    expect(engines[0].useMicrophone).toHaveBeenCalledTimes(2); // did not hang calling useMicrophone
   });
 
   it('maps NotAllowedError, missing Web Audio, and generic errors to user-facing messages', async () => {

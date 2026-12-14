@@ -8,6 +8,7 @@ import { checklistPlugin } from './server/checklistPlugin.js';
 import { identifyPlugin } from './server/identifyPlugin.js';
 import { fileAnalysisPlugin } from './server/fileAnalysisPlugin.js';
 import { visionRuntimePlugin } from './server/visionRuntimePlugin.js';
+import { arIconsPlugin } from './scripts/lib/arIcons.js';
 
 // Cross-origin isolation lets the model run on several CPU threads (SharedArrayBuffer).
 // "credentialless" keeps Google Fonts, album art and the model downloads working.
@@ -32,7 +33,7 @@ export default defineConfig(({ mode }) => {
   const isLan = mode === 'lan';
   const isPhone = isTunnel || isLan;
   return {
-    plugins: [react(), visionRuntimePlugin(), ...(isLan ? [basicSsl({ name: 'seesound-lan' })] : []), ...(isPhone ? [] : [checklistPlugin()]),
+    plugins: [react(), arIconsPlugin(), visionRuntimePlugin(), ...(isLan ? [basicSsl({ name: 'seesound-lan' })] : []), ...(isPhone ? [] : [checklistPlugin()]),
       identifyPlugin({ shazamKey: env.SHAZAM_RAPIDAPI_KEY ?? '', audiotagKey: env.AUDIOTAG_API_KEY ?? '', acoustidKey: env.ACOUSTID_CLIENT_KEY ?? '' }),
       fileAnalysisPlugin({ python: env.SEESOUND_ANALYSIS_PYTHON ?? (existsSync(analysisPython) ? analysisPython : '') })],
     server: {

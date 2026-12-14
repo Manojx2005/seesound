@@ -349,4 +349,7 @@ export const JA = Object.freeze({
   'ar.paused': 'ページが隠れている間は一時停止しています',
   'ar.demoStatus': 'デモ再生中 · C – Am – F – G',
   'ar.insecurePhone': 'カメラとマイクには安全な（https の）ページが必要です。「npm run dev:phone」で表示される https のアドレス（Cloudflare またはローカルネットワーク）を開いてください。',
+  'ar.resume': '再開',
+  'ar.resumeBlocked': '「再開」をタップすると聞き取りを続けます。',
+  'ar.wakeLockFailed': '画面が自動で暗くなったりロックされたりすることがあります。ときどき画面に触れるか、設定で自動ロックの時間を長くしてください。',
 });

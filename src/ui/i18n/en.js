@@ -349,4 +349,7 @@ export const EN = Object.freeze({
   'ar.paused': 'Paused while the page was hidden',
   'ar.demoStatus': 'Demo · C – Am – F – G',
   'ar.insecurePhone': 'The camera and microphone need a secure (https) page. Open the https address that "npm run dev:phone" prints (Cloudflare or your local network).',
+  'ar.resume': 'Resume',
+  'ar.resumeBlocked': 'Tap Resume to continue listening.',
+  'ar.wakeLockFailed': 'The screen may dim or lock by itself. Tap it now and then, or lengthen Auto-Lock in Settings.',
 });

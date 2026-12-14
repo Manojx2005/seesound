@@ -130,6 +130,10 @@ Phones only allow the microphone and camera on an https page. `npm run dev:phone
 - **Android (Chrome):** tap **Advanced** → **Proceed to `<LAN-IP>` (unsafe)**.
 - Both devices must be on the same Wi-Fi network. On first run, Windows Firewall may ask to allow Node.js on Private networks. Guest or school Wi-Fi with client isolation blocks device-to-device connections.
 
+**Adding to your home screen (full screen):**
+- **iPhone (Safari):** open `/ar.html`, tap the **Share** button → **Add to Home Screen**.
+- **Android (Chrome):** open `/ar.html`, tap the **⋮** menu → **Add to Home screen** (or **Install app**).
+
 **Notes:**
 - The Cloudflare tunnel link is public and changes every run; local HTTPS exposes the dev server to anyone on your Wi-Fi. In both phone modes, online song identification would use your API keys, and the checklist API stays off.
 - **iPhone Safari & headers:** Safari ignores `Cross-Origin-Embedder-Policy: credentialless`, so `crossOriginIsolated` is `false` there. The AR page (`ar.html`) runs only the harmony tracker with no ML workers or `SharedArrayBuffer`, so it works normally on iPhone Safari.
