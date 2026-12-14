@@ -2,11 +2,14 @@
 // it returns events as they happen:
 //   { type: 'beat', time, bpm, chord, key }  one per beat; chord = what sounded since the last beat
 //   { type: 'tick', time, bpm, chord, key }  about twice a second; chord = what sounds now
+//   { type: 'chord', time, chord }            about ten a second, from the harmonic-peak chord analysis
 // time is in seconds of audio since the start (or the last reset). bpm/chord/key may be null.
 //
 // Pipeline: decimate to ~11–12 kHz → every 256 samples (~21 ms) a short FFT for onsets
 // (spectral flux) and every other hop a long FFT for chroma → tempo + phase from the
-// last 8 s of onsets → beats predicted ahead; chords and key from chroma.
+// last 8 s of onsets → beats predicted ahead; key from chroma. Chords come from the harmonic-peak
+// analysis (src/sound/harmony): overtones removed, bass weighted, smoothed over ~1 s, far more accurate than
+// chroma templates on low, quiet and noisy input (tests/harmonyHeld.test.js).
 // Internal buffers are private and reused for speed (this runs ~47 times a second).
 import { fftRotations, hannWindow, magnitudeSpectrum } from '../audio/fft.js';
 import { DEFAULT_LOUDNESS, fromDbfs } from '../audio/loudness.js';
@@ -14,7 +17,8 @@ import { logCompress, spectralFlux } from '../rhythm/onset.js';
 import { estimateTempo } from '../rhythm/tempo.js';
 import { energyNearBeat } from '../rhythm/grid.js';
 import { estimateMeter } from '../rhythm/meter.js';
-import { matchChord } from './chords.js';
+import { createHarmonyAnalysis } from '../sound/harmony/analysis.js';
+import { chordLabel } from './chords.js';
 import { chromaFromSpectrum, chromaMap, normalizeChroma } from './chroma.js';
 import { estimateKey } from './key.js';
 
@@ -27,13 +31,28 @@ export const TRACKER = Object.freeze({
   tempoEveryHops: 24, // re-estimate tempo and phase (and send a tick) about every 0.5 s
   historySeconds: 8, // onset history for tempo
   minHistorySeconds: 3, // no beats before this much audio
-  keyTauSeconds: 12, // the key changes slowly…
-  chordTauSeconds: 0.6, // …the current chord quickly
+  keyTauSeconds: 12, // the key changes slowly
   lookaheadSeconds: 0.06, // announce a beat this early, to make up for capture and analysis delay
   silenceLevel: 0.0004, // RMS (≈ −68 dBFS) below which a chroma frame is ignored
   levelTauSeconds: 3, // onsets are measured on input levelled to DEFAULT_LOUDNESS, adapting this slowly…
   minOnsetStrength: 0.02, // …so this mean onset strength means real hits (a held chord stays near 0.005)
 });
+
+// The live views colour by major/minor; richer qualities fold into the nearer of the two.
+const MAJOR_OR_MINOR = Object.freeze({
+  major: 'major', minor: 'minor', 7: 'major', maj7: 'major', m7: 'minor', dim: 'minor', aug: 'major',
+  sus2: 'major', sus4: 'major', 5: 'major',
+});
+
+/** The analysis chord in the tracker's shape: { root, quality: 'major'|'minor', score, isClear, label, detail, bass }. */
+export function trackerChord(chord) {
+  if (!chord) return null;
+  const quality = MAJOR_OR_MINOR[chord.quality] ?? 'major';
+  return {
+    root: chord.root, quality, score: chord.score, isClear: Boolean(chord.isClear),
+    label: chordLabel({ root: chord.root, quality }), detail: chord.symbol ?? null, bass: chord.bass ?? null,
+  };
+}
 
 /** A fixed-size sample history with in-order copies of its latest values. */
 function createWindowBuffer(size) {
@@ -72,7 +91,6 @@ export function createHarmonyTracker({ sampleRate, config = TRACKER, measure = (
   const minHistory = Math.round(config.minHistorySeconds * frameRate);
   const chromaStep = config.chromaEveryHops / frameRate;
   const keyAlpha = emaAlpha(chromaStep, config.keyTauSeconds);
-  const chordAlpha = emaAlpha(chromaStep, config.chordTauSeconds);
   const levelAlpha = emaAlpha(1 / frameRate, config.levelTauSeconds);
 
   const samples = createWindowBuffer(config.chromaSize);
@@ -88,13 +106,12 @@ export function createHarmonyTracker({ sampleRate, config = TRACKER, measure = (
   const fresh = () => ({
     decimateSum: 0, decimateCount: 0, sinceHop: 0, frame: 0,
     previousLog: null, envelope: [], level: null,
-    beatChroma: new Float64Array(12), keyChroma: new Float64Array(12), recentChroma: new Float64Array(12),
+    keyChroma: new Float64Array(12), chord: null, analysis: createHarmonyAnalysis(sampleRate),
     key: null, beat: null, lastEmitted: null, strengthQueue: [], energy: [], hopEnergy: 0,
   });
   s = fresh();
 
   const ema = (target, raw, alpha) => { for (let pc = 0; pc < 12; pc += 1) target[pc] += alpha * (raw[pc] - target[pc]); };
-  const chordOf = (chroma) => matchChord(normalizeChroma(chroma));
 
   function analyseOnset() {
     if (!samples.has(config.onsetSize)) return;
@@ -115,9 +132,7 @@ export function createHarmonyTracker({ sampleRate, config = TRACKER, measure = (
     samples.copyLatest(chromaFrame);
     // Silence still decays the averages, so a stopped song fades out instead of lingering.
     const raw = rmsOf(chromaFrame) < config.silenceLevel ? new Float64Array(12) : chromaFromSpectrum(magnitudeSpectrum(chromaFrame, chromaWindow, chromaRotations), map);
-    for (let pc = 0; pc < 12; pc += 1) s.beatChroma[pc] += raw[pc];
     ema(s.keyChroma, raw, keyAlpha);
-    ema(s.recentChroma, raw, chordAlpha);
   }
 
   /** Re-estimate tempo and phase; the next beat is the first predicted one not yet announced. */
@@ -160,14 +175,13 @@ export function createHarmonyTracker({ sampleRate, config = TRACKER, measure = (
     if (s.frame % config.tempoEveryHops === 0) {
       updateTempo();
       s.key = estimateKey(normalizeChroma(s.keyChroma));
-      const chord = chordOf(s.recentChroma);
+      const chord = s.chord;
       const meter = s.beat ? estimateMeter(s.envelope, s.energy.slice(-s.envelope.length), s.beat) : null;
       events.push({ type: 'tick', time: s.frame / frameRate, bpm: s.beat?.bpm ?? null, chord, key: s.key, pulse: s.beat, meter });
     }
     if (s.beat && s.frame + lookaheadFrames >= s.beat.next) {
       const { bpm, period, next, peakScale } = s.beat;
-      events.push({ type: 'beat', time: next / frameRate, bpm, chord: chordOf(s.beatChroma), key: s.key });
-      s.beatChroma = new Float64Array(12);
+      events.push({ type: 'beat', time: next / frameRate, bpm, chord: s.chord, key: s.key });
       s.lastEmitted = next;
       s.strengthQueue.push({ at: next, peakScale });
       s.beat = { ...s.beat, next: next + period };
@@ -177,6 +191,10 @@ export function createHarmonyTracker({ sampleRate, config = TRACKER, measure = (
   /** Adds a chunk of mono audio; returns the events it produced (often none). */
   function push(chunk) {
     const events = [];
+    for (const frame of s.analysis.push(chunk)) {
+      s.chord = trackerChord(frame.chord);
+      events.push({ type: 'chord', time: frame.time, chord: s.chord });
+    }
     for (let i = 0; i < chunk.length; i += 1) {
       s.decimateSum += Number.isFinite(chunk[i]) ? chunk[i] : 0;
       s.decimateCount += 1;
