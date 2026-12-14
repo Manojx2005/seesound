@@ -1,0 +1,37 @@
+import { useEffect, useMemo, useState } from 'react';
+import { checkSongChords, normalizedSongId } from './alignment.js';
+
+const loadCatalog = () => import('./songs.json').then((module) => module.default);
+
+function songCheck(hit, sequence, changes) {
+  const chordCheck = sequence ? checkSongChords(changes, sequence) : null;
+  return chordCheck ? { ...hit, chordCheck } : hit;
+}
+
+/** Attach advisory checks without feeding chord evidence into recognition or its timers. */
+export function useSongProgressions(match, candidate, changes, load = loadCatalog) {
+  const matchId = normalizedSongId(match?.song);
+  const candidateId = normalizedSongId(candidate?.song);
+  const lookup = matchId ?? candidateId;
+  const [catalog, setCatalog] = useState(null);
+  const [failedId, setFailedId] = useState(null);
+
+  useEffect(() => {
+    if (!lookup || catalog) return undefined;
+    let active = true;
+    load().then(
+      (songs) => { if (active) setCatalog(songs); },
+      () => { if (active) setFailedId(lookup); },
+    );
+    return () => { active = false; };
+  }, [catalog, lookup, load]);
+
+  const sequence = catalog?.[matchId] ?? null;
+  const candidateSequence = catalog?.[candidateId] ?? null;
+  const checkedMatch = useMemo(() => songCheck(match, sequence, changes), [match, sequence, changes]);
+  const checkedCandidate = useMemo(() => songCheck(candidate, candidateSequence, changes), [candidate, candidateSequence, changes]);
+  return {
+    match: checkedMatch, candidate: checkedCandidate, songSequence: sequence,
+    progressionError: Boolean(lookup && failedId === lookup && !catalog),
+  };
+}

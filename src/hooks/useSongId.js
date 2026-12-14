@@ -8,6 +8,7 @@ import { songGenreInfo } from '../song/genres.js';
 import { fetchLyrics } from '../song/lyrics.js';
 import { confirmsCandidate, hasSongEnded, nextIdentifyAt } from '../song/schedule.js';
 import { SOURCES, acoustidEnabled, enrichSong, identifyWithAcoustid, libraryHit } from '../song/sources.js';
+import { useSongProgressions } from '../progressions/useSongProgressions.js';
 import chromaprintWasmUrl from 'rusty-chromaprint-wasm/dist/rusty_chromaprint_wasm_bg.wasm?url';
 
 const ENABLED_KEY = 'seesound.songId';
@@ -18,6 +19,7 @@ const ACOUSTID_RATE = 11025; // Chromaprint works at 11,025 Hz internally
 const readEnabled = () => { try { return localStorage.getItem(ENABLED_KEY) === 'on'; } catch { return false; } };
 const saveEnabled = (on) => { try { localStorage.setItem(ENABLED_KEY, on ? 'on' : 'off'); } catch { /* storage may be blocked */ } };
 const BLOCKING_CODES = new Set(['key', 'quota']); // missing/invalid key or monthly allowance used: stop automatic attempts
+const NO_CHANGES = Object.freeze([]);
 
 // status: 'idle' | 'identifying' | 'candidate' (online hit being double-checked) | 'match' | 'no-match' | 'error'
 const initialState = () => ({ status: 'idle', match: null, candidate: null, lyrics: null, error: null, lastAttemptAt: null, noMatchStreak: 0, isBlocked: false });
@@ -30,7 +32,7 @@ const initialState = () => ({ status: 'idle', match: null, candidate: null, lyri
  * Adds album art, store genre and synced lyrics. getClip(seconds, rate) → { samples, sampleRate } | null.
  * file / player: the audio file being analysed and its <audio> element (null for the mic).
  */
-export function useSongId({ getClip, isListening, sessionKey, library, file = null, player = null }) {
+export function useSongId({ getClip, isListening, sessionKey, library, file = null, player = null, changes = NO_CHANGES }) {
   const [enabled, setEnabledState] = useState(readEnabled);
   const [state, setState] = useState(initialState);
   const stateRef = useRef(state);
@@ -163,5 +165,6 @@ export function useSongId({ getClip, isListening, sessionKey, library, file = nu
     if (on) setState((s) => ({ ...s, isBlocked: false }));
   }, []);
 
-  return { enabled, setEnabled, identifyNow: identify, online, ...state };
+  const progressions = useSongProgressions(state.match, state.candidate, changes);
+  return { enabled, setEnabled, identifyNow: identify, online, ...state, ...progressions };
 }

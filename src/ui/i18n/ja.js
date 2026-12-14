@@ -324,4 +324,12 @@ export const JA = Object.freeze({
   'archive.agreement': '{count} 回のレビューで一致率 {percent}。',
   'archive.parameter': 'パラメータ',
   'archive.agreementCol': '一致率',
+  // progressions
+  'progressions.corpus': 'コードデータでよく見られる進行',
+  'progressions.song': '認識した曲のコード譜より',
+  'progressions.alsoIn': '{degrees} · この進行は {examples} でも使われています',
+  'progressions.example': '{title}（{artist}）',
+  'progressions.count': '{degrees} · {count} 曲で使われています',
+  'progressions.mismatch': '聴き取ったコードがこの曲と一致しません。',
+  'progressions.error': '曲のコード譜を読み込めませんでした。',
 });

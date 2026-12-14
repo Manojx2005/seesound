@@ -13,6 +13,7 @@
 
 .learn-mode { margin: 0 0 14px; height: 20px; font-size: 14px; line-height: 20px; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .learn-cards { display: grid; grid-template-columns: 1.25fr 1fr; gap: 12px; }
+.learn-progression { margin: 8px 0 0; height: 20px; line-height: 20px; font-size: 14px; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .chord-card {
   position: relative;

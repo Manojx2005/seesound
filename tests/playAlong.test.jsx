@@ -6,6 +6,7 @@ import { initialHarmony } from '../src/harmony/state.js';
 import { ChordCard } from '../src/learn/ChordCard.jsx';
 import { ColorChart } from '../src/learn/ColorChart.jsx';
 import { PlayAlong, fileMoment } from '../src/learn/PlayAlong.jsx';
+import { encodeChord } from '../src/progressions/degrees.js';
 import { ChordBloom, ChordGlow, glowStyle } from '../src/visual/ChordLight.jsx';
 import { setLang } from '../src/ui/i18n/index.js';
 
@@ -117,6 +118,22 @@ describe('PlayAlong', () => {
     expect(next.textContent).toContain('Am');
     expect(next.textContent).toContain('this progression came before');
     expect(document.querySelector('.lane-slot.is-next').textContent).toBe('Am?');
+  });
+
+  it('shows examples in the reserved line and uses an aligned song chord in the Next card', () => {
+    const changes = [change(1, 0, 'major'), change(2, 7, 'major'), change(3, 9, 'minor'), change(4, 5, 'major')];
+    const harmony = { ...initialHarmony, key: C_MAJOR, changes };
+    const sequence = [...changes, change(5, 2, 'minor')].map((chord) => encodeChord(chord)).join('');
+    const { container, rerender } = render(<PlayAlong harmony={initialHarmony} isListening chart={none} />);
+    const line = container.querySelector('.learn-progression');
+    expect(line.textContent).toBe('');
+    rerender(<PlayAlong harmony={harmony} isListening chart={none} songSequence={sequence} />);
+    expect(line.textContent).toMatch(/^I–V–vi–IV · also in:/);
+    expect(container.querySelectorAll('.chord-card')[1].textContent).toContain('Dm');
+    expect(screen.getByText('From the recognised song’s chord chart')).toBeTruthy();
+    setLang('ja');
+    rerender(<PlayAlong harmony={harmony} isListening chart={none} progressionError />);
+    expect(line.textContent).toBe('曲のコード譜を読み込めませんでした。');
   });
 
   it('says when a file is being charted or could not be', () => {

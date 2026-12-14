@@ -324,4 +324,12 @@ export const EN = Object.freeze({
   'archive.agreement': '{percent} agreement across {count} review session(s).',
   'archive.parameter': 'Parameter',
   'archive.agreementCol': 'Agreement',
+  // progressions
+  'progressions.corpus': 'Common in the chord dataset',
+  'progressions.song': 'From the recognised song’s chord chart',
+  'progressions.alsoIn': '{degrees} · also in: {examples}',
+  'progressions.example': '{title} ({artist})',
+  'progressions.count': '{degrees} · found in {count} songs',
+  'progressions.mismatch': 'The chords don’t match this song.',
+  'progressions.error': 'The song’s chord chart could not be loaded.',
 });

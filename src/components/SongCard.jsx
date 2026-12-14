@@ -89,6 +89,8 @@ export function SongControls({ songId, isListening }) {
         <button className="btn ghost small" type="button" onClick={identifyNow} disabled={!isListening || status === 'identifying'}>{t('song.identifyNow')}</button>
         <p className={`song-status${error ? ' is-error' : ''}`} role="status">{statusText}</p>
       </div>
+      {status === 'candidate' && candidate?.chordCheck?.chordsMismatch && <p className="song-status" role="status">{t('progressions.mismatch')}</p>}
+      {songId.progressionError && <p className="song-status" role="status">{t('progressions.error')}</p>}
     </section>
   );
 }

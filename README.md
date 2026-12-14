@@ -68,6 +68,8 @@ The first launch downloads the models: about 51 MB on a computer with WebGPU, or
 | `npm run eval:notes` | Benchmark spectral note estimates against generated scores |
 | `npm run eval:notes -- --model path/to/nmp.onnx` | Benchmark Basic Pitch ONNX with the same scores and degradations |
 | `npm run eval:harmony` | Benchmark chords, bass, key profiles and other harmony measures on generated progressions |
+| `npm run build:progressions` | Generate browser data from the local chord annotations |
+| `npm run eval:progressions` | Evaluate next-chord prediction on held-out songs |
 | `npm run eval:rhythm` | Benchmark tempo, beat accuracy and onset-grid measures with generated rhythms |
 | `npm run eval:emotion` | Benchmark synthetic emotion probes, CLAP descriptor vectors and optional fitted affect heads |
 | `npm run eval:sound -- --reviews path/to/reviews` | Merge role and parameter agreement into the current synthetic report |
@@ -79,6 +81,12 @@ The first launch downloads the models: about 51 MB on a computer with WebGPU, or
 The [local note corpus setup](eval/sound_bench/README.md) covers MIDI export, optional SoundFont rendering, and evaluation of a rendered manifest.
 
 To evaluate local Ballroom or GTZAN-Rhythm files, use `npm run eval:rhythm -- --corpus path/to/manifest.json`. The manifest uses the same local 48 kHz PCM format as the note bench, with `bpm` and sorted `beats` in seconds for each clip.
+
+### Chord progression data
+
+The Practice tab uses CC0 McGill Billboard v2.0 annotations for live next-chord suggestions, song examples for recurring four-chord loops, and aligned chords for recognised songs in the catalog. SeeSound checks recognised titles and artists on the device. Chord disagreement is advisory and does not affect confirmation timing. The audio-file chart continues to use the analysed file’s chords when its chart is ready.
+
+The browser data covers 734 distinct songs. To regenerate it, download and extract the official annotations using the [source and licence notes](data/progressions/SOURCES.md), then run `npm run build:progressions`. Run `npm run eval:progressions` to reproduce the song-level holdout. On 73 held-out songs, next-chord top-1 / top-3 accuracy was **30.55% / 60.73%** for theory, **52.28% / 73.75%** for corpus, and **73.88% / 87.93%** combined. Repeats plus theory scored **72.49% / 85.16%**. The evaluation uses annotated chord changes. [Evaluation report](eval/progressions/2026-12-14/report.md)
 
 ### Song identification setup (optional)
 

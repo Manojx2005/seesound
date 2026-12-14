@@ -18,7 +18,9 @@
     "eval:notes": "node scripts/eval-notes.js",
     "eval:harmony": "node scripts/eval-harmony.js",
     "eval:rhythm": "node scripts/eval-rhythm.js",
-    "eval:emotion": "node scripts/eval-emotion.js"
+    "eval:emotion": "node scripts/eval-emotion.js",
+    "build:progressions": "node scripts/build-progressions.js",
+    "eval:progressions": "node scripts/eval-progressions.js"
   },
   "license": "UNLICENSED",
   "type": "module",

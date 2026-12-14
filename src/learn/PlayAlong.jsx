@@ -1,4 +1,5 @@
-import { useRef } from 'react';
+import { useMemo, useRef } from 'react';
+import { findProgression } from '../progressions/corpus.js';
 import { t, useLang } from '../ui/i18n/index.js';
 import { beatsUntil, segmentIndexAt } from './chart.js';
 import { ChordCard } from './ChordCard.jsx';
@@ -30,25 +31,39 @@ function modeText({ isFile, chartStatus, isListening }) {
   return isListening ? t('learn.modeLive') : t('learn.idle');
 }
 
-const guessHint = (next) => (next.basis === 'pattern' ? t('learn.pattern') : t('learn.theory'));
+const HINT_KEYS = {
+  pattern: 'learn.pattern', theory: 'learn.theory', corpus: 'progressions.corpus', song: 'progressions.song',
+};
+
+function progressionText(progression, error) {
+  if (error) return t('progressions.error');
+  if (!progression) return '';
+  const degrees = progression.degrees.join('–');
+  const examples = progression.examples.slice(0, 2).map(({ title, artist }) => t('progressions.example', { title, artist })).join(' / ');
+  return t(examples ? 'progressions.alsoIn' : 'progressions.count', { degrees, examples, count: progression.songCount });
+}
 
 /**
  * Play along with colours instead of a score: the chord now, the chord coming next, a lane of
  * colours, and the chart of what each colour means. Files are charted ahead; live sound is predicted.
  */
-export function PlayAlong({ harmony, isListening, chart, player }) {
+export function PlayAlong({ harmony, isListening, chart, player, songSequence = null, progressionError = false }) {
   useLang();
   const trackRef = useRef(null);
   const isFile = chart.status === 'ready' && Boolean(player) && chart.chart.segments.length > 0;
   const time = usePlayhead(isFile ? player : null, trackRef);
 
   const live = !isFile && isListening ? harmony.changes.at(-1) ?? null : null;
-  const predicted = live ? predictNext(harmony.changes, harmony.key) : null;
+  const predicted = useMemo(() => live ? predictNext(harmony.changes, harmony.key, { songSequence }) : null,
+    [live, harmony.changes, harmony.key, songSequence]);
   const moment = isFile ? fileMoment(chart.chart, time) : null;
   const musicalKey = isFile ? chart.chart.key : harmony.key;
   const now = isFile ? moment.now : live;
   const next = isFile ? moment.next : predicted;
-  const hint = isFile ? moment.hint : predicted && guessHint(predicted);
+  const hint = isFile ? moment.hint : predicted && t(HINT_KEYS[predicted.basis]);
+  const recent = isFile && moment.index >= 0 ? chart.chart.segments.slice(Math.max(0, moment.index - 3), moment.index + 1)
+    : live ? harmony.changes : [];
+  const progression = progressionText(findProgression(recent, musicalKey), progressionError);
 
   return (
     <main className="learn-view" id="view-learn" role="tabpanel" aria-labelledby="tab-learn">
@@ -58,6 +73,7 @@ export function PlayAlong({ harmony, isListening, chart, player }) {
           <ChordCard title={t('learn.now')} chord={now} musicalKey={musicalKey} />
           <ChordCard title={t('learn.next')} chord={next} musicalKey={musicalKey} hint={hint} isGuess={!isFile && Boolean(next)} />
         </div>
+        <p className="learn-progression" title={progression || undefined}>{progression}</p>
         {isFile
           ? <FileLane segments={chart.chart.segments} trackRef={trackRef} currentIndex={moment.index} />
           : <LiveLane changes={isListening ? harmony.changes : []} next={predicted} />}

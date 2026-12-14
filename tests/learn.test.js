@@ -118,10 +118,10 @@ describe('predictNext', () => {
   });
 
   it('falls back to the usual move for the chord function', () => {
-    expect(predictNext(run(G))).toMatchObject({ root: 0, quality: 'major', basis: 'theory', confidence: 0.25 });
-    expect(predictNext(run(F))).toMatchObject({ root: 7, quality: 'major', basis: 'theory' });
-    expect(predictNext(run(C))).toMatchObject({ root: 5, basis: 'theory' });
-    expect(predictNext([{ root: 4, quality: 'major' }], A_MINOR)).toMatchObject({ root: 9, quality: 'minor' });
+    expect(predictNext(run(G), null, { model: null })).toMatchObject({ root: 0, quality: 'major', basis: 'theory', confidence: 0.25 });
+    expect(predictNext(run(F), null, { model: null })).toMatchObject({ root: 7, quality: 'major', basis: 'theory' });
+    expect(predictNext(run(C), null, { model: null })).toMatchObject({ root: 5, basis: 'theory' });
+    expect(predictNext([{ root: 4, quality: 'major' }], A_MINOR, { model: null })).toMatchObject({ root: 9, quality: 'minor' });
   });
 
   it('says nothing without chords or a key', () => {

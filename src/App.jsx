@@ -65,6 +65,7 @@ export default function App() {
   const fileBeat = useFileBeat(player, fileBeats, harmony, isListening && isFlashOn);
   const songId = useSongId({
     getClip: listener.getClip, isListening, sessionKey: listener.sessionKey, library, file: listener.currentFile, player,
+    changes: harmony.changes,
   });
   const match = songId.match; // only confirmed matches (a first hit is double-checked first)
   const display = applySong(listener.display, match);
@@ -136,7 +137,8 @@ export default function App() {
         </main>
       )}
 
-      {tab === 'learn' && <PlayAlong harmony={harmony} isListening={isListening} chart={chordChart} player={player} />}
+      {tab === 'learn' && <PlayAlong harmony={harmony} isListening={isListening} chart={chordChart} player={player}
+        songSequence={songId.songSequence} progressionError={songId.progressionError} />}
 
       {tab === 'details' && (
         <main className="details-view" id="view-details" role="tabpanel" aria-labelledby="tab-details">
