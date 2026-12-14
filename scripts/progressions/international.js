@@ -115,6 +115,14 @@ export function parseChoco(track, source = 'rwc-pop') {
 }
 
 const HINDI = {
+  'phir le aaya dil': ['Rekha Bhardwaj', 'फिर ले आया दिल', 'रेखा भारद्वाज', 'Phir Le Aya Dil'],
+  'jo bhi main': ['Mohit Chauhan', 'जो भी मैं', 'मोहित चौहान'],
+  'dil dhadakne do': ['Priyanka Chopra', 'दिल धड़कने दो', 'प्रियंका चोपड़ा'],
+  bahara: ['Shreya Ghoshal', 'बहारा', 'श्रेया घोषाल'],
+  'mast magan': ['Arijit Singh', 'मस्त मगन', 'अरिजीत सिंह'],
+  'mere rashke qamar': ['Rahat Fateh Ali Khan', 'मेरे रश्के क़मर', 'राहत फ़तेह अली ख़ान'],
+  iktara: ['Kavita Seth', 'इकतारा', 'कविता सेठ'],
+  bulleya: ['Amit Mishra', 'बुल्लेया', 'अमित मिश्रा'],
   'tum hi ho': ['Arijit Singh', 'तुम ही हो', 'अरिजीत सिंह'],
   'kal ho na ho': ['Sonu Nigam', 'कल हो ना हो', 'सोनू निगम', 'Kal Ho Naa Ho'],
   'chahun main ya naa': ['Arijit Singh', 'चाहूँ मैं या ना', 'अरिजीत सिंह'],
@@ -144,9 +152,45 @@ export function parseHindi(text) {
     const sequence = collapse(Array.from(body.matchAll(/name: "([^"]+)"/g), ([, name]) =>
       triad(name.replace(/^([A-G][#b]?)(m?)$/, (_, root, minor) => root + (minor ? ':min' : ':maj')))).join(''));
     const aliases = [title, native, alternate].filter(Boolean).flatMap((name) => [identity(name, singer), identity(name, artist)]);
-    if (sequence.length >= 6) songs.push({ id: identity(title, artist), title, artist, aliases, sequence, partial: true, sections: [] });
+    if (sequence.length >= 5) songs.push({ id: identity(title, artist), title, artist, aliases, sequence, partial: true, sections: [] });
   }
   return songs;
+}
+
+// These are related recordings, never evidence against a recognition result.
+const COVER_LINKS = [
+  ['長い間', 'Kiroro', '很爱很爱你|刘若英'],
+  ['銀の龍の背に乗って', '中島みゆき', '最初的梦想|范玮琪'],
+  ['幸せ', '小林幸子', '伤心太平洋|任贤齐'],
+  ['愛される花 愛されぬ花', '中島みゆき', '原来你也在这里|刘若英'],
+  ['ルージュ', '中島みゆき', '容易受伤的女人|邝美云'],
+  ['ハーフムーン・セレナーデ', '河合奈保子', '月半小夜曲|陈慧娴'],
+  ['Gaining Through Losing', '平井堅', '流星雨|f4'],
+  ['水色', 'UA', '盛夏的果实|莫文蔚'],
+  ['花咲く旅路', '原由子', '飘雪|陈慧娴'],
+];
+
+export function leadSheetSequence(labels) {
+  return collapse(labels.map((label) => {
+    const chord = /^([A-G][#b]?)(m?)(6|7|9)?$/.exec(label);
+    return chord ? triad(chord[1] + (chord[2] ? ':min' : ':maj')) : UNKNOWN;
+  }).join(''));
+}
+
+export function addReferences(hindi, sheet, demo) {
+  const lead = sheet.annotations.find(({ namespace }) => namespace === 'chord_m21_leadsheet');
+  const sequence = leadSheetSequence(lead.data.map(({ value }) => value));
+  const title = '上を向いて歩こう';
+  const artist = '坂本九';
+  const aliases = ['Sukiyaki', 'Ue o Muite Arukou', 'Ue wo Muite Arukou', title]
+    .flatMap((name) => [identity(name, artist), identity(name, 'Kyu Sakamoto')]);
+  const sukiyaki = { id: identity(title, artist), title, artist, sequence, aliases, partial: true, sections: [] };
+  const labels = demo.chords.split(/[|\s]+/).filter(Boolean).map((beat) => beat.split(':')[0]);
+  const measured = leadSheetSequence(labels);
+  if (sequence.length < 5 || measured.length < 5) throw new Error('Incomplete reference chart');
+  return [sukiyaki, ...hindi.map((song) => song.id === 'channa mereya|arijit singh'
+    ? { ...song, sequence: measured, aliases: [...song.aliases, identity(demo.title, 'Pritam & Arijit Singh')] }
+    : song)];
 }
 
 export function catalogEntries(songs) {
@@ -155,6 +199,10 @@ export function catalogEntries(songs) {
     const value = partial ? { excerpt: sequence } : sequence;
     entries.set(id, value);
     for (const alias of aliases) if (!entries.has(alias)) entries.set(alias, value);
+  }
+  for (const [title, artist, source] of COVER_LINKS) {
+    const id = identity(title, artist);
+    if (!entries.has(id) && typeof entries.get(source) === 'string') entries.set(id, { cover: entries.get(source) });
   }
   return Object.fromEntries([...entries].sort(([a], [b]) => a.localeCompare(b, 'en')));
 }
@@ -170,7 +218,8 @@ export async function readCatalog(folder) {
     Billboard: await readSongs(folder),
     POP909: readPop(join(folder, '..', 'POP909.zip')),
     MPB: parseMpb(await raw('harmony.csv'), await raw('corpora.csv')),
-    Hindi: parseHindi(await raw('songDatabase.ts')),
+    'Hindi and Japanese references': addReferences(parseHindi(await raw('songDatabase.ts')),
+      parseJams(await raw('wikifonia_4466.jams')), JSON.parse(await raw('channa_mereya.json'))),
   };
   for (const source of Object.keys(partitions)) {
     groups[source] = await Promise.all(filenames(source).map(async (file) =>

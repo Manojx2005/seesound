@@ -15,6 +15,8 @@ async function download(path, file) {
 
 try {
   await mkdir(raw, { recursive: true });
+  await download(`${choco}/wikifonia/choco/jams/wikifonia_4466.jams`, 'wikifonia_4466.jams');
+  await download('SharathK4/Solaris_Studio/31aed6b617c54469c9a8d82d15ee23e2c7140748/Assets/StreamingAssets/Songs/channa_mereya.json', 'channa_mereya.json');
   await download('music-x-lab/POP909-Dataset/d83e6edba6872a704f5d3b8b32f5cb540088dae6/POP909.zip', 'POP909.zip');
   await download(`${mpb}/dataset_aggregated/harmony.csv`, 'harmony.csv');
   await download(`${mpb}/metadata/corpora.csv`, 'corpora.csv');

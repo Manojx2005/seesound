@@ -60,7 +60,7 @@ export function PlayAlong({ harmony, isListening, chart, player, songSequence = 
   const musicalKey = isFile ? chart.chart.key : harmony.key;
   const now = isFile ? moment.now : live;
   const next = isFile ? moment.next : predicted;
-  const hint = isFile ? moment.hint : predicted && t(HINT_KEYS[predicted.basis]);
+  const hint = isFile ? moment.hint : predicted && t(predicted.fromCover ? 'progressions.cover' : HINT_KEYS[predicted.basis]);
   const recent = isFile && moment.index >= 0 ? chart.chart.segments.slice(Math.max(0, moment.index - 3), moment.index + 1)
     : live ? harmony.changes : [];
   const progression = progressionText(findProgression(recent, musicalKey), progressionError);

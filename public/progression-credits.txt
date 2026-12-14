@@ -9,6 +9,8 @@ https://creativecommons.org/licenses/by/4.0/
   https://github.com/ProjetoMPB/mpb-corpus
 - ChoCo (de Berardinis et al., 2023), RWC-Pop and USpop2002 (Taemin Cho), Isophonics (C4DM) and Robbie Williams partitions.
   https://github.com/smashub/choco/tree/main/partitions
+- ChoCo Wikifonia 4466, Sukiyaki (Hachidai Nakamura and Rokosuke Ei).
+  https://github.com/smashub/choco/tree/main/partitions/wikifonia/choco
 
 SeeSound reduces annotations to triad changes, estimates missing keys and derives
 transition counts, loop examples and title/artist lookup entries.
@@ -16,6 +18,8 @@ transition counts, loop examples and title/artist lookup entries.
 POP909 (Wang et al., ISMIR 2020), https://github.com/music-x-lab/POP909-Dataset
 Hindi Chords (selected chord excerpts), https://github.com/offxronit121/hindi-chords
 Copyright (c) offxronit121, Hindi Chords contributors
+Solaris Studio (measured Channa Mereya chord events), https://github.com/SharathK4/Solaris_Studio
+Copyright (c) 2026 Sharath Koppu
 MIT License
 
 Copyright (c) 2020 Music X Lab

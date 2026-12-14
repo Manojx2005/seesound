@@ -88,3 +88,25 @@ it('handles missing beat numbers without changing strings or accepting other inv
 it.each(['here comes the sun|the beatles', 'nothing else matters|metallica', 'killing me|robbie williams'])('ships the ChoCo chart for %s', (id) => {
   expect(songs[id]).toMatch(/[A-X]{5}/);
 });
+
+it('ships Japanese lead-sheet names, separate cover references and Hindi excerpts', () => {
+  expect(songs['上を向いて歩こう|坂本九'].excerpt).toHaveLength(63);
+  expect(songs['sukiyaki|kyu sakamoto']).toEqual(songs['上を向いて歩こう|坂本九']);
+  expect(songs['長い間|kiroro'].cover).toBe(songs['很爱很爱你|刘若英']);
+  expect(songs['iktara|kavita seth'].excerpt).toHaveLength(5);
+  expect(songs['channa mereya|arijit singh'].excerpt.length).toBeGreaterThan(30);
+});
+
+it('uses the measured demo chart for all Channa Mereya spellings and handles missing chords', async () => {
+  const { addReferences, leadSheetSequence } = await import('../scripts/progressions/international.js');
+  const sheet = { annotations: [{ namespace: 'chord_m21_leadsheet', data: ['G','Am7','Bm','C','D9'].map((value) => ({ value })) }] };
+  const demo = { title: 'Channa Mereya', chords: 'Am F Dm C:2 G:2 | Am' };
+  const original = { id: 'channa mereya|arijit singh', aliases: ['चन्ना मेरेया|अरिजीत सिंह'], partial: true };
+  const unrelated = { id: 'other|artist', sequence: 'ABCDE' };
+  const entries = catalogEntries(addReferences([original, unrelated], sheet, demo));
+  expect(entries['चन्ना मेरेया|अरिजीत सिंह']).toEqual({ excerpt: 'TKFAOT' });
+  expect(entries['other|artist']).toBe('ABCDE');
+  expect(entries['sukiyaki|kyu sakamoto'].excerpt).toBe('OTXAE');
+  expect(leadSheetSequence(['G','Bdim','C'])).toBe('O-A');
+  expect(() => addReferences([], sheet, { chords: 'C G' })).toThrow(/Incomplete/);
+});

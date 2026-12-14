@@ -131,3 +131,12 @@ describe('song chord checks', () => {
     expect(alignSong(axis, encode([...axis, chord(1), ...axis]))).toBeNull();
   });
 });
+
+it('labels cover suggestions and requires six exact changes even when transposed', () => {
+  const phrase = [...axis, chord(2, 'minor'), chord(4), chord(10)];
+  const songSequence = { cover: encode(phrase) };
+  const live = phrase.slice(0, 6).map((change) => ({ ...change, root: (change.root + 2) % 12 }));
+  expect(predictNext(live, key, { songSequence })).toMatchObject({ root: 0, basis: 'song', fromCover: true });
+  expect(predictNext(live.slice(0, 5), key, { songSequence })?.fromCover).toBeUndefined();
+  expect(predictNext([chord(3), ...live.slice(1)], key, { songSequence })?.fromCover).toBeUndefined();
+});

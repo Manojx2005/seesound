@@ -325,6 +325,7 @@ export const JA = Object.freeze({
   'archive.parameter': 'パラメータ',
   'archive.agreementCol': '一致率',
   // progressions
+  'progressions.cover': 'カバー曲のコード進行から予測',
   'progressions.corpus': 'コードデータでよく見られる進行',
   'progressions.song': '認識した曲のコード譜より',
   'progressions.alsoIn': '{degrees} · この進行は {examples} でも使われています',

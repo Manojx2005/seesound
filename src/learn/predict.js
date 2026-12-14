@@ -60,7 +60,10 @@ export function rankNext(changes, key, { songSequence, model, limit = 3 } = {}) 
   const current = changes.at(-1);
   if (!current) return [];
   const musicalKey = key ?? current.key ?? null;
-  const known = songSequence ? alignSong(changes, songSequence) : null;
+  const aligned = songSequence ? alignSong(changes, songSequence.cover ?? songSequence) : null;
+  const known = songSequence?.cover
+    ? (aligned?.confidence === 1 && aligned.matched >= 6 ? { ...aligned, fromCover: true } : null)
+    : aligned;
   const ranked = known ? [known] : fromPattern(changes.map(chordId));
   const add = (guesses) => {
     for (const guess of guesses) {

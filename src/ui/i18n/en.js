@@ -325,6 +325,7 @@ export const EN = Object.freeze({
   'archive.parameter': 'Parameter',
   'archive.agreementCol': 'Agreement',
   // progressions
+  'progressions.cover': 'Based on a cover version',
   'progressions.corpus': 'Common in the chord dataset',
   'progressions.song': 'From the recognised song’s chord chart',
   'progressions.alsoIn': '{degrees} · also in: {examples}',
