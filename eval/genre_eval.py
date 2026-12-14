@@ -22,7 +22,7 @@ MIN_ROWS = 60
 # ---------------------------------------------------------------- taxonomy
 
 def load_taxonomy(path: str | Path) -> dict:
-    taxonomy = json.loads(Path(path).read_text())
+    taxonomy = json.loads(Path(path).read_text(encoding="utf-8"))
     families = taxonomy["families"]
     return {
         "music_label": taxonomy.get("musicLabel", "Music"),
@@ -230,11 +230,11 @@ def write_reports(per_clip: pd.DataFrame, summary: dict, taxonomy: dict, out_dir
         "summary": out / "genre_summary.md",
     }
     per_clip.to_csv(paths["per_clip"], index=False, float_format="%.4f")
-    paths["metrics"].write_text(json.dumps({**meta, **summary}, indent=2, default=str))
+    paths["metrics"].write_text(json.dumps({**meta, **summary}, indent=2, default=str), encoding="utf-8")
     ids = summary["confusion_labels"]
     pd.DataFrame(summary["confusion_matrix"], index=ids, columns=ids).rename_axis("true\\pred").to_csv(paths["confusion_csv"])
     title = (f"Family confusion, {summary['n_clips']} clips, first {clip_seconds:g} s  "
              f"(top-1 {summary['top1_family_accuracy']:.0%}, top-3 {summary['top3_family_accuracy']:.0%})")
     plot_confusion(summary, taxonomy, paths["confusion_png"], title)
-    paths["summary"].write_text(five_line_summary(summary, per_clip, taxonomy, clip_seconds) + "\n")
+    paths["summary"].write_text(five_line_summary(summary, per_clip, taxonomy, clip_seconds) + "\n", encoding="utf-8")
     return paths

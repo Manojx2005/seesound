@@ -42,7 +42,7 @@ def clip(clip_id, genre, family, file=None):
 # ---------------------------------------------------------------- taxonomy
 
 def test_load_taxonomy_reads_families_in_order(tax):
-    raw = json.loads(TAXONOMY_PATH.read_text())
+    raw = json.loads(TAXONOMY_PATH.read_text(encoding="utf-8"))
     assert tax["music_label"] == "Music"
     assert tax["family_ids"] == [f["id"] for f in raw["families"]]
     assert tax["family_names"]["jazz"] == "Jazz & Blues"
@@ -231,7 +231,7 @@ def test_write_reports(tmp_path, small_run, tax):
     paths = ge.write_reports(small_run, s, tax, tmp_path / "out", meta={"model": ge.MODEL_ID})
     for p in paths.values():
         assert p.exists() and p.stat().st_size > 0
-    metrics = json.loads(paths["metrics"].read_text())
+    metrics = json.loads(paths["metrics"].read_text(encoding="utf-8"))
     assert metrics["model"] == ge.MODEL_ID
     assert metrics["n_clips"] == 5
     cm = pd.read_csv(paths["confusion_csv"], index_col=0)
@@ -239,7 +239,7 @@ def test_write_reports(tmp_path, small_run, tax):
     assert cm.values.tolist() == s["confusion_matrix"]
     assert pd.read_csv(paths["per_clip"])["clip_id"].tolist() == list("abcde")
     assert paths["confusion_png"].read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
-    assert paths["summary"].read_text().count("\n") == 5
+    assert paths["summary"].read_text(encoding="utf-8").count("\n") == 5
 
 
 # ---------------------------------------------------------------- model wrapper (fake classifier)
