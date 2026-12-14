@@ -58,6 +58,7 @@ The first launch downloads the models: about 51 MB on a computer with WebGPU, or
 | `npm run build` | Make a production build in `dist/` |
 | `npm run preview` | Serve the production build |
 | `npm test` | Run the unit and component tests (Vitest) |
+| `python -m pytest eval/tests` | Test the Python genre evaluation code (`eval/genre_eval.py`, no model needed) |
 | `npm run coverage` | Run the tests with a coverage report (needs 80% or more) |
 | `npm run export:taxonomy` | Regenerate `data/taxonomy.json` for the Python evaluation code |
 | `npm run validate:data` | Check the data team's CSV files |

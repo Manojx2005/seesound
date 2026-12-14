@@ -1,0 +1,10 @@
+# Python 3.11+ environment for the genre evaluation notebooks
+transformers
+torch
+librosa
+soundfile
+pandas
+scikit-learn
+matplotlib
+jupyter
+pytest
