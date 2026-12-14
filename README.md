@@ -90,6 +90,12 @@ Download Billboard following the [source notes](data/progressions/SOURCES.md), r
 
 Run `npm run eval:progressions` to reproduce the [evaluation](eval/progressions/2026-12-14/report.md). Over 223 held-out songs, top-1 / top-3 accuracy was 31.99% / 63.31% for theory, 47.62% / 75.96% for corpus and 62.65% / 84.19% combined. Repeats plus theory scored 60.96% / 79.92%. These figures use annotated changes and estimated keys where necessary.
 
+### Local U-FRET charts
+
+Place authorised UTF-8 charts in `data/progressions/raw/ufret/` as `Artist - Title.html` or `Artist - Title.txt`. HTML must contain rendered chord labels in `rt` or `data-chord` elements. Text accepts [U-FRET’s bracket notation](https://www.ufret.jp/create_origin_chord.php), for example `[C][G][Am][F][C]`. The filename takes priority over page metadata. At least five consecutive changes are needed for a next-chord suggestion.
+
+Run `npm run import:ufret` and then `npm run dev -- --mode ufret`. To read a different directory, use `npm run import:ufret -- "path/to/charts"`. Each successful run replaces the ignored local lookup with the selected folder’s normalised identities and chord sequences. In this development mode, local matches take priority over the bundled catalog. Standard builds use the published data. The parser runs offline and discards lyrics.
+
 ### Song identification setup (optional)
 
 Recognition from **your library** needs no setup: use "Add songs…" in the panel, and name files `Artist - Title.mp3` to get lyrics and album art.

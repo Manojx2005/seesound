@@ -1,7 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
 import { checkSongChords, normalizedSongId } from './alignment.js';
 
-const loadCatalog = () => import('./songs.json').then((module) => module.default);
+async function loadCatalog() {
+  const { default: songs } = await import('./songs.json');
+  if (import.meta.env.DEV && import.meta.env.MODE === 'ufret') {
+    const files = import.meta.glob('../../data/progressions/raw/ufret.local.json');
+    const [load] = Object.values(files);
+    if (!load) throw new Error('Missing U-FRET catalog / コード譜が見つかりません。');
+    const local = await load();
+    return { ...songs, ...local.default };
+  }
+  return songs;
+}
 
 function songCheck(hit, sequence, changes) {
   const chordCheck = typeof sequence === 'string' ? checkSongChords(changes, sequence) : null;
