@@ -9,6 +9,9 @@ export const SOURCES = Object.freeze({ library: 'Your library', acoustid: 'Acous
 export function libraryHit(result, clipSeconds, now) {
   return {
     source: SOURCES.library,
+    libraryId: result.id,
+    chart: result.chart,
+    position: result.position,
     identifiedAt: now,
     clipStartedAt: now - clipSeconds * 1000,
     song: {

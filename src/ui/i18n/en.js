@@ -113,7 +113,7 @@ export const EN = Object.freeze({
   'japan.meter': 'Is it Japanese?',
 
   'library.title': 'Your songs (offline recognition)',
-  'library.note': 'Add songs (for example a band’s setlist before the gig) and SeeSound recognises them from the mic, offline. They’re fingerprinted and stored only in this browser. Name files “Artist - Title” to get lyrics and art.',
+  'library.note': 'Add songs for offline microphone recognition. Fingerprints and automatically detected chords are stored only in this browser. Name files “Artist - Title” to get lyrics and art.',
   'library.add': 'Add songs…',
   'library.adding': 'Adding {names}…',
   'library.more': 'and {count} more',
@@ -325,6 +325,11 @@ export const EN = Object.freeze({
   'archive.parameter': 'Parameter',
   'archive.agreementCol': 'Agreement',
   // progressions
+  'progressions.libraryMode': 'Following the chords saved in your library',
+  'progressions.librarySaved': '{count} chords saved',
+  'progressions.libraryEmpty': 'No clear chords detected',
+  'progressions.libraryUpgrade': 'Re-add the file to extract chords',
+  'progressions.libraryFailed': 'Chord analysis failed. Re-add to retry.',
   'progressions.cover': 'Based on a cover version',
   'progressions.corpus': 'Common in the chord dataset',
   'progressions.song': 'From the recognised song’s chord chart',

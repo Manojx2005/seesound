@@ -22,6 +22,7 @@ const sameSong = (a, b) => a.title.toLowerCase() === b.title.toLowerCase() && a.
  */
 export function confirmsCandidate(candidate, next, config = SONG_ID) {
   if (!candidate || !next || !sameSong(candidate.song, next.song)) return false;
+  if (candidate.libraryId !== next.libraryId) return false;
   const { timecode: t1 } = candidate.song;
   const { timecode: t2 } = next.song;
   if (t1 == null || t2 == null) return true; // nothing to compare: same song twice is good enough

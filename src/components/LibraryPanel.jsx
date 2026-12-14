@@ -29,7 +29,13 @@ export function LibraryPanel({ library }) {
         <ul className="library-list">
           {songs.slice(0, MAX_LISTED).map((song) => (
             <li key={song.id}>
-              <span className="library-name">{song.artist ? `${song.artist} – ${song.title}` : song.title}</span>
+              <div>
+                <span className="library-name">{song.artist ? `${song.artist} – ${song.title}` : song.title}</span>
+                <small>{song.chartFailed ? t('progressions.libraryFailed')
+                  : song.chordCount == null ? t('progressions.libraryUpgrade')
+                    : song.chordCount === 0 ? t('progressions.libraryEmpty')
+                      : t('progressions.librarySaved', { count: song.chordCount })}</small>
+              </div>
               <small>{minutes(song.durationS)}</small>
               <button type="button" className="remove" onClick={() => removeSong(song.id)} aria-label={t('library.remove', { title: song.title })}>×</button>
             </li>

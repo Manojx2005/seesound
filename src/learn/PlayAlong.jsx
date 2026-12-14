@@ -47,35 +47,44 @@ function progressionText(progression, error) {
  * Play along with colours instead of a score: the chord now, the chord coming next, a lane of
  * colours, and the chart of what each colour means. Files are charted ahead; live sound is predicted.
  */
-export function PlayAlong({ harmony, isListening, chart, player, songSequence = null, progressionError = false }) {
+export function PlayAlong({ harmony, isListening, chart, player, libraryMatch, songSequence = null, progressionError = false }) {
   useLang();
   const trackRef = useRef(null);
-  const isFile = chart.status === 'ready' && Boolean(player) && chart.chart.segments.length > 0;
-  const time = usePlayhead(isFile ? player : null, trackRef);
+  const fileChart = player && chart.status === 'ready' && chart.chart.segments.length ? chart.chart : null;
+  // A fresh fingerprint resets the clock every three seconds. Allow a few missed checks.
+  const clock = useMemo(() => libraryMatch && ({
+    get currentTime() { return libraryMatch.position + (Date.now() - libraryMatch.identifiedAt) / 1000; },
+  }), [libraryMatch]);
+  const localChart = !player && isListening && libraryMatch?.chart?.segments.length
+    && Date.now() - libraryMatch.identifiedAt < 10000 && clock.currentTime < libraryMatch.song.durationMs / 1000
+    ? libraryMatch.chart : null;
+  const timed = fileChart ?? localChart;
+  const time = usePlayhead(fileChart ? player : localChart ? clock : null, trackRef);
 
-  const live = !isFile && isListening ? harmony.changes.at(-1) ?? null : null;
+  const live = !timed && isListening ? harmony.changes.at(-1) ?? null : null;
   const predicted = useMemo(() => live ? predictNext(harmony.changes, harmony.key, { songSequence }) : null,
     [live, harmony.changes, harmony.key, songSequence]);
-  const moment = isFile ? fileMoment(chart.chart, time) : null;
-  const musicalKey = isFile ? chart.chart.key : harmony.key;
-  const now = isFile ? moment.now : live;
-  const next = isFile ? moment.next : predicted;
-  const hint = isFile ? moment.hint : predicted && t(predicted.fromCover ? 'progressions.cover' : HINT_KEYS[predicted.basis]);
-  const recent = isFile && moment.index >= 0 ? chart.chart.segments.slice(Math.max(0, moment.index - 3), moment.index + 1)
+  const moment = timed ? fileMoment(timed, time) : null;
+  const musicalKey = timed ? timed.key : harmony.key;
+  const now = timed ? moment.now : live;
+  const next = timed ? moment.next : predicted;
+  const hint = timed ? moment.hint : predicted && t(predicted.fromCover ? 'progressions.cover' : HINT_KEYS[predicted.basis]);
+  const recent = timed && moment.index >= 0 ? timed.segments.slice(Math.max(0, moment.index - 3), moment.index + 1)
     : live ? harmony.changes : [];
   const progression = progressionText(findProgression(recent, musicalKey), progressionError);
 
   return (
     <main className="learn-view" id="view-learn" role="tabpanel" aria-labelledby="tab-learn">
       <section className="panel learn-panel" aria-label={t('nav.learn')}>
-        <p className="learn-mode" role="status">{modeText({ isFile, chartStatus: chart.status, isListening })}</p>
+        <p className="learn-mode" role="status">{localChart ? t('progressions.libraryMode')
+          : modeText({ isFile: Boolean(fileChart), chartStatus: chart.status, isListening })}</p>
         <div className="learn-cards">
           <ChordCard title={t('learn.now')} chord={now} musicalKey={musicalKey} />
-          <ChordCard title={t('learn.next')} chord={next} musicalKey={musicalKey} hint={hint} isGuess={!isFile && Boolean(next)} />
+          <ChordCard title={t('learn.next')} chord={next} musicalKey={musicalKey} hint={hint} isGuess={!timed && Boolean(next)} />
         </div>
         <p className="learn-progression" title={progression || undefined}>{progression}</p>
-        {isFile
-          ? <FileLane segments={chart.chart.segments} trackRef={trackRef} currentIndex={moment.index} />
+        {timed
+          ? <FileLane segments={timed.segments} trackRef={trackRef} currentIndex={moment.index} />
           : <LiveLane changes={isListening ? harmony.changes : []} next={predicted} />}
       </section>
       <section className="panel">

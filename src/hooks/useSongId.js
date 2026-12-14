@@ -58,9 +58,11 @@ export function useSongId({ getClip, isListening, sessionKey, library, file = nu
   /** Show a confirmed hit, then fill in art, genre and lyrics (once per song). */
   const showMatch = useCallback(async (hit, requestId) => {
     const previous = stateRef.current.match;
-    const isSameSong = previous && previous.song.title === hit.song.title && previous.song.artist === hit.song.artist;
+    const isSameSong = previous && previous.libraryId === hit.libraryId
+      && previous.song.title === hit.song.title && previous.song.artist === hit.song.artist;
     if (isSameSong) {
-      setState((s) => ({ ...s, status: 'match', candidate: null, match: { ...s.match, clipStartedAt: hit.clipStartedAt, identifiedAt: hit.identifiedAt, song: { ...s.match.song, timecode: hit.song.timecode } } }));
+      setState((s) => ({ ...s, status: 'match', candidate: null,
+        match: { ...s.match, ...hit, song: { ...s.match.song, timecode: hit.song.timecode } } }));
       return;
     }
     setState((s) => ({ ...s, status: 'match', candidate: null, noMatchStreak: 0, error: null, match: { ...hit, genre: songGenreInfo(hit.song.genres) }, lyrics: null }));
@@ -81,10 +83,11 @@ export function useSongId({ getClip, isListening, sessionKey, library, file = nu
       if (!clip) return;
       busy = true;
       const requestId = requestRef.current;
+      const clipEndedAt = Date.now();
       const result = await matchLibrary(clip.samples);
       busy = false;
       if (!result || requestId !== requestRef.current) return;
-      const hit = libraryHit(result, LIBRARY_CLIP_SECONDS, Date.now());
+      const hit = libraryHit(result, LIBRARY_CLIP_SECONDS, clipEndedAt);
       const current = stateRef.current.match;
       if (confirmsCandidate(libraryCandidate.current, hit) || (current?.source === SOURCES.library && confirmsCandidate(current, hit))) {
         libraryCandidate.current = null;
@@ -166,5 +169,7 @@ export function useSongId({ getClip, isListening, sessionKey, library, file = nu
   }, []);
 
   const progressions = useSongProgressions(state.match, state.candidate, changes);
-  return { enabled, setEnabled, identifyNow: identify, online, ...state, ...progressions };
+  const libraryMatch = state.match?.chart?.segments.length && library.songs.some((s) => s.id === state.match.libraryId)
+    ? state.match : null;
+  return { enabled, setEnabled, identifyNow: identify, online, libraryMatch, ...state, ...progressions };
 }

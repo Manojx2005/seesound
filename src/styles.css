@@ -384,7 +384,7 @@ body {
 .add-songs { margin-top: 10px; }
 .library-list { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 4px; }
 .library-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto 32px; gap: 8px; align-items: center; font-size: 14px; }
-.library-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.library-name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .library-list small { color: var(--mute); font-variant-numeric: tabular-nums; }
 .remove { width: 32px; height: 32px; border-radius: 8px; border: 1px solid transparent; background: transparent; color: var(--mute); cursor: pointer; font-size: 18px; }
 .remove:hover { border-color: var(--line); color: var(--ink); }

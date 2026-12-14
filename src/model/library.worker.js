@@ -2,12 +2,15 @@
 // and matches live audio against it. Everything stays on this device.
 import { buildIndex, fingerprint, matchQuery } from '../library/landmark.js';
 import { createLibraryStore } from '../library/store.js';
+import { analyseChart } from '../learn/chart.js';
 
 const store = createLibraryStore();
 let songs = []; // full records (with fingerprints)
 let index = new Map();
 
-const summary = () => songs.map(({ id, title, artist, durationS, addedAt }) => ({ id, title, artist, durationS, addedAt }));
+const summary = () => songs.map(({ id, title, artist, durationS, addedAt, chart }) => ({
+  id, title, artist, durationS, addedAt, chordCount: chart?.segments.length, chartFailed: chart === null,
+}));
 const publish = () => self.postMessage({ type: 'songs', songs: summary() });
 const rebuild = () => { index = buildIndex(songs); };
 
@@ -25,9 +28,21 @@ async function add({ id, title, artist, samples, sampleRate }) {
   try {
     const { times, hashes } = fingerprint(samples);
     if (hashes.length === 0) throw new Error('no fingerprints (is the file silent?)');
-    const song = { id, title, artist, durationS: samples.length / sampleRate, addedAt: Date.now(), times, hashes };
+    const durationS = samples.length / sampleRate;
+    // Upgrade fingerprint-only records on re-import, even if the file was renamed.
+    const previous = songs.find((s) => s.durationS === durationS && s.hashes.length === hashes.length
+      && hashes.every((hash, i) => hash === s.hashes[i] && times[i] === s.times[i]));
+    let chart;
+    try {
+      const { segments, key, beatSeconds } = analyseChart(samples, sampleRate);
+      chart = { segments, key, beatSeconds };
+    } catch {
+      // Keep recognition usable even when chord analysis fails.
+      chart = previous?.chart ?? null;
+    }
+    const song = { id: previous?.id ?? id, title, artist, durationS, addedAt: Date.now(), times, hashes, chart };
     await store.put(song);
-    songs = [...songs.filter((s) => s.id !== id), song];
+    songs = [...songs.filter((s) => s.id !== song.id), song];
     rebuild();
     publish();
     self.postMessage({ type: 'added', id });
@@ -53,13 +68,17 @@ function match({ requestId, samples }) {
   self.postMessage({
     type: 'match',
     requestId,
-    result: song ? { id: song.id, title: song.title, artist: song.artist, durationS: song.durationS, position: result.position, aligned: result.aligned } : null,
+    result: song ? { id: song.id, title: song.title, artist: song.artist, durationS: song.durationS, position: result.position, aligned: result.aligned, chart: song.chart } : null,
   });
 }
 
+let updates = Promise.resolve();
 self.onmessage = ({ data }) => {
-  if (data.type === 'init') init();
-  else if (data.type === 'add') add(data);
-  else if (data.type === 'remove') remove(data);
-  else if (data.type === 'match') match(data);
+  if (data.type === 'match') return match(data);
+  updates = updates.then(() => {
+    if (data.type === 'init') return init();
+    if (data.type === 'add') return add(data);
+    if (data.type === 'remove') return remove(data);
+  });
+  return updates;
 };

@@ -16,43 +16,61 @@ export function useLibrary() {
   const [error, setError] = useState(null);
   const workerRef = useRef(null);
   const pendingMatches = useRef(new Map());
+  const pendingAdds = useRef(new Map());
   const requestId = useRef(0);
 
   useEffect(() => {
     const worker = new Worker(new URL('../model/library.worker.js', import.meta.url), { type: 'module' });
     workerRef.current = worker;
     const pending = pendingMatches.current;
+    const imports = pendingAdds.current;
     worker.onmessage = ({ data }) => {
       if (data.type === 'songs') setSongs(data.songs);
-      else if (data.type === 'added') setAdding((list) => list.filter((item) => item.id !== data.id));
-      else if (data.type === 'add-error') {
+      else if (data.type === 'added' || data.type === 'add-error') {
         setAdding((list) => list.filter((item) => item.id !== data.id));
-        setError(data.message);
+        if (data.type === 'add-error') setError(data.message);
+        imports.get(data.id)?.();
+        imports.delete(data.id);
       } else if (data.type === 'error') setError(data.message);
       else if (data.type === 'match') {
         pending.get(data.requestId)?.(data.result);
         pending.delete(data.requestId);
       }
     };
-    worker.onerror = (event) => setError(t('error.libraryCrashed', { message: event.message }));
-    worker.postMessage({ type: 'init' });
-    return () => {
+    const shutdown = () => {
+      workerRef.current = null;
       worker.terminate();
+      imports.forEach((resolve) => resolve());
+      imports.clear();
       pending.forEach((resolve) => resolve(null));
       pending.clear();
     };
+    worker.onerror = (event) => {
+      shutdown();
+      setAdding([]);
+      setError(t('error.libraryCrashed', { message: event.message }));
+    };
+    worker.postMessage({ type: 'init' });
+    return shutdown;
   }, []);
 
   const addFiles = useCallback(async (files) => {
     setError(null);
     for (const file of files) {
+      const worker = workerRef.current;
+      if (!worker) return;
       const id = newId();
       const { title, artist } = parseSongFileName(file.name);
       setAdding((list) => [...list, { id, title }]);
       try {
         const { samples, sampleRate, seconds } = await decodeFile(file, LANDMARK_RATE);
         if (seconds > MAX_SONG_SECONDS) throw new Error('it is longer than 20 minutes');
-        workerRef.current.postMessage({ type: 'add', id, title, artist, samples, sampleRate }, [samples.buffer]);
+        if (worker !== workerRef.current) return;
+        // Bound memory for a large selection by waiting before decoding the next file.
+        await new Promise((resolve) => {
+          worker.postMessage({ type: 'add', id, title, artist, samples, sampleRate }, [samples.buffer]);
+          pendingAdds.current.set(id, resolve);
+        });
       } catch (decodeError) {
         setAdding((list) => list.filter((item) => item.id !== id));
         setError(t('error.addSong', { title, message: decodeError.message }));

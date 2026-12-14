@@ -22,7 +22,7 @@ function run(db, mode, action) {
   });
 }
 
-/** Song record: { id, title, artist, durationS, addedAt, times: Uint32Array, hashes: Uint32Array } */
+/** The optional chart lives with the fingerprint. Older records lack it, null means analysis failed. */
 export function createLibraryStore(indexedDb) {
   const dbPromise = openDb(indexedDb);
   return {

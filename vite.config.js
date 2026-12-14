@@ -44,7 +44,8 @@ export default defineConfig(({ mode }) => {
       setupFiles: ['tests/setup.js'],
       coverage: {
         provider: 'v8',
-        include: ['server/**', 'scripts/lib/**', 'scripts/progressions/**', 'src/genre/**', 'src/ui/**', 'src/song/**', 'src/components/**', 'src/audio/resample.js', 'src/audio/ringBuffer.js', 'src/sound/**', 'src/sound-lab/**', 'src/ar/**', 'src/learn/**', 'src/progressions/**', 'src/visual/**'],
+        include: ['server/**', 'scripts/lib/**', 'scripts/progressions/**', 'src/genre/**', 'src/ui/**', 'src/song/**', 'src/components/**', 'src/audio/resample.js', 'src/audio/ringBuffer.js', 'src/sound/**', 'src/sound-lab/**', 'src/ar/**', 'src/learn/**', 'src/progressions/**', 'src/visual/**',
+          'src/library/**', 'src/model/library.worker.js', 'src/hooks/useLibrary.js'],
         thresholds: {
           lines: 80, functions: 80, branches: 80,
           'src/progressions/**': { lines: 80, functions: 80, branches: 80 },

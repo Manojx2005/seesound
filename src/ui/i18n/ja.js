@@ -113,7 +113,7 @@ export const JA = Object.freeze({
   'japan.meter': '日本の音楽らしさ',
 
   'library.title': 'あなたの曲（オフライン認識）',
-  'library.note': '曲を追加しておくと（例: ライブ前にバンドのセットリスト）、マイクからオフラインで認識できます。曲はフィンガープリント化され、このブラウザ内にだけ保存されます。ファイル名を「アーティスト - 曲名」にすると歌詞とジャケットも表示されます。',
+  'library.note': '曲を追加すると、マイクからオフラインで認識できます。音声の指紋と自動検出したコードは、このブラウザ内にだけ保存されます。ファイル名を「アーティスト - 曲名」にすると歌詞とジャケットも表示されます。',
   'library.add': '曲を追加…',
   'library.adding': '{names} を追加中…',
   'library.more': 'ほか {count} 曲',
@@ -325,6 +325,11 @@ export const JA = Object.freeze({
   'archive.parameter': 'パラメータ',
   'archive.agreementCol': '一致率',
   // progressions
+  'progressions.libraryMode': 'ライブラリに保存したコードを曲に合わせて表示中',
+  'progressions.librarySaved': 'コードを{count}個保存しました',
+  'progressions.libraryEmpty': '明確なコードを検出できませんでした',
+  'progressions.libraryUpgrade': 'ファイルを再追加するとコードを抽出できます',
+  'progressions.libraryFailed': 'コード解析に失敗しました。再追加してお試しください。',
   'progressions.cover': 'カバー曲のコード進行から予測',
   'progressions.corpus': 'コードデータでよく見られる進行',
   'progressions.song': '認識した曲のコード譜より',

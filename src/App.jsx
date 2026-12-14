@@ -138,7 +138,7 @@ export default function App() {
       )}
 
       {tab === 'learn' && <PlayAlong harmony={harmony} isListening={isListening} chart={chordChart} player={player}
-        songSequence={songId.songSequence} progressionError={songId.progressionError} />}
+        libraryMatch={songId.libraryMatch} songSequence={songId.songSequence} progressionError={songId.progressionError} />}
 
       {tab === 'details' && (
         <main className="details-view" id="view-details" role="tabpanel" aria-labelledby="tab-details">

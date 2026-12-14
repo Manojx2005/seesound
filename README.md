@@ -100,6 +100,10 @@ Run `npm run import:ufret` and then `npm run dev -- --mode ufret`. To read a dif
 
 Recognition from **your library** needs no setup: use "Add songs…" in the panel, and name files `Artist - Title.mp3` to get lyrics and album art.
 
+**Automatic chord charts.** In **Songs & library**, adding an audio file also extracts timed chords on your device. This works across languages, including Japanese and Hindi, without a catalogue entry. The library saves the chart and fingerprint in this browser and discards the audio. Re-add older files once to generate their charts. Removing an entry deletes both.
+
+Play the same recording near the microphone and open **Play along**. Once recognised, the saved chart drives Now, Next and the colour lane. If recognition lapses, live prediction resumes. Chords are estimates limited to major and minor triads. Dense mixes, alternative tunings and fast changes can reduce accuracy.
+
 **AcoustID** (audio files): create a free application key at [acoustid.org/new-application](https://acoustid.org/new-application) and set `ACOUSTID_CLIENT_KEY` in `.env.local`.
 
 **Online, any song from the mic** — set one of these (Shazam wins if both are set):

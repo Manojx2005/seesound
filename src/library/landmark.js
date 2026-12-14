@@ -22,10 +22,10 @@ export function toPcm16(samples) {
   return bytes;
 }
 
-/** Fingerprint mono samples at 22,050 Hz → { times: Uint32Array, hashes: Uint32Array }. */
+/** Keep the true clip duration because the last landmark can precede a quiet ending. */
 export function fingerprint(samples) {
   const { tcodes, hcodes } = new Fingerprinter().process(toPcm16(samples));
-  return { times: Uint32Array.from(tcodes), hashes: Uint32Array.from(hcodes) };
+  return { times: Uint32Array.from(tcodes), hashes: Uint32Array.from(hcodes), durationS: samples.length / LANDMARK_RATE };
 }
 
 /** Build a hash → [songIndex, time, …] lookup from library songs [{ id, times, hashes }]. */
@@ -70,8 +70,8 @@ export function matchQuery(index, query, songCount, rules = MATCH_RULES) {
   const runnerUp = ranked[1]?.[1].aligned ?? 0;
   const ratio = runnerUp > 0 ? best.aligned / runnerUp : Infinity;
   if (best.aligned < rules.minAligned || ratio < rules.minRatio) return null;
-  const queryEnd = query.times.length ? Math.max(...query.times) : 0;
-  return { songIndex, aligned: best.aligned, ratio, position: (best.offset + queryEnd) * FRAME_SECONDS };
+  const durationS = query.durationS ?? Math.max(...query.times) * FRAME_SECONDS;
+  return { songIndex, aligned: best.aligned, ratio, position: best.offset * FRAME_SECONDS + durationS };
 }
 
 /** "Artist - Title.mp3" → { artist, title }; otherwise the file name is the title. */

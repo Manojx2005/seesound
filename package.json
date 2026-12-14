@@ -40,6 +40,7 @@
     "@vitest/coverage-v8": "^5.1.2",
     "adm-zip": "^0.6.1",
     "csv-parse": "^7.0.3",
+    "fake-indexeddb": "^6.2.9",
     "jsdom": "^31.0.1",
     "vite": "^8.4.1",
     "vitest": "^5.1.2"
