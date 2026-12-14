@@ -1,17 +1,17 @@
 import { useEffect, useState } from 'react';
-import { beamsFor, gelColor, hazeFor } from '../visual/stageLight.js';
+import { beamsFor, hazeFor, rightBeamFor } from '../visual/stageLight.js';
 
 const FLOOR_PEAK = Object.freeze({ change: 0.95, beat: 0.55 }); // a chord change lights the floor brighter
 
 /**
  * The chord's notes as coloured stage light over the camera: one beam per note (named at its lamp),
- * a key-coloured beam on the right, fog in the beams' colours, and a warm floor pool on every beat.
- * @param {{ chord: object|null, musicalKey: object|null, beat: object|null, isFlashOn?: boolean }} props
+ * a melody-coloured (or key-coloured fallback) beam on the right, fog in the beams' colours, and a warm floor pool on every beat.
+ * @param {{ chord: object|null, musicalKey: object|null, melody?: object|null, beat: object|null, isFlashOn?: boolean, onPulse?: Function|null }} props
  */
-export function StageLight({ chord, musicalKey, beat, isFlashOn = true }) {
+export function StageLight({ chord, musicalKey, melody = null, beat, isFlashOn = true, onPulse = null }) {
   const beams = beamsFor(chord);
   const haze = hazeFor(beams);
-  const keyColor = musicalKey ? gelColor(musicalKey.tonic, 4) : null;
+  const rightBeam = rightBeamFor(melody, musicalKey);
   return (
     <div className="stage-light" aria-hidden="true">
       <svg className="stage-beams" viewBox="0 0 100 100" preserveAspectRatio="none">
@@ -23,11 +23,11 @@ export function StageLight({ chord, musicalKey, beat, isFlashOn = true }) {
               <stop offset="1" stopColor={beam.color} stopOpacity="0" />
             </linearGradient>
           ))}
-          {keyColor && (
+          {rightBeam && (
             <linearGradient id="beam-key" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor={keyColor} stopOpacity="0.5" />
-              <stop offset="0.8" stopColor={keyColor} stopOpacity="0.05" />
-              <stop offset="1" stopColor={keyColor} stopOpacity="0" />
+              <stop offset="0" stopColor={rightBeam.color} stopOpacity="0.55" />
+              <stop offset="0.8" stopColor={rightBeam.color} stopOpacity="0.05" />
+              <stop offset="1" stopColor={rightBeam.color} stopOpacity="0" />
             </linearGradient>
           )}
         </defs>
@@ -36,21 +36,22 @@ export function StageLight({ chord, musicalKey, beat, isFlashOn = true }) {
             <polygon points={beam.points} fill={`url(#beam-${i})`} />
           </g>
         ))}
-        {keyColor && <g className="stage-beam" style={{ animationDelay: '-2.5s' }}><polygon points="86,4 66,86 96,86" fill="url(#beam-key)" /></g>}
+        {rightBeam && <g className="stage-beam" style={{ animationDelay: '-2.5s' }}><polygon points="86,4 66,86 96,86" fill="url(#beam-key)" /></g>}
       </svg>
       {haze.map((cloud, i) => (
         <span key={i} className="stage-haze" style={{ '--c': cloud.color, left: `${cloud.x}%`, top: `${cloud.y}%`, animationDelay: `${cloud.delay}s` }} />
       ))}
       <ol className="stage-lamps">
         {beams.map((beam) => <li key={beam.name} style={{ left: `${beam.lamp}%`, color: beam.color }}>{beam.letter + beam.accidental}</li>)}
+        {rightBeam?.label && <li key="melody" className="is-melody" style={{ left: '81%', color: rightBeam.color }}>{rightBeam.label}</li>}
       </ol>
-      {isFlashOn && <FloorPulse beat={beat} />}
+      {isFlashOn && <FloorPulse beat={beat} onPulse={onPulse} />}
     </div>
   );
 }
 
 /** A warm pool of light on the stage floor, restarted on every beat. Keyed by beat, so each one replays. */
-function FloorPulse({ beat }) {
+function FloorPulse({ beat, onPulse }) {
   const [shown, setShown] = useState(null);
   useEffect(() => {
     if (!beat) return undefined;
@@ -58,6 +59,13 @@ function FloorPulse({ beat }) {
     const timer = setTimeout(() => setShown(beat), delay);
     return () => clearTimeout(timer);
   }, [beat]);
+
+  useEffect(() => {
+    if (!shown || !onPulse) return undefined;
+    const frame = requestAnimationFrame((paintedAt) => onPulse(shown, paintedAt));
+    return () => cancelAnimationFrame(frame);
+  }, [shown, onPulse]);
+
   if (!shown) return null;
   return <span key={shown.id} className="stage-floor" style={{ '--peak': shown.isChange ? FLOOR_PEAK.change : FLOOR_PEAK.beat }} />;
 }

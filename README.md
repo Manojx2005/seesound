@@ -119,13 +119,29 @@ The keys are read only by the dev server (`server/identifyPlugin.js` adds them t
 
 ### Testing on a phone (including the AR camera)
 
-Phones only allow the microphone and camera on an https page, so `npm run dev:phone` puts the dev server behind a free [Cloudflare quick tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/do-more-with-tunnels/trycloudflare/).
+Phones only allow the microphone and camera on an https page. `npm run dev:phone` tries a free [Cloudflare quick tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/do-more-with-tunnels/trycloudflare/) first and, if Cloudflare refuses it (`status 429` rate limit) or `cloudflared` isn't installed, automatically falls back to **local-network HTTPS** with a self-signed certificate and prints a QR code in the terminal. You can also skip the tunnel and go straight to local HTTPS with `npm run dev:lan`.
 
-1. Install cloudflared once: `winget install --id Cloudflare.cloudflared` (macOS: `brew install cloudflared`).
-2. Run `npm run dev:phone`. It prints two `https://….trycloudflare.com` links: the app, and `/ar.html` for the AR camera.
-3. Open the AR link on the phone, tap **Start camera and microphone** and allow both. Point the back camera at the stage: the frame glows in the chord colour, each beat flashes, and genre colours drift over the image.
+1. Optional (for the tunnel): install cloudflared once with `winget install --id Cloudflare.cloudflared` (macOS: `brew install cloudflared`).
+2. Run `npm run dev:phone` (or `npm run dev:lan` on the same Wi-Fi).
+3. Open the printed `/ar.html` link — or scan the terminal QR code — on your phone, tap **Start camera and microphone** and allow both.
 
-The link is public and changes every run; anyone who has it can open the page, and online song identification would use your API keys. The checklist API is switched off in this mode. If cloudflared says `status 429`, Cloudflare is rate-limiting quick tunnels from your network: wait a few minutes or try another network. Hot reload goes through the tunnel, so `localhost:5173` on the computer loses hot reload while it runs.
+**Accepting the self-signed certificate in local HTTPS mode** (once per phone):
+- **iPhone (Safari):** tap **Show Details** → **visit this website** → **Visit Website**.
+- **Android (Chrome):** tap **Advanced** → **Proceed to `<LAN-IP>` (unsafe)**.
+- Both devices must be on the same Wi-Fi network. On first run, Windows Firewall may ask to allow Node.js on Private networks. Guest or school Wi-Fi with client isolation blocks device-to-device connections.
+
+**Testing without a live band & diagnostics:**
+- **Demo mode:** tap **Demo** on the AR start screen to play a built-in `C – Am – F – G` progression with a click track (synthesised with Web Audio, no audio files) through the same live tracker.
+- **Debug overlay (`?debug`):** open `/ar.html?debug` to show a compact diagnostic overlay with frame rate, input level (dBFS), detected chord & confidence, melody note, tempo (BPM), beat count, audio-to-light latency, beat prediction lead, analysis time per chunk, source, cross-origin isolation, and wake-lock status.
+- **Melody beam:** the right-hand beam follows the live melody note using the lightweight spectral pitch estimator (falling back to the key colour when silent); pass `?melody=off` to disable it for CPU comparison.
+
+**Adding to your home screen (full screen):**
+- **iPhone (Safari):** open `/ar.html`, tap the **Share** button → **Add to Home Screen**.
+- **Android (Chrome):** open `/ar.html`, tap the **⋮** menu → **Add to Home screen** (or **Install app**).
+
+**Notes:**
+- The Cloudflare tunnel link is public and changes every run; local HTTPS exposes the dev server to anyone on your Wi-Fi. In both phone modes, online song identification would use your API keys, and the checklist API stays off.
+- **iPhone Safari & headers:** Safari ignores `Cross-Origin-Embedder-Policy: credentialless`, so `crossOriginIsolated` is `false` there. The AR page (`ar.html`) runs only the harmony tracker with no ML workers or `SharedArrayBuffer`, so it works normally on iPhone Safari.
 
 ## How it works
 

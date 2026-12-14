@@ -21,8 +21,8 @@ export async function listAudioInputs() {
     .map((device, i) => ({ id: device.deviceId, label: device.label || `Microphone ${i + 1}` }));
 }
 
-export async function createAudioEngine({ onChunk }) {
-  const ctx = new AudioContext();
+export async function createAudioEngine({ onChunk, context }) {
+  const ctx = context ?? new AudioContext();
   await ctx.audioWorklet.addModule(`${import.meta.env.BASE_URL}capture-worklet.js`);
 
   const capture = new AudioWorkletNode(ctx, 'capture-processor', { channelCountMode: 'max' });
@@ -113,5 +113,5 @@ export async function createAudioEngine({ onChunk }) {
     };
   }
 
-  return { sampleRate: ctx.sampleRate, useMicrophone, useFile, useBuffer, stop, close: () => ctx.close() };
+  return { sampleRate: ctx.sampleRate, context: ctx, useMicrophone, useFile, useBuffer, stop, close: () => ctx.close() };
 }

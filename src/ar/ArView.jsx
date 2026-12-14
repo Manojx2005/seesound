@@ -1,50 +1,36 @@
-import { useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useBeatFlashSetting } from '../components/Harmony.jsx';
 import { LangSwitch } from '../components/nav/AppHeader.jsx';
-import { harmonyColor } from '../harmony/colors.js';
-import { chordRole, shortName } from '../harmony/theory.js';
-import { useGenreListener } from '../hooks/useGenreListener.js';
 import { ColorChart } from '../learn/ColorChart.jsx';
 import { predictNext } from '../learn/predict.js';
-import { statusLine } from '../ui/copy.js';
 import { t, useLang } from '../ui/i18n/index.js';
 import { keyLabel } from '../ui/i18n/terms.js';
+import { ArControls } from './ArControls.jsx';
+import { arStatusLine } from './arStatus.js';
 import { FACING } from './camera.js';
+import { ChordCards } from './ChordCards.jsx';
+import { DebugOverlay } from './DebugOverlay.jsx';
+import { median } from './harmonyRun.js';
+import { isDebug, isMelodyOff } from './phone.js';
 import { StaffStrip } from './StaffStrip.jsx';
 import { StageLight } from './StageLight.jsx';
-import { useCamera } from './useCamera.js';
-import { mixHex } from '../visual/stageLight.js';
+import { StartScreen } from './StartScreen.jsx';
+import { useArSession } from './useArSession.js';
 
-const ACTIVE = new Set(['starting', 'listening', 'silent']);
-// Card swatches use the chord colour softened like the beams' gels, so the HUD matches the light.
-const softColor = (chord) => mixHex(harmonyColor(chord.root, chord.quality), '#ffffff', 0.15);
-const LIVE = new Set(['listening', 'silent']);
+export { ChordCards } from './ChordCards.jsx';
 
-/** "vi · home (tonic)": a chord's place in the key, or nothing before a key is heard. */
-const roleText = (chord, key) => {
-  const role = chordRole(chord, key);
-  return role ? `${role.numeral} · ${t(`learn.fn.${role.function}`)}` : '';
-};
+const LATENCY_HISTORY = 16;
 
-/** Now and Next, the two things a player needs at a glance. Fixed sizes, so nothing jumps. */
-export function ChordCards({ now, next, musicalKey }) {
+function ArHeader({ status, musicalKey, isChartOpen, onToggleChart }) {
   return (
-    <section className="ar-cards" aria-label={t('ar.hud')}>
-      <div className="ar-card">
-        <span className="ar-swatch" style={{ '--c': now ? softColor(now) : 'transparent' }} aria-hidden="true" />
-        <div className="ar-card-text">
-          <p className="ar-card-label">{t('learn.now')}{now && roleText(now, musicalKey) ? ` · ${roleText(now, musicalKey)}` : ''}</p>
-          <p className="ar-card-chord">{now ? shortName(now) : '—'}</p>
-        </div>
+    <header className="ar-top">
+      <a className="ar-brand" href={import.meta.env.BASE_URL}>SeeSound</a>
+      <p className="ar-status" data-tone={status.tone} role="status">{musicalKey ? `${status.text} · ${keyLabel(musicalKey.label)}` : status.text}</p>
+      <div className="ar-top-tools">
+        <button type="button" className="ar-pill" aria-expanded={isChartOpen} onClick={onToggleChart}>{t('ar.colorChart')}</button>
+        <LangSwitch />
       </div>
-      <div className="ar-card is-next">
-        <p className="ar-card-label">{t('learn.next')}</p>
-        <p className="ar-card-chord">
-          {next && <span className="ar-dot" style={{ '--c': softColor(next) }} aria-hidden="true" />}
-          {next ? `${shortName(next)}?` : '—'}
-        </p>
-      </div>
-    </section>
+    </header>
   );
 }
 
@@ -54,73 +40,46 @@ export function ChordCards({ now, next, musicalKey }) {
  */
 export default function ArView() {
   useLang();
-  const camera = useCamera();
-  const listener = useGenreListener();
-  const { model, session, harmony } = listener;
+  const { camera, listener, wakeLock, isActive, isListening, begin, end, resumeFromTap } = useArSession();
+  const { session, harmony } = listener;
   const [isFlashOn, setFlash] = useBeatFlashSetting();
   const [isChartOpen, setChartOpen] = useState(false);
-  const isActive = ACTIVE.has(session.status) || camera.status === 'starting' || camera.status === 'on';
-  const isListening = LIVE.has(session.status);
+  const [lightMs, setLightMs] = useState(null);
+  const latenciesRef = useRef([]);
+  const debug = isDebug();
+  const isMelodyOn = !isMelodyOff();
   const now = isListening ? harmony.changes.at(-1) ?? null : null;
   const next = now ? predictNext(harmony.changes, harmony.key) : null;
   const musicalKey = isListening ? harmony.key : null;
-  const status = statusLine(model, session);
+  const melody = isListening ? listener.melody ?? null : null;
 
-  const begin = () => {
-    listener.startMicrophone(); // first, while the tap still counts as a user gesture (audio needs one)
-    camera.start(camera.facing);
-  };
-  const end = () => {
-    listener.stop();
-    camera.stop();
-  };
+  const onPulse = useCallback((beat, paintedAt) => {
+    if (!Number.isFinite(beat?.flashAt)) return;
+    latenciesRef.current = [...latenciesRef.current, paintedAt - beat.flashAt].slice(-LATENCY_HISTORY);
+    setLightMs(median(latenciesRef.current));
+  }, []);
 
   return (
     <div className={`ar-root${camera.status === 'on' ? ' has-camera' : ''}`}>
       <video ref={camera.videoRef} className={`ar-video${camera.facing === FACING.front ? ' is-mirrored' : ''}`} playsInline muted autoPlay aria-hidden="true" />
-      {isListening && <StageLight chord={now} musicalKey={musicalKey} beat={harmony.beats.at(-1) ?? null} isFlashOn={isFlashOn} />}
-
-      <header className="ar-top">
-        <a className="ar-brand" href={import.meta.env.BASE_URL}>SeeSound</a>
-        <p className="ar-status" data-tone={status.tone} role="status">{musicalKey ? `${status.text} · ${keyLabel(musicalKey.label)}` : status.text}</p>
-        <div className="ar-top-tools">
-          <button type="button" className="ar-pill" aria-expanded={isChartOpen} onClick={() => setChartOpen((open) => !open)}>{t('ar.colorChart')}</button>
-          <LangSwitch />
-        </div>
-      </header>
-
+      {isListening && <StageLight chord={now} musicalKey={musicalKey} melody={melody} beat={harmony.beats.at(-1) ?? null} isFlashOn={isFlashOn} onPulse={debug ? onPulse : null} />}
+      <ArHeader status={arStatusLine(session)} musicalKey={musicalKey} isChartOpen={isChartOpen} onToggleChart={() => setChartOpen((open) => !open)} />
       {isChartOpen && (
         <section className="ar-sheet" aria-label={t('chart.title')}>
           <button type="button" className="ar-pill ar-sheet-close" onClick={() => setChartOpen(false)}>{t('ar.close')}</button>
           <ColorChart musicalKey={musicalKey} current={now} />
         </section>
       )}
-
       {!isActive && (
-        <section className="ar-intro">
-          <h1 className="ar-intro-title">{t('ar.title')}</h1>
-          <p>{t('ar.intro')}</p>
-          {camera.errorKey && <p className="ar-error" role="alert">{t(camera.errorKey)}</p>}
-          <button type="button" className="ar-primary" onClick={begin} disabled={model.status === 'error'}>{t('ar.start')}</button>
-        </section>
+        <StartScreen errorKey={camera.errorKey} audioError={session.status === 'error' ? session.error : null} onStart={() => begin('microphone')} onDemo={() => begin('demo')} />
       )}
-
       {isActive && (
         <>
           {camera.errorKey && <p className="ar-error ar-toast" role="alert">{t(camera.errorKey)}</p>}
           <ChordCards now={now} next={next} musicalKey={musicalKey} />
           <StaffStrip now={now} next={next} label={t('ar.staff')} />
-          <section className="ar-sheet-bottom">
-            <p className="ar-legend">{t('ar.legend')}</p>
-            <nav className="ar-actions" aria-label={t('ar.actions')}>
-              <button type="button" className="ar-pill" onClick={camera.flip} disabled={camera.status === 'starting'}>{t('ar.flip')}</button>
-              <label className="ar-toggle">
-                <input type="checkbox" checked={isFlashOn} onChange={(event) => setFlash(event.target.checked)} />
-                <span>{t('ar.flash')}</span>
-              </label>
-              <button type="button" className="ar-pill is-solid" onClick={end}>{t('ar.stop')}</button>
-            </nav>
-          </section>
+          {debug && <DebugOverlay getStats={listener.getStats} harmony={harmony} lightMs={lightMs} wakeLock={wakeLock} melody={melody} />}
+          <ArControls isFlipDisabled={camera.status === 'starting'} isFlashOn={isFlashOn} isMelodyOn={isMelodyOn} isResumeBlocked={Boolean(session.blocked)} wakeLockError={wakeLock.error} onFlip={camera.flip} onFlashChange={setFlash} onResume={resumeFromTap} onStop={end} />
         </>
       )}
     </div>
