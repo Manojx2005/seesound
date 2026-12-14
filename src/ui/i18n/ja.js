@@ -348,4 +348,5 @@ export const JA = Object.freeze({
   'ar.audioUnsupported': 'このブラウザでは音を分析できません（Web Audio 非対応）。最新の Safari か Chrome をお使いください。',
   'ar.paused': 'ページが隠れている間は一時停止しています',
   'ar.demoStatus': 'デモ再生中 · C – Am – F – G',
+  'ar.insecurePhone': 'カメラとマイクには安全な（https の）ページが必要です。「npm run dev:phone」で表示される https のアドレス（Cloudflare またはローカルネットワーク）を開いてください。',
 });

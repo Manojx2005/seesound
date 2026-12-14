@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "vite",
     "dev:phone": "node scripts/phone-tunnel.js",
+    "dev:lan": "node scripts/phone-tunnel.js --lan",
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",

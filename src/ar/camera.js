@@ -29,7 +29,7 @@ const ERROR_KEYS = Object.freeze({
 
 /** Translation key for a getUserMedia failure, or for a cameraSupport() verdict. */
 export function cameraErrorKey(error) {
-  if (error === 'insecure') return 'ar.insecure';
+  if (error === 'insecure') return 'ar.insecurePhone';
   if (error === 'unsupported') return 'ar.noCamera';
   return ERROR_KEYS[error?.name] ?? 'ar.cameraUnknown';
 }

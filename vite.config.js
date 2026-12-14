@@ -1,3 +1,4 @@
+import basicSsl from '@vitejs/plugin-basic-ssl';
 import react from '@vitejs/plugin-react';
 import { defineConfig, loadEnv } from 'vite';
 import { existsSync } from 'node:fs';
@@ -10,6 +11,8 @@ import { visionRuntimePlugin } from './server/visionRuntimePlugin.js';
 
 // Cross-origin isolation lets the model run on several CPU threads (SharedArrayBuffer).
 // "credentialless" keeps Google Fonts, album art and the model downloads working.
+// iPhone Safari ignores COEP: credentialless (so crossOriginIsolated is false there); the AR page no longer uses
+// SharedArrayBuffer or ML workers, so it works on Safari without cross-origin isolation.
 export const TUNNEL_PORT = 5173;
 
 const ISOLATION_HEADERS = {
@@ -23,17 +26,20 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
   const localPython = process.platform === 'win32' ? ['Scripts', 'python.exe'] : ['bin', 'python'];
   const analysisPython = join(homedir(), '.seesound-analysis', ...localPython);
-  // `npm run dev:phone` (mode "tunnel") is reached through a public Cloudflare quick tunnel, which gives the phone
-  // the HTTPS page it needs for the microphone and camera. The checklist API writes to disk, so it stays off there.
+  // `npm run dev:phone` uses mode "tunnel" (Cloudflare quick tunnel) or falls back to mode "lan" (self-signed HTTPS
+  // on the local Wi-Fi). The checklist API writes to disk, so it stays off in both phone modes.
   const isTunnel = mode === 'tunnel';
+  const isLan = mode === 'lan';
+  const isPhone = isTunnel || isLan;
   return {
-    plugins: [react(), visionRuntimePlugin(), ...(isTunnel ? [] : [checklistPlugin()]),
+    plugins: [react(), visionRuntimePlugin(), ...(isLan ? [basicSsl({ name: 'seesound-lan' })] : []), ...(isPhone ? [] : [checklistPlugin()]),
       identifyPlugin({ shazamKey: env.SHAZAM_RAPIDAPI_KEY ?? '', audiotagKey: env.AUDIOTAG_API_KEY ?? '', acoustidKey: env.ACOUSTID_CLIENT_KEY ?? '' }),
       fileAnalysisPlugin({ python: env.SEESOUND_ANALYSIS_PYTHON ?? (existsSync(analysisPython) ? analysisPython : '') })],
     server: {
       headers: ISOLATION_HEADERS,
       // The tunnel serves https on port 443 under *.trycloudflare.com; hot reload has to reconnect that way too.
       ...(isTunnel ? { port: TUNNEL_PORT, strictPort: true, allowedHosts: ['.trycloudflare.com'], hmr: { clientPort: 443 } } : {}),
+      ...(isLan ? { host: true, port: TUNNEL_PORT, strictPort: true } : {}),
     },
     preview: { headers: ISOLATION_HEADERS },
     // Pages: the app, the sound review lab, the AR camera and the vision test lab.

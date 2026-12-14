@@ -61,7 +61,7 @@ describe('camera helpers', () => {
   });
 
   it('maps failures to a message the person can act on', () => {
-    expect(cameraErrorKey('insecure')).toBe('ar.insecure');
+    expect(cameraErrorKey('insecure')).toBe('ar.insecurePhone');
     expect(cameraErrorKey('unsupported')).toBe('ar.noCamera');
     expect(cameraErrorKey({ name: 'NotAllowedError' })).toBe('ar.cameraDenied');
     expect(cameraErrorKey({ name: 'NotFoundError' })).toBe('ar.noCamera');
@@ -105,7 +105,7 @@ describe('useCamera', () => {
     Object.defineProperty(window, 'isSecureContext', { configurable: true, value: false });
     const { result } = renderHook(() => useCamera());
     await act(() => result.current.start());
-    expect(result.current.errorKey).toBe('ar.insecure');
+    expect(result.current.errorKey).toBe('ar.insecurePhone');
   });
 
   it('drops a camera that arrives after a newer request', async () => {

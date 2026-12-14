@@ -348,4 +348,5 @@ export const EN = Object.freeze({
   'ar.audioUnsupported': 'This browser cannot analyse sound (no Web Audio). Use a recent Safari or Chrome.',
   'ar.paused': 'Paused while the page was hidden',
   'ar.demoStatus': 'Demo · C – Am – F – G',
+  'ar.insecurePhone': 'The camera and microphone need a secure (https) page. Open the https address that "npm run dev:phone" prints (Cloudflare or your local network).',
 });
