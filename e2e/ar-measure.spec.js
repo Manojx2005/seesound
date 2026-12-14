@@ -145,3 +145,27 @@ test('load on a phone-like connection', async ({ page, context }) => {
   const report = saveReport({ load: { readyMs, loadEventEndMs } });
   console.log('AR_MEASURE_LOAD:', JSON.stringify(report.load));
 });
+
+test('frame rate on a 4x throttled CPU', async ({ page, context }) => {
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+
+  const query = process.env.AR_MEASURE_QUERY ? `${process.env.AR_MEASURE_QUERY}&debug` : '?debug';
+  await page.goto(`/ar.html${query}`);
+  await page.getByRole('button', { name: 'Start camera and microphone' }).click();
+  await page.waitForTimeout(8_000);
+
+  const samples = [];
+  for (let i = 0; i < 10; i += 1) {
+    const raw = await page.locator('[data-debug="fps"] dd').textContent();
+    const value = Number.parseInt(raw ?? '', 10);
+    if (Number.isFinite(value)) samples.push(value);
+    await page.waitForTimeout(1_000);
+  }
+  const sorted = [...samples].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  const medianFps = sorted.length === 0 ? null : (sorted.length % 2 === 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2);
+  const minFps = sorted[0] ?? null;
+  const report = saveReport({ fps4xCpu: { samples, minFps, medianFps } });
+  console.log('AR_MEASURE_FPS:', JSON.stringify(report.fps4xCpu));
+});

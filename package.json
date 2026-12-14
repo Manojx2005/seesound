@@ -11,6 +11,7 @@
     "test": "vitest run",
     "coverage": "vitest run --coverage",
     "e2e:ar": "playwright test --config playwright.config.js --project=chromium",
+    "e2e:ar:webkit": "playwright test --config playwright.config.js --project=webkit",
     "e2e:ar:measure": "playwright test --config playwright.measure.config.js",
     "export:taxonomy": "node scripts/export-taxonomy.js",
     "validate:data": "node scripts/validate-data.js",

@@ -195,7 +195,7 @@
 .ar-debug {
   position: absolute;
   left: max(12px, env(safe-area-inset-left));
-  bottom: calc(max(16px, env(safe-area-inset-bottom)) + 104px);
+  bottom: calc(max(16px, env(safe-area-inset-bottom)) + 148px);
   padding: 8px 10px;
   border-radius: 10px;
   background: rgba(10, 8, 6, 0.72);
@@ -258,6 +258,13 @@
   .ar-legend { display: none; }
   .ar-actions { height: 44px; }
   .ar-intro { max-height: calc(100% - 24px); overflow-y: auto; }
+  .ar-debug {
+    bottom: calc(max(8px, env(safe-area-inset-bottom)) + 88px);
+    left: max(12px, env(safe-area-inset-left));
+    max-width: min(46vw, 420px);
+    font-size: 10px;
+  }
+  .ar-debug dl { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 14px; }
   .stage-floor { bottom: 22%; }
 }
 
