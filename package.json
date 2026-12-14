@@ -21,8 +21,7 @@
     "eval:emotion": "node scripts/eval-emotion.js",
     "build:progressions": "node scripts/build-progressions.js",
     "eval:progressions": "node scripts/eval-progressions.js",
-    "fetch:progressions": "node scripts/fetch-progressions.js",
-    "import:ufret": "node scripts/import-ufret.js"
+    "fetch:progressions": "node scripts/fetch-progressions.js"
   },
   "license": "UNLICENSED",
   "type": "module",

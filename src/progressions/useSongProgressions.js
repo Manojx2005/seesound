@@ -3,13 +3,6 @@ import { checkSongChords, normalizedSongId } from './alignment.js';
 
 async function loadCatalog() {
   const { default: songs } = await import('./songs.json');
-  if (import.meta.env.DEV && import.meta.env.MODE === 'ufret') {
-    const files = import.meta.glob('../../data/progressions/raw/ufret.local.json');
-    const [load] = Object.values(files);
-    if (!load) throw new Error('Missing U-FRET catalog / コード譜が見つかりません。');
-    const local = await load();
-    return { ...songs, ...local.default };
-  }
   return songs;
 }
 
