@@ -325,6 +325,12 @@ export const EN = Object.freeze({
   'archive.parameter': 'Parameter',
   'archive.agreementCol': 'Agreement',
   // progressions
+  'learn.lyrics': 'Lyrics',
+  'learn.earlier': 'Show lyrics 0.5 seconds earlier',
+  'learn.later': 'Show lyrics 0.5 seconds later',
+  'learn.findLyrics': 'Find lyrics online for {artist} – {title}',
+  'learn.loadingLyrics': 'Finding lyrics…',
+  'learn.noLyrics': 'Lyrics unavailable for this recording.',
   'progressions.libraryMode': 'Following the chords saved in your library',
   'progressions.librarySaved': '{count} chords saved',
   'progressions.libraryEmpty': 'No clear chords detected',

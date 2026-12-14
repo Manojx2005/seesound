@@ -6,6 +6,8 @@ import { ChordCard } from './ChordCard.jsx';
 import { FileLane, LiveLane, usePlayhead } from './ChordLane.jsx';
 import { ColorChart } from './ColorChart.jsx';
 import { predictNext } from './predict.js';
+import { LearnLyrics } from './LearnLyrics.jsx';
+import { songPosition } from '../song/schedule.js';
 
 /** Now / next for a charted file at a play position. */
 export function fileMoment(chart, time) {
@@ -47,7 +49,7 @@ function progressionText(progression, error) {
  * Play along with colours instead of a score: the chord now, the chord coming next, a lane of
  * colours, and the chart of what each colour means. Files are charted ahead; live sound is predicted.
  */
-export function PlayAlong({ harmony, isListening, chart, player, libraryMatch, songSequence = null, progressionError = false }) {
+export function PlayAlong({ harmony, isListening, chart, player, libraryMatch, match, lyrics, fileName, songSequence = null, progressionError = false }) {
   useLang();
   const trackRef = useRef(null);
   const fileChart = player && chart.status === 'ready' && chart.chart.segments.length ? chart.chart : null;
@@ -59,7 +61,12 @@ export function PlayAlong({ harmony, isListening, chart, player, libraryMatch, s
     && Date.now() - libraryMatch.identifiedAt < 10000 && clock.currentTime < libraryMatch.song.durationMs / 1000
     ? libraryMatch.chart : null;
   const timed = fileChart ?? localChart;
-  const time = usePlayhead(fileChart ? player : localChart ? clock : null, trackRef);
+  const liveClock = useMemo(() => match && ({
+    get currentTime() { return songPosition(match, Date.now()) ?? 0; },
+  }), [match]);
+  const follow = isListening && match && songPosition(match, Date.now()) != null;
+  const time = usePlayhead(player ?? (localChart ? clock : follow ? liveClock : null), trackRef);
+  const stale = !player && match?.libraryId && Date.now() - match.identifiedAt >= 10000;
 
   const live = !timed && isListening ? harmony.changes.at(-1) ?? null : null;
   const predicted = useMemo(() => live ? predictNext(harmony.changes, harmony.key, { songSequence }) : null,
@@ -86,6 +93,8 @@ export function PlayAlong({ harmony, isListening, chart, player, libraryMatch, s
         {timed
           ? <FileLane segments={timed.segments} trackRef={trackRef} currentIndex={moment.index} />
           : <LiveLane changes={isListening ? harmony.changes : []} next={predicted} />}
+        {!stale && <LearnLyrics song={match?.song} fileName={fileName} fallback={lyrics}
+          time={player || localChart || follow ? time : null} segments={timed?.segments} />}
       </section>
       <section className="panel">
         <ColorChart musicalKey={musicalKey} current={now} />
