@@ -7,7 +7,10 @@ import { chordId, sameChord } from '../harmony/theory.js';
 const CHUNK = 4096; // samples fed per push, like the capture worklet's chunks
 const MIN_BEATS = 8; // fewer beats than this: no steady pulse, so use the twice-a-second ticks instead
 const TICK_LAG_SECONDS = 0.6; // a tick's chord is a running average that trails the audio by about this much
-const MIN_SEGMENT_BEATS = 2; // shorter chords are merged into their neighbours (the same rule as the live view)
+const CHORD_LAG_SECONDS = 0.25; // causal window lag of the 10 Hz harmonic-peak chord stream
+const MIN_SEGMENT_BEATS = 2; // shorter chords are merged into their neighbours (for beat-only fallback)
+const MIN_CHORD_SECONDS = 0.35; // minimum chord duration in seconds (keeps 1-beat passing chords, drops blips)
+const BEAT_SNAP_SECONDS = 0.18; // snap segment boundaries to a nearby beat when one is close
 
 const median = (values) => {
   if (values.length === 0) return null;
@@ -15,18 +18,22 @@ const median = (values) => {
   return sorted[Math.floor(sorted.length / 2)];
 };
 
-/** Feed the whole file through the tracker; collect its beat and tick events. */
+const kindField = (chord) => (chord?.kind === 'dim' ? { kind: 'dim' } : {});
+
+/** Feed the whole file through the tracker; collect its beat, tick and 10 Hz chord events. */
 export function trackFile(samples, sampleRate) {
   const tracker = createHarmonyTracker({ sampleRate });
   const beats = [];
   const ticks = [];
+  const chords = [];
   for (let start = 0; start < samples.length; start += CHUNK) {
     for (const event of tracker.push(samples.subarray(start, start + CHUNK))) {
       if (event.type === 'beat') beats.push(event);
       else if (event.type === 'tick') ticks.push(event);
+      else if (event.type === 'chord') chords.push(event);
     }
   }
-  return { beats, ticks };
+  return { beats, ticks, chords };
 }
 
 /** Spans of one chord each: a beat's chord covers the time since the previous beat. */
@@ -48,7 +55,10 @@ function joinSpans(spans) {
     if (last && (!chord || sameChord(chord, last))) {
       segments[segments.length - 1] = { ...last, end: span.end, beats: last.beats + 1 };
     } else if (chord) {
-      segments.push({ start: span.start, end: span.end, root: chord.root, quality: chord.quality, label: chord.label, beats: 1 });
+      segments.push({
+        start: span.start, end: span.end, root: chord.root, quality: chord.quality,
+        ...kindField(chord), label: chord.label, beats: 1,
+      });
     }
   }
   return segments;
@@ -68,6 +78,46 @@ function dropBlips(segments) {
   return kept;
 }
 
+/** Build lag-compensated segments from the 10 Hz chord stream, keeping intro and 1-beat passing chords. */
+function segmentsFromChords(chords, beats, beatSeconds) {
+  const spans = chords.map((event, i) => {
+    const prevTime = i > 0 ? chords[i - 1].time : Math.max(0, event.time - 0.1);
+    const start = Math.max(0, prevTime - CHORD_LAG_SECONDS);
+    const end = Math.max(start, event.time - CHORD_LAG_SECONDS);
+    const clear = event.chord?.isClear ? event.chord : null;
+    const prevClear = chords[i - 1]?.chord?.isClear ? chords[i - 1].chord : null;
+    const nextClear = chords[i + 1]?.chord?.isClear ? chords[i + 1].chord : null;
+    const bridged = clear ?? (prevClear && nextClear && sameChord(prevClear, nextClear) ? prevClear : null);
+    return { start, end, chord: bridged };
+  });
+  const merged = joinSpans(spans);
+  const kept = [];
+  for (const seg of merged) {
+    const last = kept.at(-1);
+    const dur = seg.end - seg.start;
+    if (last && (dur < MIN_CHORD_SECONDS || sameChord(seg, last))) {
+      kept[kept.length - 1] = { ...last, end: seg.end };
+    } else if (dur >= MIN_CHORD_SECONDS) {
+      kept.push(seg);
+    }
+  }
+  if (kept.length === 0 && merged.length > 0) kept.push(merged[0]);
+  if (kept.length > 0 && kept[0].start <= 0.65) kept[0] = { ...kept[0], start: 0 };
+  const beatTimes = beats.map((b) => b.time);
+  for (let i = 0; i < kept.length - 1; i += 1) {
+    const edge = kept[i].end;
+    const near = beatTimes.find((t) => Math.abs(t - edge) <= BEAT_SNAP_SECONDS);
+    if (near !== undefined && near > kept[i].start + 0.15 && near < kept[i + 1].end - 0.15) {
+      kept[i] = { ...kept[i], end: near };
+      kept[i + 1] = { ...kept[i + 1], start: near };
+    }
+  }
+  return kept.map((seg) => ({
+    ...seg,
+    beats: beatSeconds > 0 ? Math.max(1, Math.round((seg.end - seg.start) / beatSeconds)) : seg.beats,
+  }));
+}
+
 /** The key heard for longest across the file. */
 function mainKey(spans) {
   const time = new Map();
@@ -83,10 +133,11 @@ function mainKey(spans) {
  * { segments: [{ start, end, root, quality, label, color, beats }], key, beatSeconds, beats: [times] }
  * from tracker events. Exported separately so it can be tested without audio.
  */
-export function chartFromEvents({ beats, ticks }) {
+export function chartFromEvents({ beats, ticks, chords = [] }) {
   const spans = rawSpans(beats, ticks);
-  const segments = dropBlips(joinSpans(spans)).map((segment) => ({ ...segment, color: harmonyColor(segment.root, segment.quality) }));
   const beatSeconds = median(beats.slice(1).map((beat, i) => beat.time - beats[i].time));
+  const rawSegments = chords.length > 0 ? segmentsFromChords(chords, beats, beatSeconds) : dropBlips(joinSpans(spans));
+  const segments = rawSegments.map((segment) => ({ ...segment, color: harmonyColor(segment.root, segment.quality) }));
   return { segments, key: mainKey(spans), beatSeconds, beats: beats.map((beat) => beat.time) };
 }
 

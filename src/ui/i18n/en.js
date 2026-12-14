@@ -325,6 +325,12 @@ export const EN = Object.freeze({
   'archive.parameter': 'Parameter',
   'archive.agreementCol': 'Agreement',
   // progressions
+  'learn.lyrics': 'Lyrics',
+  'learn.earlier': 'Show lyrics 0.5 seconds earlier',
+  'learn.later': 'Show lyrics 0.5 seconds later',
+  'learn.findLyrics': 'Find lyrics online for {artist} – {title}',
+  'learn.loadingLyrics': 'Finding lyrics…',
+  'learn.noLyrics': 'Lyrics unavailable for this recording.',
   'progressions.libraryMode': 'Following the chords saved in your library',
   'progressions.librarySaved': '{count} chords saved',
   'progressions.libraryEmpty': 'No clear chords detected',
@@ -372,4 +378,10 @@ export const EN = Object.freeze({
   'ar.source.demo': 'Demo',
   'ar.debug.melody': 'Melody',
   'ar.legendMelody': 'Beams and haze: each note’s colour · right beam: the melody · staff: now and next · floor light: beat',
+
+  // Learn tab accuracy & capo
+  'learn.capo': 'Capo',
+  'learn.capoOff': 'Off (concert)',
+  'learn.capoFret': 'Fret {fret}',
+  'learn.capoSounding': 'Sounds {key}',
 });

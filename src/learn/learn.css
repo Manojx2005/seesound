@@ -11,8 +11,36 @@
 }
 @media (max-width: 860px) { .learn-view { grid-template-columns: minmax(0, 1fr); } }
 
-.learn-mode { margin: 0 0 14px; height: 20px; font-size: 14px; line-height: 20px; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.learn-top-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+.learn-mode { margin: 0; min-height: 20px; font-size: 14px; line-height: 20px; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1 1 200px; }
+.learn-capo-wrap { display: flex; align-items: center; gap: 8px; flex: none; }
+.learn-capo-sounding { font-size: 12px; color: var(--mute); white-space: nowrap; }
+.learn-capo { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--mute); }
+.learn-capo select {
+  padding: 4px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: rgba(11, 10, 15, 0.7);
+  color: var(--ink);
+  font: 500 13px var(--font-sans);
+  cursor: pointer;
+}
 .learn-cards { display: grid; grid-template-columns: 1.25fr 1fr; gap: 12px; }
+.learn-lyrics { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.learn-lyrics summary, .phrase-header { color: var(--mute); font-size: 14px; }
+.learn-lyrics summary { cursor: pointer; }
+.phrase-header, .lyric-offset { display: flex; align-items: center; gap: 6px; }
+.phrase-header { justify-content: space-between; flex-wrap: wrap; }
+.lyric-offset output { min-width: 6ch; text-align: center; font-variant-numeric: tabular-nums; }
+.lyric-offset button { cursor: pointer; font-size: 18px; width: 36px; height: 36px; border: 1px solid var(--line); background: transparent; color: var(--ink); border-radius: 50%; }
+.plain-lyrics { margin-top: 12px; max-height: 12rem; overflow-y: auto; line-height: 1.7; }
+.find-lyrics { margin-top: 16px; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.phrase { margin-top: 12px; font-size: clamp(20px, 2.4vw, 30px); line-height: 1.45; font-weight: 600; }
+.phrase strong { text-decoration: underline 3px; text-underline-offset: 5px; }
+.phrase.upcoming { color: var(--mute); font-size: clamp(16px, 1.7vw, 21px); font-weight: 400; }
+.phrase-chords { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
+.phrase-chords span { border: 1px solid var(--c, var(--line)); border-radius: 6px; padding: 2px 9px; font-size: 14px; font-weight: 600; }
+.phrase-chords [aria-current="true"] { background: var(--c, white); color: #0c0b11; }
 .learn-progression { margin: 8px 0 0; height: 20px; line-height: 20px; font-size: 14px; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .chord-card {

@@ -39,6 +39,7 @@ export function useSongId({ getClip, isListening, sessionKey, library, file = nu
   stateRef.current = state;
   const requestRef = useRef(0);
   const libraryCandidate = useRef(null);
+  const songRevision = useRef(0);
   const matchLibrary = library.match; // stable (useCallback), unlike the library object itself
   const [online, setOnline] = useState(DEFAULT_ONLINE); // the server's recognition service and its clip format
 
@@ -65,12 +66,13 @@ export function useSongId({ getClip, isListening, sessionKey, library, file = nu
         match: { ...s.match, ...hit, song: { ...s.match.song, timecode: hit.song.timecode } } }));
       return;
     }
+    const revision = ++songRevision.current;
     setState((s) => ({ ...s, status: 'match', candidate: null, noMatchStreak: 0, error: null, match: { ...hit, genre: songGenreInfo(hit.song.genres) }, lyrics: null }));
     const song = await enrichSong(hit.song).catch(() => hit.song);
-    if (requestId !== requestRef.current) return;
+    if (requestId !== requestRef.current || revision !== songRevision.current) return;
     setState((s) => ({ ...s, match: { ...s.match, song, genre: songGenreInfo(song.genres) } }));
     const lyrics = song.artist ? await fetchLyrics(song).catch(() => null) : null;
-    if (requestId === requestRef.current) setState((s) => ({ ...s, lyrics }));
+    if (requestId === requestRef.current && revision === songRevision.current) setState((s) => ({ ...s, lyrics }));
   }, []);
 
   // 1. Offline library: match the last 8 s every 3 s; two consistent matches confirm.

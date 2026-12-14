@@ -101,6 +101,21 @@ Recognition from **your library** needs no setup: use "Add songs…" in the pane
 
 Play the same recording near the microphone and open **Play along**. Once recognised, the saved chart drives Now, Next and the colour lane. If recognition lapses, live prediction resumes. Chords are estimates limited to major and minor triads. Dense mixes, alternative tunings and fast changes can reduce accuracy.
 
+**Lyrics in Play along.** For a recognised song with an artist and title, Play along automatically requests lyrics. For an unidentified file named `Artist - Title.mp3`, select **Find lyrics online**. The lookup sends the artist and title to online lyrics providers. Audio stays on the device during this lookup. Lyrica may cache results locally.
+
+The current and upcoming lines show the chords overlapping each phrase when a timed chart is available. Seeking or pausing a file updates both lyrics and chords from the same player. Use **− / +** to shift lyrics by half a second per click for recordings with a different intro. Word highlighting depends on provider timing. Untimed lyrics are available as expandable text.
+
+**Optional Lyrica setup** for Vite dev and preview servers. Install [uv](https://docs.astral.sh/uv/) and Git, then run these commands once from a terminal with a home directory variable (`$HOME` in PowerShell or Bash).
+
+```sh
+git clone https://github.com/Wilooper/Lyrica.git "$HOME/.seesound-lyrica"
+git -C "$HOME/.seesound-lyrica" checkout 1503e0008c804a31f8db8f3a7b9197c74f1cd609
+uv venv --python 3.12 "$HOME/.seesound-lyrica/.venv"
+uv --directory "$HOME/.seesound-lyrica" pip install -r requirements.txt
+```
+
+Run SeeSound normally. The server invokes Lyrica on demand. Static builds without a server bridge and failed Lyrica lookups fall back to LRCLIB.
+
 **AcoustID** (audio files): create a free application key at [acoustid.org/new-application](https://acoustid.org/new-application) and set `ACOUSTID_CLIENT_KEY` in `.env.local`.
 
 **Online, any song from the mic** — set one of these (Shazam wins if both are set):
@@ -307,6 +322,7 @@ The full plan is in `docs/plan.html` and the day-1 checklists are in `docs/week1
 | Shazam API by apidojo (RapidAPI, unofficial) | RapidAPI terms; free Basic plan ≈ 500 requests a month | opt-in; sends 5 s of audio per identification |
 | AudioTag (song recognition) | free for non-commercial use (3 h of audio a month) | opt-in; sends 12 s of audio per identification |
 | LRCLIB (lyrics) | open, free | lyrics text belongs to its rights holders. Display only, don't redistribute |
+| [Lyrica](https://github.com/Wilooper/Lyrica) | MIT (software) | Optional lyric lookup. Lyrics remain subject to their respective rights and provider terms. |
 | iTunes Search / Apple Music artwork | Apple's terms | album art and genre, display only |
 | **MAEST (MTG-UPF)** | **CC BY-NC-SA 4.0** | detailed styles: **non-commercial use only**. Fine for this prototype, but it would need replacing or licensing before any commercial release |
 

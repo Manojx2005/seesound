@@ -75,27 +75,41 @@ function isOvertone(peak, lower) {
 
 export function pitchEvidence(peaks, tuning) {
   const max = Math.max(0, ...peaks.map(({ amplitude }) => amplitude));
-  const salient = peaks.filter((peak) => peak.amplitude >= .17 * max && !peaks.some((lower) => isOvertone(peak, lower)));
+  const salient = peaks.filter((peak) => peak.amplitude >= .10 * max && !peaks.some((lower) => isOvertone(peak, lower)));
   const chroma = new Array(12).fill(0);
   const bassChroma = new Array(12).fill(0);
   const notes = salient.map(({ hz, amplitude }) => {
     const tuned = 69 + 12 * Math.log2(hz / 440) - tuning / 100;
     const midi = Math.round(tuned);
     const velocity = amplitude / max;
-    const weight = Math.sqrt(velocity) * Math.cos(Math.PI * (tuned - midi)) ** 2;
+    const registerWeight = hz > 400 ? Math.max(.65, (400 / hz) ** .32) : 1;
+    const weight = Math.sqrt(velocity) * registerWeight * Math.cos(Math.PI * (tuned - midi)) ** 2;
     const pc = mod12(midi);
-    chroma[pc] = Math.max(chroma[pc], weight);
+    chroma[pc] = Math.min(1.15, Math.hypot(chroma[pc], weight));
     if (hz <= 250) bassChroma[pc] += weight * (55 / hz) ** .75;
     return { midi, tuned, velocity, hz, pc, weight };
   });
   return { chroma, bassChroma, notes };
 }
 
+function missingFundamentalBass(notes) {
+  const lowest = notes[0];
+  if (!lowest || lowest.hz < 110 || lowest.hz > 250) return null;
+  const f0 = lowest.hz / 2;
+  if (f0 < 55 || f0 > 125) return null;
+  const hasThirdHarmonic = notes.some((n3) => Math.abs(n3.hz - 3 * f0) < .028 * 3 * f0 && n3.velocity >= .25 * lowest.velocity);
+  return hasThirdHarmonic ? { pc: lowest.pc, midi: lowest.tuned - 12, confidence: .66 } : null;
+}
+
 export function bassEstimate({ bassChroma, notes }) {
   if (!notes.length) return null;
   const lowNotes = notes.filter(({ hz }) => hz <= 260);
+  if (!notes.some(({ hz }) => hz < 160)) {
+    const virtualBass = missingFundamentalBass(notes);
+    if (virtualBass) return virtualBass;
+  }
   const peakLow = lowNotes.reduce((m, n) => Math.max(m, n.velocity), 0);
-  const first = lowNotes.find(({ velocity }) => velocity >= .42 * peakLow) ?? notes[0];
+  const first = lowNotes.find(({ velocity }) => velocity >= .36 * peakLow) ?? notes[0];
   const low = first.hz <= 250;
   const confidence = low ? Math.min(.95, .5 + first.velocity * .35 + .1 * bassChroma[first.pc]) : .38;
   return { pc: first.pc, midi: first.tuned, confidence };

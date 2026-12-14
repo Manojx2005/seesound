@@ -6,6 +6,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { checklistPlugin } from './server/checklistPlugin.js';
 import { identifyPlugin } from './server/identifyPlugin.js';
+import { lyricaPlugin } from './server/lyricaPlugin.js';
 import { fileAnalysisPlugin } from './server/fileAnalysisPlugin.js';
 import { visionRuntimePlugin } from './server/visionRuntimePlugin.js';
 import { arIconsPlugin } from './scripts/lib/arIcons.js';
@@ -34,6 +35,7 @@ export default defineConfig(({ mode }) => {
   const isPhone = isTunnel || isLan;
   return {
     plugins: [react(), arIconsPlugin(), visionRuntimePlugin(), ...(isLan ? [basicSsl({ name: 'seesound-lan' })] : []), ...(isPhone ? [] : [checklistPlugin()]),
+      lyricaPlugin(),
       identifyPlugin({ shazamKey: env.SHAZAM_RAPIDAPI_KEY ?? '', audiotagKey: env.AUDIOTAG_API_KEY ?? '', acoustidKey: env.ACOUSTID_CLIENT_KEY ?? '' }),
       fileAnalysisPlugin({ python: env.SEESOUND_ANALYSIS_PYTHON ?? (existsSync(analysisPython) ? analysisPython : '') })],
     server: {

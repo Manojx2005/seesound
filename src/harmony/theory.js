@@ -4,6 +4,10 @@ import { PITCH_NAMES } from './chroma.js';
 import { QUALITIES } from './chords.js';
 
 export const SCALES = Object.freeze({ major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10] });
+const SHARP_PITCH_NAMES = Object.freeze(['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B']);
+const SHARP_MAJOR = new Set([7, 2, 9, 4, 11, 6]); // G, D, A, E, B, F♯
+const SHARP_MINOR = new Set([4, 11, 6, 1, 8, 3]); // Em, Bm, F♯m, C♯m, G♯m, D♯m
+const DIM_INTERVALS = Object.freeze([0, 3, 6]);
 const NUMERALS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
 
 // Riemann's three functions per scale degree. Minor's VI behaves like the subdominant side, VII like the dominant.
@@ -19,20 +23,43 @@ export const TENSION = Object.freeze({ tonic: 0.15, subdominant: 0.5, dominant: 
 export const CIRCLE_OF_FIFTHS = Object.freeze([0, 7, 2, 9, 4, 11, 6, 1, 8, 3, 10, 5]);
 
 const interval = (from, to) => (to - from + 12) % 12;
-const sameChord = (a, b) => Boolean(a && b) && a.root === b.root && a.quality === b.quality;
-export const chordId = ({ root, quality }) => `${root}:${quality}`;
+const isDim = (chord) => chord?.kind === 'dim';
+const sameChord = (a, b) => Boolean(a && b) && a.root === b.root && a.quality === b.quality && isDim(a) === isDim(b);
+export const chordId = (chord) => `${chord.root}:${isDim(chord) ? 'dim' : chord.quality}`;
 
-/** "C", "Am", "F♯m": the name on a lead sheet. */
-export const shortName = ({ root, quality }) => `${PITCH_NAMES[root]}${quality === 'minor' ? 'm' : ''}`;
+function usesSharps(key) {
+  if (!key) return false;
+  return key.mode === 'minor' ? SHARP_MINOR.has(key.tonic) : SHARP_MAJOR.has(key.tonic);
+}
 
-/** The chord's notes, root first: C major → ['C', 'E', 'G']. */
-export const chordTones = ({ root, quality }) => QUALITIES[quality].map((step) => PITCH_NAMES[(root + step) % 12]);
+/** Pitch-class name using sharp spellings in sharp keys (e.g. A♯ in D major / B minor). */
+export const pitchName = (pc, key = null) => (usesSharps(key) ? SHARP_PITCH_NAMES : PITCH_NAMES)[pc];
+
+function resolveDisplayKey(chord, options) {
+  if (options && typeof options === 'object' && !Array.isArray(options) && options.key) return options.key;
+  return chord?.displayKey ?? null;
+}
+
+/** "C", "Am", "F♯m", "A♯dim": the name on a lead sheet. Safe to pass directly to Array.prototype.map. */
+export function shortName(chord, options = null) {
+  const name = pitchName(chord.root, resolveDisplayKey(chord, options));
+  const suffix = isDim(chord) ? 'dim' : chord.quality === 'minor' ? 'm' : '';
+  return `${name}${suffix}`;
+}
+
+/** The chord's notes, root first: C major → ['C', 'E', 'G'], C♯dim → ['C♯', 'E', 'G']. */
+export function chordTones(chord, options = null) {
+  const key = resolveDisplayKey(chord, options);
+  const steps = isDim(chord) ? DIM_INTERVALS : QUALITIES[chord.quality];
+  return steps.map((step) => pitchName((chord.root + step) % 12, key));
+}
 
 function isInKey(chord, key) {
   const scale = SCALES[key.mode];
-  const fits = QUALITIES[chord.quality].every((step) => scale.includes(interval(key.tonic, chord.root + step)));
+  const steps = isDim(chord) ? DIM_INTERVALS : QUALITIES[chord.quality];
+  const fits = steps.every((step) => scale.includes(interval(key.tonic, chord.root + step)));
   // Minor keys borrow the major V from the harmonic minor scale (the raised leading note).
-  const isHarmonicV = key.mode === 'minor' && chord.quality === 'major' && interval(key.tonic, chord.root) === 7;
+  const isHarmonicV = key.mode === 'minor' && !isDim(chord) && chord.quality === 'major' && interval(key.tonic, chord.root) === 7;
   return fits || isHarmonicV;
 }
 
@@ -45,7 +72,8 @@ function numeralFor(chord, key) {
   const major = SCALES.major.indexOf(step);
   const outside = major >= 0 ? NUMERALS[major] : `♭${NUMERALS[SCALES.major.indexOf(step + 1)]}`;
   const base = degree >= 0 ? NUMERALS[degree] : outside;
-  return { numeral: chord.quality === 'minor' ? base.toLowerCase() : base, degree };
+  const numeral = isDim(chord) ? `${base.toLowerCase()}°` : chord.quality === 'minor' ? base.toLowerCase() : base;
+  return { numeral, degree, step };
 }
 
 /**
@@ -54,7 +82,16 @@ function numeralFor(chord, key) {
  */
 export function chordRole(chord, key) {
   if (!chord || !key) return null;
-  const { numeral, degree } = numeralFor(chord, key);
+  const { numeral, degree, step } = numeralFor(chord, key);
+  if (isDim(chord)) {
+    const isLeading = step === 11;
+    return {
+      numeral,
+      function: isLeading ? 'dominant' : 'outside',
+      tension: isLeading ? TENSION.dominant : 0.85,
+      isDiatonic: isLeading,
+    };
+  }
   const isDiatonic = isInKey(chord, key);
   const role = isDiatonic && degree >= 0 ? FUNCTIONS[key.mode][degree] : 'outside';
   return { numeral, function: role, tension: TENSION[role], isDiatonic };

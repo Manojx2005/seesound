@@ -325,6 +325,12 @@ export const JA = Object.freeze({
   'archive.parameter': 'パラメータ',
   'archive.agreementCol': '一致率',
   // progressions
+  'learn.lyrics': '歌詞',
+  'learn.earlier': '歌詞を0.5秒早く表示',
+  'learn.later': '歌詞を0.5秒遅く表示',
+  'learn.findLyrics': '「{artist} – {title}」の歌詞をオンラインで検索',
+  'learn.loadingLyrics': '歌詞を検索中…',
+  'learn.noLyrics': 'この曲の歌詞を取得できませんでした。',
   'progressions.libraryMode': 'ライブラリに保存したコードを曲に合わせて表示中',
   'progressions.librarySaved': 'コードを{count}個保存しました',
   'progressions.libraryEmpty': '明確なコードを検出できませんでした',
@@ -372,4 +378,10 @@ export const JA = Object.freeze({
   'ar.source.demo': 'デモ',
   'ar.debug.melody': 'メロディ',
   'ar.legendMelody': '光とスモーク：音ごとの色 · 右の光：メロディ · 五線：今と次 · 床の光：拍',
+
+  // Learn tab accuracy & capo
+  'learn.capo': 'カポ',
+  'learn.capoOff': 'なし（実音）',
+  'learn.capoFret': '{fret} フレット',
+  'learn.capoSounding': '実音：{key}',
 });
