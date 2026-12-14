@@ -21,7 +21,9 @@
     "eval:emotion": "node scripts/eval-emotion.js",
     "build:progressions": "node scripts/build-progressions.js",
     "eval:progressions": "node scripts/eval-progressions.js",
-    "fetch:progressions": "node scripts/fetch-progressions.js"
+    "fetch:progressions": "node scripts/fetch-progressions.js",
+    "eval:vision": "node scripts/eval-vision.js",
+    "compare:vision": "node scripts/compare-vision.js"
   },
   "license": "UNLICENSED",
   "type": "module",

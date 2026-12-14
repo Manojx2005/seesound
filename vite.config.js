@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { checklistPlugin } from './server/checklistPlugin.js';
 import { identifyPlugin } from './server/identifyPlugin.js';
 import { fileAnalysisPlugin } from './server/fileAnalysisPlugin.js';
+import { visionRuntimePlugin } from './server/visionRuntimePlugin.js';
 
 // Cross-origin isolation lets the model run on several CPU threads (SharedArrayBuffer).
 // "credentialless" keeps Google Fonts, album art and the model downloads working.
@@ -26,7 +27,7 @@ export default defineConfig(({ mode }) => {
   // the HTTPS page it needs for the microphone and camera. The checklist API writes to disk, so it stays off there.
   const isTunnel = mode === 'tunnel';
   return {
-    plugins: [react(), ...(isTunnel ? [] : [checklistPlugin()]),
+    plugins: [react(), visionRuntimePlugin(), ...(isTunnel ? [] : [checklistPlugin()]),
       identifyPlugin({ shazamKey: env.SHAZAM_RAPIDAPI_KEY ?? '', audiotagKey: env.AUDIOTAG_API_KEY ?? '', acoustidKey: env.ACOUSTID_CLIENT_KEY ?? '' }),
       fileAnalysisPlugin({ python: env.SEESOUND_ANALYSIS_PYTHON ?? (existsSync(analysisPython) ? analysisPython : '') })],
     server: {
@@ -35,8 +36,9 @@ export default defineConfig(({ mode }) => {
       ...(isTunnel ? { port: TUNNEL_PORT, strictPort: true, allowedHosts: ['.trycloudflare.com'], hmr: { clientPort: 443 } } : {}),
     },
     preview: { headers: ISOLATION_HEADERS },
-    build: { rollupOptions: { input: ['index.html', 'sound-lab.html', 'ar.html'] } },
-    worker: { format: 'es' },
+    // Pages: the app, the sound review lab, the AR camera and the vision test lab.
+    build: { rollupOptions: { input: ['index.html', 'sound-lab.html', 'ar.html', 'vision-lab.html'] } },
+    worker: { format: 'es', plugins: () => [visionRuntimePlugin()] },
     optimizeDeps: { exclude: ['@huggingface/transformers', 'onnxruntime-web/wasm'] },
     test: {
       environment: 'node',
@@ -45,7 +47,8 @@ export default defineConfig(({ mode }) => {
       coverage: {
         provider: 'v8',
         include: ['server/**', 'scripts/lib/**', 'scripts/progressions/**', 'src/genre/**', 'src/ui/**', 'src/song/**', 'src/components/**', 'src/audio/resample.js', 'src/audio/ringBuffer.js', 'src/sound/**', 'src/sound-lab/**', 'src/ar/**', 'src/learn/**', 'src/progressions/**', 'src/visual/**',
-          'src/library/**', 'src/model/library.worker.js', 'src/hooks/useLibrary.js'],
+          'src/library/**', 'src/model/library.worker.js', 'src/hooks/useLibrary.js', 'src/vision/**', 'src/vision-lab/**'],
+        exclude: ['src/vision/detector.worker.js', 'src/vision-lab/main.jsx', 'src/vision-lab/useDetector.js', 'src/vision-lab/files.js'],
         thresholds: {
           lines: 80, functions: 80, branches: 80,
           'src/progressions/**': { lines: 80, functions: 80, branches: 80 },
