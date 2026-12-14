@@ -6,9 +6,9 @@ const FLOOR_PEAK = Object.freeze({ change: 0.95, beat: 0.55 }); // a chord chang
 /**
  * The chord's notes as coloured stage light over the camera: one beam per note (named at its lamp),
  * a key-coloured beam on the right, fog in the beams' colours, and a warm floor pool on every beat.
- * @param {{ chord: object|null, musicalKey: object|null, beat: object|null, isFlashOn?: boolean }} props
+ * @param {{ chord: object|null, musicalKey: object|null, beat: object|null, isFlashOn?: boolean, onPulse?: Function|null }} props
  */
-export function StageLight({ chord, musicalKey, beat, isFlashOn = true }) {
+export function StageLight({ chord, musicalKey, beat, isFlashOn = true, onPulse = null }) {
   const beams = beamsFor(chord);
   const haze = hazeFor(beams);
   const keyColor = musicalKey ? gelColor(musicalKey.tonic, 4) : null;
@@ -44,13 +44,13 @@ export function StageLight({ chord, musicalKey, beat, isFlashOn = true }) {
       <ol className="stage-lamps">
         {beams.map((beam) => <li key={beam.name} style={{ left: `${beam.lamp}%`, color: beam.color }}>{beam.letter + beam.accidental}</li>)}
       </ol>
-      {isFlashOn && <FloorPulse beat={beat} />}
+      {isFlashOn && <FloorPulse beat={beat} onPulse={onPulse} />}
     </div>
   );
 }
 
 /** A warm pool of light on the stage floor, restarted on every beat. Keyed by beat, so each one replays. */
-function FloorPulse({ beat }) {
+function FloorPulse({ beat, onPulse }) {
   const [shown, setShown] = useState(null);
   useEffect(() => {
     if (!beat) return undefined;
@@ -58,6 +58,13 @@ function FloorPulse({ beat }) {
     const timer = setTimeout(() => setShown(beat), delay);
     return () => clearTimeout(timer);
   }, [beat]);
+
+  useEffect(() => {
+    if (!shown || !onPulse) return undefined;
+    const frame = requestAnimationFrame((paintedAt) => onPulse(shown, paintedAt));
+    return () => cancelAnimationFrame(frame);
+  }, [shown, onPulse]);
+
   if (!shown) return null;
   return <span key={shown.id} className="stage-floor" style={{ '--peak': shown.isChange ? FLOOR_PEAK.change : FLOOR_PEAK.beat }} />;
 }

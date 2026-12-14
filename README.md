@@ -130,6 +130,10 @@ Phones only allow the microphone and camera on an https page. `npm run dev:phone
 - **Android (Chrome):** tap **Advanced** → **Proceed to `<LAN-IP>` (unsafe)**.
 - Both devices must be on the same Wi-Fi network. On first run, Windows Firewall may ask to allow Node.js on Private networks. Guest or school Wi-Fi with client isolation blocks device-to-device connections.
 
+**Testing without a live band & diagnostics:**
+- **Demo mode:** tap **Demo** on the AR start screen to play a built-in `C – Am – F – G` progression with a click track (synthesised with Web Audio, no audio files) through the same live tracker.
+- **Debug overlay (`?debug`):** open `/ar.html?debug` to show a compact diagnostic overlay with frame rate, input level (dBFS), detected chord & confidence, tempo (BPM), beat count, audio-to-light latency, beat prediction lead, analysis time per chunk, source, cross-origin isolation, and wake-lock status.
+
 **Adding to your home screen (full screen):**
 - **iPhone (Safari):** open `/ar.html`, tap the **Share** button → **Add to Home Screen**.
 - **Android (Chrome):** open `/ar.html`, tap the **⋮** menu → **Add to Home screen** (or **Install app**).

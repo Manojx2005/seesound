@@ -87,17 +87,35 @@ describe('useHarmonyListener', () => {
     expect(result.current.getStats().chunks).toBe(26);
     expect(result.current.getStats().source).toBe('microphone');
 
-    // Exercise demo stub so exports remain stable across steps.
-    await act(async () => {
-      await result.current.startDemo();
-    });
-
     act(() => result.current.stop());
     expect(engines[0].stop).toHaveBeenCalled();
     expect(result.current.session.status).toBe('stopped');
 
     unmount();
     expect(contexts[0].close).toHaveBeenCalled();
+  });
+
+  it('plays and loops demo audio via useBuffer and stops looping once stopped', async () => {
+    let onEndedCallback = null;
+    engineMock.create = vi.fn(async ({ onChunk, context }) => {
+      const eng = makeFakeEngine(onChunk, context);
+      eng.useBuffer = vi.fn(async (_samples, _isCurrent, onEnded) => {
+        onEndedCallback = onEnded;
+      });
+      engines.push(eng);
+      return eng;
+    });
+    const { result } = renderHook(() => useHarmonyListener());
+    await act(() => result.current.startDemo());
+    expect(result.current.session).toEqual({ status: 'listening', source: 'demo', error: null });
+    expect(engines[0].useBuffer).toHaveBeenCalledTimes(1);
+
+    await act(async () => { onEndedCallback(); });
+    expect(engines[0].useBuffer).toHaveBeenCalledTimes(2);
+
+    act(() => result.current.stop());
+    await act(async () => { onEndedCallback(); });
+    expect(engines[0].useBuffer).toHaveBeenCalledTimes(2); // did not restart after stop
   });
 
   it('pauses and resumes cleanly, and sets blocked when AudioContext cannot resume without a tap', async () => {

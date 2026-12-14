@@ -2,10 +2,17 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createAudioEngine } from '../audio/audioEngine.js';
 import { applyHarmonyEvents, initialHarmony } from '../harmony/state.js';
 import { t } from '../ui/i18n/index.js';
+import { renderDemo } from './demoSong.js';
 import { createHarmonyRun } from './harmonyRun.js';
 
 const EMPTY_STATS = Object.freeze({ levelDb: -Infinity, processMs: 0, chunks: 0, leadMs: null });
 const RESUME_TIMEOUT_MS = 800;
+const DEMO_CACHE = new Map();
+
+function demoSamplesFor(sampleRate) {
+  if (!DEMO_CACHE.has(sampleRate)) DEMO_CACHE.set(sampleRate, renderDemo(sampleRate, 4));
+  return DEMO_CACHE.get(sampleRate);
+}
 
 function audioErrorMessage(error) {
   if (error?.name === 'NotAllowedError') return t('error.micBlocked');
@@ -105,11 +112,28 @@ export function useHarmonyListener() {
 
   const connectFor = useCallback((source) => {
     if (source === 'microphone') return (engine) => engine.useMicrophone(null);
+    if (source === 'demo') {
+      return (engine, runId) => {
+        const samples = demoSamplesFor(engine.sampleRate);
+        const isCurrent = () => live.current.runId === runId;
+        const play = () => engine.useBuffer(samples, isCurrent, () => {
+          if (live.current.active && isCurrent()) {
+            play().catch((error) => {
+              if (isCurrent()) {
+                live.current.active = false;
+                setSession({ status: 'error', source: 'demo', error: audioErrorMessage(error) });
+              }
+            });
+          }
+        });
+        return play();
+      };
+    }
     return null;
   }, []);
 
   const startMicrophone = useCallback(() => start(connectFor('microphone'), 'microphone'), [start, connectFor]);
-  const startDemo = useCallback(async () => false, []);
+  const startDemo = useCallback(() => start(connectFor('demo'), 'demo'), [start, connectFor]);
 
   const pause = useCallback(() => {
     const state = live.current;
