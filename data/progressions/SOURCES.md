@@ -13,3 +13,20 @@ directory intact. The archive used for the report has SHA-256
 The repo ignores the download and extracted annotations. The
 generated files contain triads and selected metadata. McGill's original annotations
 cover US Billboard chart entries from 1958–1991.
+
+## Additional releases
+
+The [distributed notices](../../public/progression-credits.txt) credit the authors and describe the adaptations.
+
+- [POP909](https://github.com/music-x-lab/POP909-Dataset/tree/d83e6edba6872a704f5d3b8b32f5cb540088dae6), Music X Lab, MIT. Wang et al., [POP909: A Pop-song Dataset for Music Arrangement Generation](https://arxiv.org/abs/2008.07142), ISMIR 2020. Redistribution and adaptation with the MIT notice. Use the song index and audio-derived key and chord labels.
+- [MPB Corpus](https://github.com/ProjetoMPB/mpb-corpus/tree/e6dcf1f93e7f013e34e830f9d7f4332fa8e5394e), CC BY 4.0. Almada, de Carvalho and Martins, [The MPB Corpus](https://doi.org/10.5334/tismir.357), 2026. Adapt and redistribute with attribution. Match by composition and credited composer. Other recordings may use different artists or arrangements.
+- [ChoCo, RWC-Pop subset](https://github.com/smashub/choco/tree/5fe168fd55be5c84512abcfbc4e6f1b1f8f0092a/partitions/rwc-pop/choco), [CC BY 4.0](https://github.com/smashub/choco/blob/main/LICENSE.md). Cho, chord annotations. de Berardinis et al., [ChoCo](https://doi.org/10.1038/s41597-023-02410-w), 2023. Adapt and redistribute ChoCo JAMS with attribution. The [RWC catalog](https://staff.aist.go.jp/m.goto/RWC-MDB/rwc-mdb-p-j.html) describes 80 Japanese and 20 English originals. ChoCo uses romanized metadata.
+- [Hindi Chords](https://github.com/offxronit121/hindi-chords/tree/bd0d1ca0ca6c79fa2ae79208c57ef6d6442a76ee), offxronit121, MIT per the project README. Adapt and redistribute with notice. Only ordered chord events from selected guitar excerpts are retained, with manually supplied singer and title aliases. Partial versions support alignment without negative match checks or model training.
+- Excluded [rubato Bollywood](https://github.com/helloparthshah/rubato), helloparthshah, because permissions for the underlying guitar sheets are unclear. Excluded [idol-songs-jp](https://huggingface.co/datasets/imprt/idol-songs-jp), imprt, because its custom use restrictions do not establish general redistribution rights for this use.
+
+After extracting Billboard, run `npm run fetch:progressions` to fetch the additional pinned releases into the ignored raw directory. Then run the build and evaluation commands from the README.
+
+### Other sources reviewed
+
+- [U-FRET](https://www.ufret.jp/kiyaku.php), U-FRET service terms, articles 10 and 12. The published terms reserve content rights and do not establish a licence for redistribution of a bulk chord catalog. Excluded pending permission.
+- The [Chordonomicon benchmark repository](https://github.com/spyroskantarelis/chordonomicon) lists Apache 2.0. The separate published data release above carries a noncommercial restriction and supplies IDs in place of readable song and artist names.

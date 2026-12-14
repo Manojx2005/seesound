@@ -126,6 +126,7 @@ describe('song chord checks', () => {
     expect(next).toMatchObject({ ...chord(2), basis: 'song', matched: 6 });
     expect(predictNext(transposed, key, { songSequence: sequence })).toMatchObject({ root: 2, basis: 'song' });
     expect(alignSong(axis, encode(axis) + '-')).toBeNull();
+    expect(alignSong([...axis, ...axis], encode([...axis, chord(2)]))).toMatchObject({ root: 2, basis: 'song' });
     expect(alignSong(axis, encode([...axis, chord(1), ...axis, chord(2)]))).toBeNull();
     expect(alignSong(axis, encode([...axis, chord(1), ...axis]))).toBeNull();
   });

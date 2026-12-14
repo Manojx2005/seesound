@@ -20,7 +20,8 @@
     "eval:rhythm": "node scripts/eval-rhythm.js",
     "eval:emotion": "node scripts/eval-emotion.js",
     "build:progressions": "node scripts/build-progressions.js",
-    "eval:progressions": "node scripts/eval-progressions.js"
+    "eval:progressions": "node scripts/eval-progressions.js",
+    "fetch:progressions": "node scripts/fetch-progressions.js"
   },
   "license": "UNLICENSED",
   "type": "module",
@@ -36,6 +37,8 @@
     "@testing-library/react": "^16.3.3",
     "@vitejs/plugin-react": "^6.3.1",
     "@vitest/coverage-v8": "^5.1.2",
+    "adm-zip": "^0.6.1",
+    "csv-parse": "^7.0.3",
     "jsdom": "^31.0.1",
     "vite": "^8.4.1",
     "vitest": "^5.1.2"

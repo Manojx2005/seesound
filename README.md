@@ -84,9 +84,11 @@ To evaluate local Ballroom or GTZAN-Rhythm files, use `npm run eval:rhythm -- --
 
 ### Chord progression data
 
-The Practice tab uses CC0 McGill Billboard v2.0 annotations for live next-chord suggestions, song examples for recurring four-chord loops, and aligned chords for recognised songs in the catalog. SeeSound checks recognised titles and artists on the device. Chord disagreement is advisory and does not affect confirmation timing. The audio-file chart continues to use the analysed file’s chords when its chart is ready.
+Practice uses **2,260 distinct song entries** for chord lookup, including 734 McGill Billboard songs, 909 POP909 songs, 499 Brazilian MPB compositions, 100 RWC-Pop recordings and 18 Hindi guitar excerpts. RWC includes 80 Japanese-language originals with mostly romanized credits. Hindi excerpts support English and Devanagari spellings and only supply suggestions where recent chords align. MPB lookup uses composer credits. Recognition still depends on the selected recognition service or local library.
 
-The browser data covers 734 distinct songs. To regenerate it, download and extract the official annotations using the [source and licence notes](data/progressions/SOURCES.md), then run `npm run build:progressions`. Run `npm run eval:progressions` to reproduce the song-level holdout. On 73 held-out songs, next-chord top-1 / top-3 accuracy was **30.55% / 60.73%** for theory, **52.28% / 73.75%** for corpus, and **73.88% / 87.93%** combined. Repeats plus theory scored **72.49% / 85.16%**. The evaluation uses annotated chord changes. [Evaluation report](eval/progressions/2026-12-14/report.md)
+Download Billboard following the [source notes](data/progressions/SOURCES.md), run `npm run fetch:progressions` for the other releases, then `npm run build:progressions`. The [distributed credits](public/progression-credits.txt) accompany the app. The generated data is about 179 kB gzipped, including a lazy song catalog.
+
+Run `npm run eval:progressions` to reproduce the [evaluation](eval/progressions/2026-12-14/report.md). Over 223 held-out songs, top-1 / top-3 accuracy was 31.99% / 63.31% for theory, 47.62% / 75.96% for corpus and 62.65% / 84.19% combined. Repeats plus theory scored 60.96% / 79.92%. These figures use annotated changes and estimated keys where necessary.
 
 ### Song identification setup (optional)
 

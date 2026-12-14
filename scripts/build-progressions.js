@@ -1,13 +1,14 @@
 import { writeFile } from 'node:fs/promises';
 import { gzipSync } from 'node:zlib';
-import { buildLoops, buildModel, readSongs } from './progressions/dataset.js';
+import { buildLoops, buildModel } from './progressions/dataset.js';
+import { catalogEntries, readCatalog } from './progressions/international.js';
 
 const folder = process.argv[2] ?? 'data/progressions/raw/McGill-Billboard';
 try {
-  const songs = await readSongs(folder);
+  const songs = await readCatalog(folder);
   const files = {
     patterns: { model: buildModel(songs), loops: buildLoops(songs) },
-    songs: Object.fromEntries(songs.map(({ id, sequence }) => [id, sequence]).sort(([a], [b]) => a.localeCompare(b))),
+    songs: catalogEntries(songs),
   };
   for (const [name, data] of Object.entries(files)) {
     const json = JSON.stringify(data) + '\n';

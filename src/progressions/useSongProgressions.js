@@ -4,7 +4,7 @@ import { checkSongChords, normalizedSongId } from './alignment.js';
 const loadCatalog = () => import('./songs.json').then((module) => module.default);
 
 function songCheck(hit, sequence, changes) {
-  const chordCheck = sequence ? checkSongChords(changes, sequence) : null;
+  const chordCheck = typeof sequence === 'string' ? checkSongChords(changes, sequence) : null;
   return chordCheck ? { ...hit, chordCheck } : hit;
 }
 
@@ -31,7 +31,7 @@ export function useSongProgressions(match, candidate, changes, load = loadCatalo
   const checkedMatch = useMemo(() => songCheck(match, sequence, changes), [match, sequence, changes]);
   const checkedCandidate = useMemo(() => songCheck(candidate, candidateSequence, changes), [candidate, candidateSequence, changes]);
   return {
-    match: checkedMatch, candidate: checkedCandidate, songSequence: sequence,
+    match: checkedMatch, candidate: checkedCandidate, songSequence: sequence?.excerpt ?? sequence,
     progressionError: Boolean(lookup && failedId === lookup && !catalog),
   };
 }

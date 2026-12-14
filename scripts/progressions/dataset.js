@@ -15,7 +15,7 @@ function pitchClass(note) {
   return wrapPitch(PITCHES[match[1]] + (match[2] === '#' ? 1 : match[2] === 'b' ? -1 : 0));
 }
 
-function triad(symbol) {
+export function triad(symbol) {
   const match = /^([A-G][#b]?):([a-z0-9]+)?(?:\(([^)]*)\))?(?:\/.+)?$/i.exec(symbol);
   if (!match || match[3]?.match(/\*3|\*b3/)) return UNKNOWN;
   const [, note, quality = ''] = match;

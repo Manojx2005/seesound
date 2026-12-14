@@ -62,7 +62,9 @@ export function checkSongChords(changes, sequence) {
 }
 
 export function alignSong(changes, sequence) {
-  const { length, matched, next } = alignments(changes, sequence, MIN_PREDICT);
+  // Leave room for a follower even when the reference is only a short excerpt.
+  const recent = changes.slice(-Math.max(MIN_PREDICT, sequence.length - 1));
+  const { length, matched, next } = alignments(recent, sequence, MIN_PREDICT);
   const confidence = matched / length;
   const prediction = next.length === 1 ? decodeChord(next[0]) : null;
   if (!prediction || confidence < MIN_PREDICTION) return null;

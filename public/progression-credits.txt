@@ -1,0 +1,39 @@
+SeeSound chord data credits
+
+McGill Billboard v2.0, Burgoyne, Wild and Fujinaga (2011), CC0.
+https://ddmal.ca/research/The_McGill_Billboard_Project_%28Chord_Analysis_Dataset%29/
+
+The following datasets are licensed under Creative Commons Attribution 4.0.
+https://creativecommons.org/licenses/by/4.0/
+- MPB Corpus, C. de L. Almada, H. T. de Carvalho and F. D. Martins (2026).
+  https://github.com/ProjetoMPB/mpb-corpus
+- ChoCo (de Berardinis et al., 2023), RWC-Pop partition, chord annotations by Taemin Cho.
+  https://github.com/smashub/choco/tree/main/partitions/rwc-pop/choco
+
+SeeSound reduces annotations to triad changes, estimates missing keys and derives
+transition counts, loop examples and title/artist lookup entries.
+
+POP909 (Wang et al., ISMIR 2020), https://github.com/music-x-lab/POP909-Dataset
+Hindi Chords (selected chord excerpts), https://github.com/offxronit121/hindi-chords
+Copyright (c) offxronit121, Hindi Chords contributors
+MIT License
+
+Copyright (c) 2020 Music X Lab
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

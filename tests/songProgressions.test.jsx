@@ -57,3 +57,11 @@ describe('recognition progressions', () => {
     expect(screen.getByText('曲のコード譜を読み込めませんでした。')).toBeTruthy();
   });
 });
+
+it('uses Hindi excerpts for suggestions without treating other sections as mismatches', async () => {
+  const hit = { song: { title: 'Tum Hi Ho', artist: 'Arijit Singh' } };
+  const { result } = renderHook(() => useSongProgressions(hit, hit, changes));
+  await waitFor(() => expect(result.current.songSequence).toMatch(/^TKAO/));
+  expect(result.current.candidate.chordCheck).toBeUndefined();
+  expect(result.current.match.chordCheck).toBeUndefined();
+});
