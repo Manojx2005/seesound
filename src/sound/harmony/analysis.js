@@ -11,6 +11,29 @@ const plain = (_, fn) => fn();
 // outvote the notes just played. Tuned on the harmony evaluation (RT60 1.5 s maj/min 0.777 → 0.790, clean unchanged).
 const REVERB_SUBTRACT = .25;
 const REVERB_DECAY = .85; // per 100 ms analysis step
+const BASS_ANCHOR_MIDI = 54; // below F#3 (~185 Hz) = true bass register; above = upper arpeggio strings
+const CHORD_INTERVALS = new Set([0, 3, 4, 7]);
+
+const HELD_BASS_DECAY = .965; // per 100 ms step: a bass struck once a bar still anchors the end of a ~1.3 s bar
+const HELD_BASS_MIN = .42;
+
+const fadeBass = (held) => ({ ...held, confidence: held.confidence * HELD_BASS_DECAY });
+
+/**
+ * The bass note to anchor the chord on. A new note in the bass register replaces it, unless it is a higher chord
+ * tone of the held note (the 5th or 3rd picked after the root in an arpeggio), which keeps the root. Notes above
+ * the bass register (upper strings, the melody) never clear it; it fades out over about a bar.
+ */
+export function updateHeldBass(heldBass, bass, hasPeaks) {
+  if (!hasPeaks) return null;
+  const isLive = heldBass && heldBass.confidence >= HELD_BASS_MIN;
+  if (bass && bass.midi < BASS_ANCHOR_MIDI && bass.confidence >= .5) {
+    const isHigherChordTone = isLive && bass.midi > heldBass.midi + .5
+      && CHORD_INTERVALS.has((bass.pc - heldBass.pc + 12) % 12);
+    return isHigherChordTone ? fadeBass(heldBass) : bass;
+  }
+  return isLive ? fadeBass(heldBass) : null;
+}
 
 export function supportedChroma(chroma, notes) {
   if (!notes.length) return chroma;
@@ -38,6 +61,7 @@ export function createHarmonyAnalysis(sampleRate, { keyProfile = DEFAULT_KEY_PRO
   let chordChanges = [];
   let lastChord = null;
   let pendingChord = null;
+  let heldBass = null;
 
   function countChange(chord, time) {
     const id = chord ? chord.root + ':' + chord.quality : null;
@@ -75,9 +99,13 @@ export function createHarmonyAnalysis(sampleRate, { keyProfile = DEFAULT_KEY_PRO
       const raw = supportedChroma(evidence.chroma, notes);
       const observed = raw.map((value, pc) => Math.max(0, value - REVERB_SUBTRACT * lingering[pc]));
       lingering = raw.map((value, pc) => REVERB_DECAY * lingering[pc] + (1 - REVERB_DECAY) * value);
-      // Short memory collects the notes of a strum without holding a chord through silence.
-      chordChroma = peaks.length ? observed.map((value, pc) => .71 * value + .29 * chordChroma[pc]) : observed;
-      windowScores = [...windowScores.slice(-9), chordCandidates(chordChroma, bass, tonality.key)];
+      // Collect fingerpicked arpeggio notes across ~300–400 ms without holding a chord through silence.
+      chordChroma = peaks.length ? observed.map((value, pc) => .58 * value + .42 * chordChroma[pc]) : observed;
+      heldBass = updateHeldBass(heldBass, bass, peaks.length > 0);
+      // A bass that is still sounding is scored as usual; one remembered after it faded anchors harder (chord.js).
+      const isRemembered = !(bass && bass.midi < BASS_ANCHOR_MIDI) && heldBass?.confidence >= HELD_BASS_MIN;
+      const chordBass = isRemembered ? { ...heldBass, isHeld: true } : bass;
+      windowScores = [...windowScores.slice(-6), chordCandidates(chordChroma, chordBass, tonality.key, bass)];
       const result = smoothChord(windowScores);
       return result?.isClear ? result : null;
     });

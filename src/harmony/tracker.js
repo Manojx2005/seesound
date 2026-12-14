@@ -19,7 +19,7 @@ import { energyNearBeat } from '../rhythm/grid.js';
 import { estimateMeter } from '../rhythm/meter.js';
 import { createHarmonyAnalysis } from '../sound/harmony/analysis.js';
 import { chordLabel } from './chords.js';
-import { chromaFromSpectrum, chromaMap, normalizeChroma } from './chroma.js';
+import { PITCH_NAMES, chromaFromSpectrum, chromaMap, normalizeChroma } from './chroma.js';
 import { estimateKey } from './key.js';
 
 export const TRACKER = Object.freeze({
@@ -43,14 +43,28 @@ const MAJOR_OR_MINOR = Object.freeze({
   major: 'major', minor: 'minor', 7: 'major', maj7: 'major', m7: 'minor', dim: 'minor', aug: 'major',
   sus2: 'major', sus4: 'major', 5: 'major',
 });
+const NEUTRAL_QUALITIES = new Set(['5', 'sus2', 'sus4']);
+const MINOR_DEGREES = Object.freeze({ major: new Set([2, 4, 9, 11]), minor: new Set([0, 2, 5]) });
 
-/** The analysis chord in the tracker's shape: { root, quality: 'major'|'minor', score, isClear, label, detail, bass }. */
-export function trackerChord(chord) {
+function resolvedQuality(chord, { prevChord = null, key = null } = {}) {
+  if (NEUTRAL_QUALITIES.has(chord.quality)) {
+    if (prevChord && prevChord.root === chord.root) return prevChord.quality;
+    if (key) {
+      const degree = (chord.root - key.tonic + 12) % 12;
+      return MINOR_DEGREES[key.mode]?.has(degree) ? 'minor' : 'major';
+    }
+  }
+  return MAJOR_OR_MINOR[chord.quality] ?? 'major';
+}
+
+/** The analysis chord in the tracker's shape: { root, quality: 'major'|'minor', kind, score, isClear, label, detail, bass }. */
+export function trackerChord(chord, context = {}) {
   if (!chord) return null;
-  const quality = MAJOR_OR_MINOR[chord.quality] ?? 'major';
+  const quality = resolvedQuality(chord, context);
+  const label = chord.quality === 'dim' ? `${PITCH_NAMES[chord.root]} diminished` : chordLabel({ root: chord.root, quality });
   return {
-    root: chord.root, quality, score: chord.score, isClear: Boolean(chord.isClear),
-    label: chordLabel({ root: chord.root, quality }), detail: chord.symbol ?? null, bass: chord.bass ?? null,
+    root: chord.root, quality, kind: chord.quality, score: chord.score, isClear: Boolean(chord.isClear),
+    label, detail: chord.symbol ?? null, bass: chord.bass ?? null,
   };
 }
 
@@ -192,7 +206,7 @@ export function createHarmonyTracker({ sampleRate, config = TRACKER, measure = (
   function push(chunk) {
     const events = [];
     for (const frame of s.analysis.push(chunk)) {
-      s.chord = trackerChord(frame.chord);
+      s.chord = trackerChord(frame.chord, { prevChord: s.chord, key: s.key });
       events.push({ type: 'chord', time: frame.time, chord: s.chord });
     }
     for (let i = 0; i < chunk.length; i += 1) {

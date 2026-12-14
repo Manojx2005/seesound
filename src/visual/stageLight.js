@@ -29,7 +29,8 @@ export function chordVoicing(chord) {
   if (!chord) return [];
   let octave = chord.root >= 5 ? 4 : 5;
   let previous = -1;
-  return QUALITIES[chord.quality].map((step) => {
+  const steps = chord.kind === 'dim' ? [0, 3, 6] : QUALITIES[chord.quality];
+  return steps.map((step) => {
     const pc = (chord.root + step) % 12;
     if (previous >= 0 && pc < previous) octave += 1;
     previous = pc;

@@ -378,4 +378,10 @@ export const JA = Object.freeze({
   'ar.source.demo': 'デモ',
   'ar.debug.melody': 'メロディ',
   'ar.legendMelody': '光とスモーク：音ごとの色 · 右の光：メロディ · 五線：今と次 · 床の光：拍',
+
+  // Learn tab accuracy & capo
+  'learn.capo': 'カポ',
+  'learn.capoOff': 'なし（実音）',
+  'learn.capoFret': '{fret} フレット',
+  'learn.capoSounding': '実音：{key}',
 });

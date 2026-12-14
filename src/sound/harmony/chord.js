@@ -19,10 +19,16 @@ const TEMPLATES = PITCH_NAMES.flatMap((_, root) => Object.entries(CHORD_QUALITIE
   root, quality: name, pcs: intervals.map((pc) => (pc + root) % 12), norm: Math.sqrt(intervals.length),
 })));
 const EMPTY_CHORD = TEMPLATES.length;
-const TRANSITION_PENALTY = .19;
+const TRANSITION_PENALTY = .16;
 const AUDIBLE_THIRD = .3; // share of the strongest pitch class above which a third counts as played
 const HIDDEN_THIRD_PENALTY = .12;
+const TRUE_BASS_ROOT_BONUS = .19;
+const BASS_OUTSIDE_PENALTY = .08;
 const KEY_SCALES = { major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10] };
+const CHORD_FAMILY = Object.freeze({
+  major: 'major', minor: 'minor', 7: 'major', maj7: 'major', m7: 'minor', dim: 'dim', aug: 'major',
+  sus2: 'neutral', sus4: 'neutral', 5: 'neutral',
+});
 
 export function chordSymbol(chord) {
   if (!chord) return 'N';
@@ -33,15 +39,28 @@ export function chordSymbol(chord) {
   return letter + ':' + CHORD_QUALITIES[name].symbol + (degree ? '/' + scaleDegree : '');
 }
 
-function contextBonus(template, bass, key) {
+function contextBonus(template, bass, key, chroma, peak) {
   let score = 0;
   if (bass?.confidence >= .3) {
-    if (bass.pc === template.root) score += .105 * bass.confidence;
-    else if (template.pcs.includes(bass.pc)) score += .025 * bass.confidence;
+    // A bass note remembered after it faded anchors the chord: in fingerpicking it is struck once a bar, while the
+    // upper strings and the melody can spell a neighbouring chord (B♭ + sung A → Dm, C + A → Am).
+    const isTrueBass = Boolean(bass.isHeld);
+    if (isTrueBass && !template.pcs.includes(bass.pc)) score -= BASS_OUTSIDE_PENALTY * bass.confidence;
+    if (bass.pc === template.root) {
+      score += (isTrueBass ? TRUE_BASS_ROOT_BONUS : .132) * bass.confidence;
+      const hasBassFifth = template.pcs.length === 3 && chroma[(bass.pc + 7) % 12] >= .22 * peak;
+      const hasMajorSixthAbove = chroma[(bass.pc + 8) % 12] >= .30 * peak;
+      if (hasBassFifth && !hasMajorSixthAbove) score += .055 * bass.confidence;
+    } else if (template.quality === 'm7' && (bass.pc - template.root + 12) % 12 === 3) {
+      // A major triad with a melody 6th shares all 4 notes with relative m7/b3; favour the root-position major triad.
+      score -= .07 * bass.confidence;
+    } else if (template.pcs.includes(bass.pc)) {
+      score += .025 * bass.confidence;
+    }
   }
   if (key?.confidence >= .08 && KEY_SCALES[key.mode]) {
     const relative = (template.root - key.tonic + 12) % 12;
-    score += KEY_SCALES[key.mode].includes(relative) ? .014 : 0;
+    score += KEY_SCALES[key.mode].includes(relative) ? .016 : 0;
   }
   return score;
 }
@@ -57,7 +76,7 @@ function hiddenThirdPenalty(template, chroma, peak) {
 }
 
 /** Chord observation scores, with a separate no-chord state. */
-export function chordCandidates(chroma, bass, key = null) {
+export function chordCandidates(chroma, bass, key = null, observedBass = bass) {
   const norm = Math.hypot(...chroma);
   const peak = Math.max(...chroma);
   const active = chroma.filter((value) => value >= .19 * peak && value > 0).length;
@@ -68,10 +87,10 @@ export function chordCandidates(chroma, bass, key = null) {
     const missing = support.filter((value) => value < .15 * peak).length;
     const weakExtension = template.pcs.length === 4 && support[3] < .33 * peak;
     return affinity - .17 * missing - (weakExtension ? .10 : 0) - hiddenThirdPenalty(template, chroma, peak)
-      + contextBonus(template, bass, key);
+      + contextBonus(template, bass, key, chroma, peak);
   });
   const best = Math.max(...states);
-  return { scores: [...states, best < .70 ? .79 : .55], bass };
+  return { scores: [...states, best < .70 ? .79 : .55], bass: observedBass };
 }
 
 function bestState(scores) {
@@ -97,7 +116,15 @@ export function smoothChord(history) {
   const chord = { root, quality: name, bass };
   const score = Math.max(0, Math.min(1, latest[index]));
   const label = PITCH_NAMES[root] + CHORD_QUALITIES[name].label + (bass !== null && bass !== root ? '/' + PITCH_NAMES[bass] : '');
-  const challenger = Math.max(...scores.filter((_, candidate) => candidate !== index));
+  const family = CHORD_FAMILY[name];
+  const challenger = Math.max(...scores.filter((_, candidate) => {
+    if (candidate === index) return false;
+    if (candidate === EMPTY_CHORD) return true;
+    const other = TEMPLATES[candidate];
+    if (other.root !== root) return true;
+    const otherFamily = CHORD_FAMILY[other.quality];
+    return family !== 'neutral' && otherFamily !== 'neutral' && family !== otherFamily;
+  }));
   const margin = scores[index] - challenger;
   return { ...chord, symbol: chordSymbol(chord), label, score, isClear: score >= .67 && margin >= .01 };
 }

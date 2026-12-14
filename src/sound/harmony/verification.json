@@ -2,7 +2,7 @@
   "harmony.chord": {
     "status": "tested",
     "checks": [
-      "Synthetic maj/min WCSR 0.899"
+      "Synthetic maj/min WCSR 0.889"
     ]
   },
   "harmony.key": {
