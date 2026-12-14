@@ -68,3 +68,18 @@ export const hazeFor = (beams) => beams.map((beam, i) => ({
   y: 52 + (i % 2) * 8,
   delay: -i * 1.6,
 }));
+
+/** Right-hand stage beam: takes the live melody note's colour (with label), falling back to the key colour. */
+export function rightBeamFor(melody, musicalKey) {
+  if (melody) {
+    return {
+      color: gelColor(melody.pc, melody.octave),
+      label: melody.letter + melody.accidental,
+      isMelody: true,
+    };
+  }
+  if (musicalKey) {
+    return { color: gelColor(musicalKey.tonic, 4), label: null, isMelody: false };
+  }
+  return null;
+}

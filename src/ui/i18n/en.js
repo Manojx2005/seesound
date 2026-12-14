@@ -370,4 +370,6 @@ export const EN = Object.freeze({
   'ar.debug.no': 'No',
   'ar.source.microphone': 'Microphone',
   'ar.source.demo': 'Demo',
+  'ar.debug.melody': 'Melody',
+  'ar.legendMelody': 'Beams and haze: each note’s colour · right beam: the melody · staff: now and next · floor light: beat',
 });

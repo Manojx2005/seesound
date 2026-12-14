@@ -11,7 +11,7 @@ import { FACING } from './camera.js';
 import { ChordCards } from './ChordCards.jsx';
 import { DebugOverlay } from './DebugOverlay.jsx';
 import { median } from './harmonyRun.js';
-import { isDebug } from './phone.js';
+import { isDebug, isMelodyOff } from './phone.js';
 import { StaffStrip } from './StaffStrip.jsx';
 import { StageLight } from './StageLight.jsx';
 import { StartScreen } from './StartScreen.jsx';
@@ -47,9 +47,11 @@ export default function ArView() {
   const [lightMs, setLightMs] = useState(null);
   const latenciesRef = useRef([]);
   const debug = isDebug();
+  const isMelodyOn = !isMelodyOff();
   const now = isListening ? harmony.changes.at(-1) ?? null : null;
   const next = now ? predictNext(harmony.changes, harmony.key) : null;
   const musicalKey = isListening ? harmony.key : null;
+  const melody = isListening ? listener.melody ?? null : null;
 
   const onPulse = useCallback((beat, paintedAt) => {
     if (!Number.isFinite(beat?.flashAt)) return;
@@ -60,7 +62,7 @@ export default function ArView() {
   return (
     <div className={`ar-root${camera.status === 'on' ? ' has-camera' : ''}`}>
       <video ref={camera.videoRef} className={`ar-video${camera.facing === FACING.front ? ' is-mirrored' : ''}`} playsInline muted autoPlay aria-hidden="true" />
-      {isListening && <StageLight chord={now} musicalKey={musicalKey} beat={harmony.beats.at(-1) ?? null} isFlashOn={isFlashOn} onPulse={debug ? onPulse : null} />}
+      {isListening && <StageLight chord={now} musicalKey={musicalKey} melody={melody} beat={harmony.beats.at(-1) ?? null} isFlashOn={isFlashOn} onPulse={debug ? onPulse : null} />}
       <ArHeader status={arStatusLine(session)} musicalKey={musicalKey} isChartOpen={isChartOpen} onToggleChart={() => setChartOpen((open) => !open)} />
       {isChartOpen && (
         <section className="ar-sheet" aria-label={t('chart.title')}>
@@ -76,8 +78,8 @@ export default function ArView() {
           {camera.errorKey && <p className="ar-error ar-toast" role="alert">{t(camera.errorKey)}</p>}
           <ChordCards now={now} next={next} musicalKey={musicalKey} />
           <StaffStrip now={now} next={next} label={t('ar.staff')} />
-          {debug && <DebugOverlay getStats={listener.getStats} harmony={harmony} lightMs={lightMs} wakeLock={wakeLock} />}
-          <ArControls isFlipDisabled={camera.status === 'starting'} isFlashOn={isFlashOn} isResumeBlocked={Boolean(session.blocked)} wakeLockError={wakeLock.error} onFlip={camera.flip} onFlashChange={setFlash} onResume={resumeFromTap} onStop={end} />
+          {debug && <DebugOverlay getStats={listener.getStats} harmony={harmony} lightMs={lightMs} wakeLock={wakeLock} melody={melody} />}
+          <ArControls isFlipDisabled={camera.status === 'starting'} isFlashOn={isFlashOn} isMelodyOn={isMelodyOn} isResumeBlocked={Boolean(session.blocked)} wakeLockError={wakeLock.error} onFlip={camera.flip} onFlashChange={setFlash} onResume={resumeFromTap} onStop={end} />
         </>
       )}
     </div>

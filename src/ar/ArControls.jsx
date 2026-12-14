@@ -2,12 +2,12 @@ import { t } from '../ui/i18n/index.js';
 
 /** Bottom sheet with the light legend, status notes and AR controls. */
 export function ArControls({
-  isFlipDisabled, isFlashOn, isResumeBlocked = false, wakeLockError = null,
+  isFlipDisabled, isFlashOn, isMelodyOn = false, isResumeBlocked = false, wakeLockError = null,
   onFlip, onFlashChange, onResume, onStop,
 }) {
   return (
     <section className="ar-sheet-bottom">
-      <p className="ar-legend">{t('ar.legend')}</p>
+      <p className="ar-legend">{t(isMelodyOn ? 'ar.legendMelody' : 'ar.legend')}</p>
       {isResumeBlocked && <p className="ar-note" role="status">{t('ar.resumeBlocked')}</p>}
       {wakeLockError && <p className="ar-note">{t('ar.wakeLockFailed')}</p>}
       <nav className="ar-actions" aria-label={t('ar.actions')}>

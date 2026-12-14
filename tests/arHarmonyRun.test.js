@@ -48,7 +48,7 @@ describe('createHarmonyRun', () => {
     expect(st.levelDb).toBeGreaterThan(-60);
 
     run.reset();
-    expect(run.stats()).toEqual({ levelDb: -Infinity, processMs: 0, chunks: 0, leadMs: null });
+    expect(run.stats()).toEqual({ levelDb: -Infinity, processMs: 0, melodyMs: 0, chunks: 0, leadMs: null });
   });
 
   it('reports silence after 1 s of quiet audio and clears it on sound', () => {

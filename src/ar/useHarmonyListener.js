@@ -4,8 +4,9 @@ import { applyHarmonyEvents, initialHarmony } from '../harmony/state.js';
 import { t } from '../ui/i18n/index.js';
 import { renderDemo } from './demoSong.js';
 import { createHarmonyRun } from './harmonyRun.js';
+import { isMelodyOff } from './phone.js';
 
-const EMPTY_STATS = Object.freeze({ levelDb: -Infinity, processMs: 0, chunks: 0, leadMs: null });
+const EMPTY_STATS = Object.freeze({ levelDb: -Infinity, processMs: 0, melodyMs: 0, chunks: 0, leadMs: null });
 const RESUME_TIMEOUT_MS = 800;
 const DEMO_CACHE = new Map();
 
@@ -54,7 +55,7 @@ async function ensureEngine(state, onChunk) {
   }
   const engine = await state.enginePromise;
   state.engine = engine;
-  state.run ??= createHarmonyRun({ sampleRate: engine.sampleRate });
+  state.run ??= createHarmonyRun({ sampleRate: engine.sampleRate, enableMelody: !isMelodyOff() });
   return engine;
 }
 
@@ -66,6 +67,7 @@ async function ensureEngine(state, onChunk) {
 export function useHarmonyListener() {
   const [session, setSession] = useState({ status: 'idle', source: null, error: null });
   const [harmony, setHarmony] = useState(initialHarmony);
+  const [melody, setMelody] = useState(null);
   const live = useRef({
     context: null, engine: null, enginePromise: null, run: null,
     active: false, source: null, pausedSource: null, runId: 0,
@@ -74,8 +76,9 @@ export function useHarmonyListener() {
   const handleChunk = useCallback((chunk, quality) => {
     const state = live.current;
     if (!state.active || !state.run) return;
-    const { events, isSilent } = state.run.push(chunk, quality);
+    const { events, isSilent, melody: next } = state.run.push(chunk, quality);
     if (events.length > 0) setHarmony((prev) => applyHarmonyEvents(prev, events));
+    setMelody((prev) => (prev?.midi === next?.midi ? prev : next));
     const status = isSilent ? 'silent' : 'listening';
     setSession((prev) => (prev.status === status ? prev : { ...prev, status }));
   }, []);
@@ -92,7 +95,10 @@ export function useHarmonyListener() {
       const engine = await ensureEngine(state, handleChunk);
       if (runId !== state.runId) return false;
       state.run.reset();
-      if (!options.keepHarmony) setHarmony(initialHarmony);
+      if (!options.keepHarmony) {
+        setHarmony(initialHarmony);
+        setMelody(null);
+      }
       await connect(engine, runId);
       if (runId !== state.runId) {
         engine.stop();
@@ -173,6 +179,7 @@ export function useHarmonyListener() {
     state.pausedSource = null;
     state.runId += 1;
     state.engine?.stop();
+    setMelody(null);
     setSession((prev) => ({ ...prev, status: 'stopped' }));
   }, []);
 
@@ -190,5 +197,5 @@ export function useHarmonyListener() {
     state.context?.close?.();
   }, []);
 
-  return { session, harmony, startMicrophone, stop, startDemo, pause, resume, getStats };
+  return { session, harmony, melody, startMicrophone, stop, startDemo, pause, resume, getStats };
 }
