@@ -1,0 +1,116 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { createAudioEngine } from '../audio/audioEngine.js';
+import { applyHarmonyEvents, initialHarmony } from '../harmony/state.js';
+import { t } from '../ui/i18n/index.js';
+import { createHarmonyRun } from './harmonyRun.js';
+
+const EMPTY_STATS = Object.freeze({ levelDb: -Infinity, processMs: 0, chunks: 0, leadMs: null });
+
+function audioErrorMessage(error) {
+  if (error?.name === 'NotAllowedError') return t('error.micBlocked');
+  if (error?.name === 'NotSupportedError') return t('ar.audioUnsupported');
+  return t('error.startAudio', { message: error?.message ?? String(error) });
+}
+
+/** Synchronously creates and resumes an AudioContext inside the tap gesture (required on iOS Safari). */
+function unlockAudio(state) {
+  if (!state.context) {
+    const AudioCtx = globalThis.AudioContext ?? globalThis.webkitAudioContext;
+    if (!AudioCtx) throw Object.assign(new Error('no Web Audio'), { name: 'NotSupportedError' });
+    state.context = new AudioCtx();
+  }
+  state.context.resume?.().catch(() => {});
+  return state.context;
+}
+
+async function ensureEngine(state, onChunk) {
+  if (state.engine) return state.engine;
+  if (!state.enginePromise) {
+    state.enginePromise = createAudioEngine({ onChunk, context: state.context }).catch((error) => {
+      state.enginePromise = null;
+      throw error;
+    });
+  }
+  const engine = await state.enginePromise;
+  state.engine = engine;
+  state.run ??= createHarmonyRun({ sampleRate: engine.sampleRate });
+  return engine;
+}
+
+/**
+ * Lightweight audio listener for the AR view: runs only the audio capture worklet and the
+ * harmony tracker (no ML model workers or downloads).
+ * session.status: 'idle' | 'starting' | 'listening' | 'silent' | 'paused' | 'stopped' | 'error'
+ */
+export function useHarmonyListener() {
+  const [session, setSession] = useState({ status: 'idle', source: null, error: null });
+  const [harmony, setHarmony] = useState(initialHarmony);
+  const live = useRef({ context: null, engine: null, enginePromise: null, run: null, active: false, source: null, runId: 0 });
+
+  const handleChunk = useCallback((chunk, quality) => {
+    const state = live.current;
+    if (!state.active || !state.run) return;
+    const { events, isSilent } = state.run.push(chunk, quality);
+    if (events.length > 0) setHarmony((prev) => applyHarmonyEvents(prev, events));
+    const status = isSilent ? 'silent' : 'listening';
+    setSession((prev) => (prev.status === status ? prev : { ...prev, status }));
+  }, []);
+
+  const start = useCallback(async (connect, source, options = {}) => {
+    const state = live.current;
+    const runId = state.runId + 1;
+    state.runId = runId;
+    setSession({ status: 'starting', source, error: null });
+    try {
+      unlockAudio(state);
+      const engine = await ensureEngine(state, handleChunk);
+      if (runId !== state.runId) return false;
+      state.run.reset();
+      if (!options.keepHarmony) setHarmony(initialHarmony);
+      await connect(engine, runId);
+      if (runId !== state.runId) {
+        engine.stop();
+        return false;
+      }
+      state.active = true;
+      state.source = source;
+      setSession({ status: 'listening', source, error: null });
+      return true;
+    } catch (error) {
+      if (runId === state.runId) {
+        state.active = false;
+        setSession({ status: 'error', source, error: audioErrorMessage(error) });
+      }
+      return false;
+    }
+  }, [handleChunk]);
+
+  const startMicrophone = useCallback(() => start((engine) => engine.useMicrophone(null), 'microphone'), [start]);
+  const startDemo = useCallback(async () => false, []);
+  const pause = useCallback(() => {}, []);
+  const resume = useCallback(async () => false, []);
+
+  const stop = useCallback(() => {
+    const state = live.current;
+    state.active = false;
+    state.runId += 1;
+    state.engine?.stop();
+    setSession((prev) => ({ ...prev, status: 'stopped' }));
+  }, []);
+
+  const getStats = useCallback(() => {
+    const state = live.current;
+    const base = state.run ? state.run.stats() : EMPTY_STATS;
+    return { ...base, sampleRate: state.engine?.sampleRate ?? null, contextState: state.context?.state ?? null, source: state.source };
+  }, []);
+
+  useEffect(() => () => {
+    const state = live.current;
+    state.active = false;
+    state.runId += 1;
+    state.engine?.stop();
+    state.context?.close?.();
+  }, []);
+
+  return { session, harmony, startMicrophone, stop, startDemo, pause, resume, getStats };
+}

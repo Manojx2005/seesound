@@ -6,7 +6,7 @@ import { useCamera } from '../src/ar/useCamera.js';
 import { initialHarmony } from '../src/harmony/state.js';
 
 const listener = vi.hoisted(() => ({ current: null }));
-vi.mock('../src/hooks/useGenreListener.js', () => ({ useGenreListener: () => listener.current }));
+vi.mock('../src/ar/useHarmonyListener.js', () => ({ useHarmonyListener: () => listener.current }));
 const { default: ArView } = await import('../src/ar/ArView.jsx');
 
 function fakeStream() {
@@ -21,12 +21,14 @@ function mockCamera(getUserMedia) {
 
 function makeListener(overrides = {}) {
   return {
-    model: { status: 'ready', loaded: 0, total: 0, runtime: 'wasm' },
     session: { status: 'idle', source: null, error: null },
-    display: null,
     harmony: initialHarmony,
     startMicrophone: vi.fn(),
+    startDemo: vi.fn(),
+    pause: vi.fn(),
+    resume: vi.fn(),
     stop: vi.fn(),
+    getStats: vi.fn(() => ({ levelDb: -Infinity, processMs: 0, chunks: 0, leadMs: null })),
     ...overrides,
   };
 }

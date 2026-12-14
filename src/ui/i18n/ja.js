@@ -342,4 +342,10 @@ export const JA = Object.freeze({
   // AR stage light
   'ar.staff': '五線：今のコードと次に来そうなコード',
   'ar.legend': '光とスモーク：音ごとの色 · 五線：今と次 · 床の光：拍',
+
+  // AR on phones (feat/ar-phone)
+  'ar.introStage': 'スマホをステージに向けてください。コードの音がひとつずつ色の光になり、拍に合わせて床が光り、五線に今のコードと次に来そうなコードが表示されます。',
+  'ar.audioUnsupported': 'このブラウザでは音を分析できません（Web Audio 非対応）。最新の Safari か Chrome をお使いください。',
+  'ar.paused': 'ページが隠れている間は一時停止しています',
+  'ar.demoStatus': 'デモ再生中 · C – Am – F – G',
 });

@@ -342,4 +342,10 @@ export const EN = Object.freeze({
   // AR stage light
   'ar.staff': 'Staff: the chord now and the likely next chord',
   'ar.legend': 'Beams and haze: each note’s colour · staff: now and next · floor light: beat',
+
+  // AR on phones (feat/ar-phone)
+  'ar.introStage': 'Point your phone at the stage. Each note of the chord becomes a coloured beam of stage light, the floor pulses on the beat, and a staff shows the chord now and the likely next one.',
+  'ar.audioUnsupported': 'This browser cannot analyse sound (no Web Audio). Use a recent Safari or Chrome.',
+  'ar.paused': 'Paused while the page was hidden',
+  'ar.demoStatus': 'Demo · C – Am – F – G',
 });
