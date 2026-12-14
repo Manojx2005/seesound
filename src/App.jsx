@@ -19,8 +19,11 @@ import { useSongId } from './hooks/useSongId.js';
 import { applySong } from './ui/display.js';
 import { statusLine } from './ui/copy.js';
 import { t, useLang } from './ui/i18n/index.js';
+import { PlayAlong } from './learn/PlayAlong.jsx';
+import { useChordChart } from './learn/useChordChart.js';
+import { ChordBloom } from './visual/ChordLight.jsx';
 
-const TABS = ['listen', 'details', 'songs'];
+const TABS = ['listen', 'learn', 'details', 'songs'];
 const LIVE = new Set(['listening', 'silent']);
 
 function footText(model, display) {
@@ -57,6 +60,7 @@ export default function App() {
   const library = useLibrary();
   const [isFlashOn, setFlash] = useBeatFlashSetting();
   const fileAnalysis = useFileAnalysis(listener.currentFile);
+  const chordChart = useChordChart(listener.currentFile);
   const fileBeats = fileAnalysis.results.beats?.beats;
   const fileBeat = useFileBeat(player, fileBeats, harmony, isListening && isFlashOn);
   const songId = useSongId({
@@ -82,6 +86,7 @@ export default function App() {
 
   const tabs = [
     { id: 'listen', label: t('nav.listen') },
+    { id: 'learn', label: t('nav.learn') },
     { id: 'details', label: t('nav.details') },
     { id: 'songs', label: t('nav.songs'), badge: library.songs.length > 0 ? String(library.songs.length) : null },
   ];
@@ -89,9 +94,10 @@ export default function App() {
   return (
     <>
       <Aura families={display?.aura} />
+      {isListening && isFlashOn && <ChordBloom change={harmony.changes.at(-1) ?? null} />}
       {isListening && isFlashOn && <BeatPulse beat={fileBeats?.length ? fileBeat : harmony.beats.at(-1) ?? null} />}
 
-      <AppHeader tabs={tabs} current={tab} onChange={setTab} labHref={import.meta.env.BASE_URL + 'sound-lab.html'} />
+      <AppHeader tabs={tabs} current={tab} onChange={setTab} labHref={import.meta.env.BASE_URL + 'sound-lab.html'} arHref={import.meta.env.BASE_URL + 'ar.html'} />
 
       <SourceBar model={model} session={session} showStatus={tab !== 'listen'}>
         <Controls
@@ -129,6 +135,8 @@ export default function App() {
           </div>
         </main>
       )}
+
+      {tab === 'learn' && <PlayAlong harmony={harmony} isListening={isListening} chart={chordChart} player={player} />}
 
       {tab === 'details' && (
         <main className="details-view" id="view-details" role="tabpanel" aria-labelledby="tab-details">

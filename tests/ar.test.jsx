@@ -1,0 +1,179 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { FACING, cameraConstraints, cameraErrorKey, cameraSupport, otherFacing } from '../src/ar/camera.js';
+import { useCamera } from '../src/ar/useCamera.js';
+import { initialHarmony } from '../src/harmony/state.js';
+
+const listener = vi.hoisted(() => ({ current: null }));
+vi.mock('../src/hooks/useGenreListener.js', () => ({ useGenreListener: () => listener.current }));
+const { default: ArView } = await import('../src/ar/ArView.jsx');
+
+function fakeStream() {
+  const track = { stop: vi.fn() };
+  return { track, getTracks: () => [track] };
+}
+
+function mockCamera(getUserMedia) {
+  Object.defineProperty(window, 'isSecureContext', { configurable: true, value: true });
+  Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia } });
+}
+
+function makeListener(overrides = {}) {
+  return {
+    model: { status: 'ready', loaded: 0, total: 0, runtime: 'wasm' },
+    session: { status: 'idle', source: null, error: null },
+    display: null,
+    harmony: initialHarmony,
+    startMicrophone: vi.fn(),
+    stop: vi.fn(),
+    ...overrides,
+  };
+}
+
+beforeEach(() => {
+  HTMLMediaElement.prototype.play = vi.fn(() => Promise.resolve());
+  listener.current = makeListener();
+});
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+});
+
+describe('camera helpers', () => {
+  it('asks for the back camera without audio by default', () => {
+    expect(cameraConstraints()).toEqual({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } } });
+    expect(cameraConstraints(FACING.front).video.facingMode).toEqual({ ideal: 'user' });
+  });
+
+  it('flips between the back and front cameras', () => {
+    expect(otherFacing(FACING.back)).toBe(FACING.front);
+    expect(otherFacing(FACING.front)).toBe(FACING.back);
+  });
+
+  it('needs a secure page and the camera API', () => {
+    expect(cameraSupport({ isSecureContext: false })).toBe('insecure');
+    expect(cameraSupport({ isSecureContext: true, navigator: {} })).toBe('unsupported');
+    expect(cameraSupport({ isSecureContext: true, navigator: { mediaDevices: { getUserMedia() {} } } })).toBe('ok');
+    expect(cameraSupport(undefined)).toBe('insecure');
+  });
+
+  it('maps failures to a message the person can act on', () => {
+    expect(cameraErrorKey('insecure')).toBe('ar.insecure');
+    expect(cameraErrorKey('unsupported')).toBe('ar.noCamera');
+    expect(cameraErrorKey({ name: 'NotAllowedError' })).toBe('ar.cameraDenied');
+    expect(cameraErrorKey({ name: 'NotFoundError' })).toBe('ar.noCamera');
+    expect(cameraErrorKey({ name: 'NotReadableError' })).toBe('ar.cameraBusy');
+    expect(cameraErrorKey(new Error('boom'))).toBe('ar.cameraUnknown');
+    expect(cameraErrorKey(null)).toBe('ar.cameraUnknown');
+  });
+});
+
+describe('useCamera', () => {
+  it('opens the back camera, flips to the front one and stops every track', async () => {
+    const streams = [fakeStream(), fakeStream()];
+    const getUserMedia = vi.fn().mockResolvedValueOnce(streams[0]).mockResolvedValueOnce(streams[1]);
+    mockCamera(getUserMedia);
+    const { result, unmount } = renderHook(() => useCamera());
+    result.current.videoRef.current = document.createElement('video');
+
+    await act(() => result.current.start());
+    expect(result.current.status).toBe('on');
+    expect(result.current.videoRef.current.srcObject).toBe(streams[0]);
+
+    await act(() => result.current.flip());
+    expect(getUserMedia.mock.calls[1][0].video.facingMode).toEqual({ ideal: 'user' });
+    expect(streams[0].track.stop).toHaveBeenCalled();
+    expect(result.current.facing).toBe(FACING.front);
+
+    act(() => result.current.stop());
+    expect(result.current.status).toBe('off');
+    expect(streams[1].track.stop).toHaveBeenCalled();
+    unmount();
+  });
+
+  it('reports a blocked camera', async () => {
+    mockCamera(vi.fn().mockRejectedValue(Object.assign(new Error('no'), { name: 'NotAllowedError' })));
+    const { result } = renderHook(() => useCamera());
+    await act(() => result.current.start());
+    expect(result.current).toMatchObject({ status: 'error', errorKey: 'ar.cameraDenied' });
+  });
+
+  it('explains when the page is not secure (plain http on a phone)', async () => {
+    Object.defineProperty(window, 'isSecureContext', { configurable: true, value: false });
+    const { result } = renderHook(() => useCamera());
+    await act(() => result.current.start());
+    expect(result.current.errorKey).toBe('ar.insecure');
+  });
+
+  it('drops a camera that arrives after a newer request', async () => {
+    let resolveFirst;
+    const late = fakeStream();
+    mockCamera(vi.fn().mockImplementationOnce(() => new Promise((resolve) => { resolveFirst = resolve; })).mockResolvedValueOnce(fakeStream()));
+    const { result } = renderHook(() => useCamera());
+    let first;
+    act(() => { first = result.current.start(); });
+    await act(() => result.current.start(FACING.front));
+    await act(async () => { resolveFirst(late); await first; });
+    expect(late.track.stop).toHaveBeenCalled();
+    expect(result.current.facing).toBe(FACING.front);
+  });
+
+  it('stops the camera when the view goes away', async () => {
+    const stream = fakeStream();
+    mockCamera(vi.fn().mockResolvedValue(stream));
+    const { result, unmount } = renderHook(() => useCamera());
+    await act(() => result.current.start());
+    unmount();
+    expect(stream.track.stop).toHaveBeenCalled();
+  });
+});
+
+describe('ArView', () => {
+  it('starts the microphone and the camera from one tap', async () => {
+    mockCamera(vi.fn().mockResolvedValue(fakeStream()));
+    render(<ArView />);
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Start camera and microphone' })));
+    expect(listener.current.startMicrophone).toHaveBeenCalled();
+    expect(document.querySelector('.ar-root').classList.contains('has-camera')).toBe(true);
+  });
+
+  it('shows the colours, key and chord while listening, and stops both sources', () => {
+    const chord = { isClear: true, root: 7, quality: 'major', label: 'G' };
+    const key = { tonic: 0, mode: 'major', label: 'C major' };
+    listener.current = makeListener({
+      session: { status: 'listening', source: 'microphone', error: null },
+      display: { headline: { title: 'Rock', subtitle: 'Indie rock', color: '#ff0000' }, aura: null },
+      harmony: {
+        ...initialHarmony, chord, key, bpm: 120, beats: [{ id: 1, color: '#ff7f00', chord, key, bpm: 120, isChange: true }],
+        changes: [{ id: 1, root: 7, quality: 'major', color: '#ff7f00', time: 0 }],
+      },
+    });
+    render(<ArView />);
+    expect(screen.getByRole('heading', { name: 'Rock' })).toBeTruthy();
+    const chips = document.querySelector('.ar-chips').textContent;
+    expect(chips).toContain('G · V');
+    expect(chips).toContain('C · I?'); // V usually resolves home
+    expect(document.querySelector('.chord-glow').style.getPropertyValue('--chord')).toBe('#ff7f00');
+    expect(document.querySelector('.chord-glow').classList.contains('is-tense')).toBe(true);
+    expect(document.querySelector('.chord-bloom')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Colour chart' }));
+    expect(screen.getByRole('table')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('table')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+    expect(listener.current.stop).toHaveBeenCalled();
+  });
+
+  it('keeps the colours going and says why when the camera fails', async () => {
+    mockCamera(vi.fn().mockRejectedValue(Object.assign(new Error('busy'), { name: 'NotReadableError' })));
+    listener.current = makeListener({ session: { status: 'listening', source: 'microphone', error: null } });
+    render(<ArView />);
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Switch camera' })));
+    expect(screen.getByRole('alert').textContent).toContain('in use by another app');
+    fireEvent.click(screen.getByRole('checkbox'));
+    expect(localStorage.getItem('seesound.beatFlash')).toBe('off');
+  });
+});

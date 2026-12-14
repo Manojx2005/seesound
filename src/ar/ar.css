@@ -1,0 +1,135 @@
+/* AR view: the camera fills the screen; sound colours sit on top in screen blend so the scene stays visible.
+   Fixed-height HUD rows, so changing values never move anything. */
+.ar-body { overflow: hidden; overscroll-behavior: none; }
+.ar-root { position: fixed; inset: 0; isolation: isolate; }
+
+.ar-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity var(--slow) var(--ease);
+}
+.ar-video.is-mirrored { transform: scaleX(-1); }
+.has-camera .ar-video { opacity: 1; }
+
+/* Over a camera image the colour fields add light instead of covering it. */
+.has-camera .aura { mix-blend-mode: screen; opacity: 0.75; }
+
+.ar-top {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top));
+  left: max(12px, env(safe-area-inset-left));
+  right: max(12px, env(safe-area-inset-right));
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  z-index: 2;
+}
+
+.ar-intro {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(420px, calc(100% - 32px));
+  transform: translate(-50%, -50%);
+  padding: 24px;
+  z-index: 2;
+  backdrop-filter: blur(14px);
+}
+.ar-intro-title { margin: 0 0 8px; font: 400 clamp(30px, 8vw, 40px)/1.1 var(--font-serif); }
+.ar-intro p { margin: 0 0 18px; color: var(--mute); }
+.ar-intro .btn { width: 100%; min-height: 48px; font-size: 17px; }
+
+.ar-error { color: #ffb4a8; }
+.ar-toast {
+  position: absolute;
+  top: calc(max(12px, env(safe-area-inset-top)) + 52px);
+  left: 16px;
+  right: 16px;
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: rgba(11, 10, 15, 0.78);
+  z-index: 2;
+}
+
+.ar-hud {
+  position: absolute;
+  left: max(12px, env(safe-area-inset-left));
+  right: max(12px, env(safe-area-inset-right));
+  bottom: calc(max(12px, env(safe-area-inset-bottom)) + 60px);
+  padding: 14px 16px 16px;
+  border-radius: var(--radius-lg);
+  background: linear-gradient(to top, rgba(11, 10, 15, 0.82), rgba(11, 10, 15, 0.55));
+  backdrop-filter: blur(10px);
+  z-index: 2;
+}
+.ar-hud .status { margin: 0 0 4px; font-size: 13px; height: 18px; line-height: 18px; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ar-title {
+  margin: 0;
+  font: 400 clamp(32px, 9vw, 48px)/1.1 var(--font-serif);
+  height: 1.1em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: color var(--slow) var(--ease);
+}
+.ar-sub { margin: 2px 0 12px; height: 21px; font-size: 15px; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.ar-chips { display: grid; gap: 8px; margin-bottom: 12px; }
+.ar-chip {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  font-size: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.ar-chip-label { margin-right: 6px; font-size: 11px; font-weight: 500; color: var(--mute); text-transform: uppercase; letter-spacing: 0.06em; }
+.ar-hud .beat-strip li { height: 18px; }
+
+.ar-actions {
+  position: absolute;
+  left: max(12px, env(safe-area-inset-left));
+  right: max(12px, env(safe-area-inset-right));
+  bottom: max(12px, env(safe-area-inset-bottom));
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  z-index: 2;
+}
+.ar-actions .btn { min-height: 44px; }
+.ar-actions .toggle { font-size: 14px; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8); }
+
+@media (prefers-reduced-motion: reduce) {
+  .ar-video, .ar-title { transition: none; }
+}
+
+.ar-top-tools { display: flex; align-items: center; gap: 8px; }
+.ar-chip.is-guess { border-style: dashed; }
+.ar-chips { grid-template-columns: 1.2fr 1.2fr 0.8fr; }
+
+/* Colour chart sheet: slides over the camera, scrolls on its own. */
+.ar-sheet {
+  position: absolute;
+  top: calc(max(12px, env(safe-area-inset-top)) + 52px);
+  left: max(12px, env(safe-area-inset-left));
+  right: max(12px, env(safe-area-inset-right));
+  bottom: max(12px, env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  z-index: 3;
+  background: rgba(11, 10, 15, 0.9);
+}
+.ar-sheet-close { position: sticky; top: 0; float: right; z-index: 1; }

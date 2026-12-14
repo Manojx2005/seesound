@@ -400,7 +400,7 @@ body {
   opacity: 0;
   animation: beat-flash var(--d, 400ms) cubic-bezier(0.16, 1, 0.3, 1);
 }
-@keyframes beat-flash { from { opacity: 0.16; } to { opacity: 0; } }
+@keyframes beat-flash { from { opacity: var(--peak, 0.16); } to { opacity: 0; } }
 .harmony { margin-top: 22px; }
 .harmony-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0 0 12px; }
 .fact dt { color: var(--mute); font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; }

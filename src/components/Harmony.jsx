@@ -7,6 +7,8 @@ import { keyLabel } from '../ui/i18n/terms.js';
 const MAX_FLASH_MS = 400; // a flash fades within this, or within 80 % of a beat at fast tempos
 const FLASH_KEY = 'seesound.beatFlash';
 const LATE_FLASH_MS = 120; // a beat that is due more than this long ago is skipped rather than flashed late
+// A beat where the chord changes flashes at full strength; the others stay softer, so changes stand out.
+const FLASH_PEAK = Object.freeze({ change: 0.22, beat: 0.1 });
 
 const flashMs = (bpm) => Math.round(Math.min(MAX_FLASH_MS, bpm ? (0.8 * 60000) / bpm : MAX_FLASH_MS));
 const readFlash = () => { try { return localStorage.getItem(FLASH_KEY) !== 'off'; } catch { return true; } };
@@ -40,7 +42,7 @@ export function BeatPulse({ beat }) {
   }, [beat]);
   // Once shown, a flash stays mounted until the next one replaces it, so its fade always runs to the end.
   if (!beat?.color || !shown?.color) return null;
-  return <div key={shown.id} className="beat-pulse" style={{ '--c': shown.color, '--d': `${flashMs(shown.bpm)}ms` }} aria-hidden="true" />;
+  return <div key={shown.id} className="beat-pulse" style={{ '--c': shown.color, '--d': `${flashMs(shown.bpm)}ms`, '--peak': shown.isChange ? FLASH_PEAK.change : FLASH_PEAK.beat }} aria-hidden="true" />;
 }
 
 function Fact({ label, value, color = null }) {
@@ -59,7 +61,7 @@ function Fact({ label, value, color = null }) {
  * Always BEAT_HISTORY slots, newest on the right. Slots are keyed by position, so a new beat
  * changes colours instead of moving elements; only the newest cell animates in.
  */
-function BeatStrip({ beats }) {
+export function BeatStrip({ beats }) {
   const slots = [...new Array(Math.max(0, BEAT_HISTORY - beats.length)).fill(null), ...beats.slice(-BEAT_HISTORY)];
   return (
     <ol className="beat-strip" aria-label={t('harmony.beatStrip')}>

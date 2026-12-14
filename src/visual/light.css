@@ -1,0 +1,39 @@
+/* Harmony light: outer glow = key (home), inner glow = chord; tension (0–1) tightens and brightens the inner one. */
+.chord-glow {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  box-shadow:
+    inset 0 0 16vmin 1vmin var(--key),
+    inset 0 0 calc(5vmin + 7vmin * var(--tension)) calc(0.4vmin + 1.6vmin * var(--tension)) var(--chord);
+  opacity: calc(0.5 + 0.45 * var(--tension));
+  transition: box-shadow 700ms var(--ease), opacity 700ms var(--ease);
+}
+/* The dominant wants to resolve: it shimmers until it does. */
+.chord-glow.is-tense { animation: glow-shimmer 900ms ease-in-out infinite alternate; }
+@keyframes glow-shimmer { to { opacity: 1; } }
+
+.chord-bloom {
+  position: fixed;
+  left: 50%;
+  top: 45%;
+  width: 130vmax;
+  height: 130vmax;
+  margin: -65vmax 0 0 -65vmax;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(circle, transparent 36%, var(--c) 45%, transparent 55%);
+  mix-blend-mode: screen;
+  opacity: 0;
+  animation: chord-bloom 1200ms var(--ease);
+}
+@keyframes chord-bloom {
+  from { opacity: 0.6; transform: scale(0.08); }
+  to { opacity: 0; transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chord-glow { transition: none; }
+  .chord-glow.is-tense { animation: none; }
+  .chord-bloom { display: none; }
+}

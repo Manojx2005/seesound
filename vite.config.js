@@ -9,6 +9,8 @@ import { fileAnalysisPlugin } from './server/fileAnalysisPlugin.js';
 
 // Cross-origin isolation lets the model run on several CPU threads (SharedArrayBuffer).
 // "credentialless" keeps Google Fonts, album art and the model downloads working.
+export const TUNNEL_PORT = 5173;
+
 const ISOLATION_HEADERS = {
   'Cross-Origin-Opener-Policy': 'same-origin',
   'Cross-Origin-Embedder-Policy': 'credentialless',
@@ -20,13 +22,20 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
   const localPython = process.platform === 'win32' ? ['Scripts', 'python.exe'] : ['bin', 'python'];
   const analysisPython = join(homedir(), '.seesound-analysis', ...localPython);
+  // `npm run dev:phone` (mode "tunnel") is reached through a public Cloudflare quick tunnel, which gives the phone
+  // the HTTPS page it needs for the microphone and camera. The checklist API writes to disk, so it stays off there.
+  const isTunnel = mode === 'tunnel';
   return {
-    plugins: [react(), checklistPlugin(),
+    plugins: [react(), ...(isTunnel ? [] : [checklistPlugin()]),
       identifyPlugin({ shazamKey: env.SHAZAM_RAPIDAPI_KEY ?? '', audiotagKey: env.AUDIOTAG_API_KEY ?? '', acoustidKey: env.ACOUSTID_CLIENT_KEY ?? '' }),
       fileAnalysisPlugin({ python: env.SEESOUND_ANALYSIS_PYTHON ?? (existsSync(analysisPython) ? analysisPython : '') })],
-    server: { headers: ISOLATION_HEADERS },
+    server: {
+      headers: ISOLATION_HEADERS,
+      // The tunnel serves https on port 443 under *.trycloudflare.com; hot reload has to reconnect that way too.
+      ...(isTunnel ? { port: TUNNEL_PORT, strictPort: true, allowedHosts: ['.trycloudflare.com'], hmr: { clientPort: 443 } } : {}),
+    },
     preview: { headers: ISOLATION_HEADERS },
-    build: { rollupOptions: { input: ['index.html', 'sound-lab.html'] } },
+    build: { rollupOptions: { input: ['index.html', 'sound-lab.html', 'ar.html'] } },
     worker: { format: 'es' },
     optimizeDeps: { exclude: ['@huggingface/transformers', 'onnxruntime-web/wasm'] },
     test: {
@@ -35,7 +44,7 @@ export default defineConfig(({ mode }) => {
       setupFiles: ['tests/setup.js'],
       coverage: {
         provider: 'v8',
-        include: ['server/**', 'scripts/lib/**', 'src/genre/**', 'src/ui/**', 'src/song/**', 'src/components/**', 'src/audio/resample.js', 'src/audio/ringBuffer.js', 'src/sound/**', 'src/sound-lab/**'],
+        include: ['server/**', 'scripts/lib/**', 'src/genre/**', 'src/ui/**', 'src/song/**', 'src/components/**', 'src/audio/resample.js', 'src/audio/ringBuffer.js', 'src/sound/**', 'src/sound-lab/**', 'src/ar/**', 'src/learn/**', 'src/visual/**'],
         thresholds: { lines: 80, functions: 80, branches: 80 },
       },
     },

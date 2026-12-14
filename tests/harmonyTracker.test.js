@@ -112,7 +112,7 @@ describe('applyHarmonyEvents', () => {
       { type: 'beat', time: 1.2, key, bpm: 120, chord },
     ]);
     expect(state).toMatchObject({ key, bpm: 120, chord, count: 1 });
-    expect(state.beats).toEqual([{ id: 1, time: 1.2, chord, key, bpm: 120, color: harmonyColor(9, 'minor') }]);
+    expect(state.beats).toEqual([{ id: 1, time: 1.2, chord, key, bpm: 120, color: harmonyColor(9, 'minor'), isChange: false }]);
   });
 
   test('keeps only the last beats and never mutates the previous state', () => {

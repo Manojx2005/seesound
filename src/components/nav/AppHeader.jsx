@@ -44,7 +44,7 @@ export function TabBar({ tabs, current, onChange }) {
   );
 }
 
-export function AppHeader({ tabs, current, onChange, labHref }) {
+export function AppHeader({ tabs, current, onChange, labHref, arHref = null }) {
   useLang();
   return (
     <header className="top">
@@ -54,6 +54,7 @@ export function AppHeader({ tabs, current, onChange, labHref }) {
       </div>
       <TabBar tabs={tabs} current={current} onChange={onChange} />
       <div className="top-tools">
+        {arHref && <a className="btn ghost small lab-link" href={arHref}>{t('nav.ar')} <span aria-hidden="true">↗</span></a>}
         <a className="btn ghost small lab-link" href={labHref}>{t('nav.lab')} <span aria-hidden="true">↗</span></a>
         <LangSwitch />
       </div>

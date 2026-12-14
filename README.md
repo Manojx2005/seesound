@@ -60,6 +60,7 @@ The first launch downloads the models: about 51 MB on a computer with WebGPU, or
 | Command | What it does |
 |---|---|
 | `npm run dev` | Start the dev server with hot reload |
+| `npm run dev:phone` | Start the dev server behind a Cloudflare quick tunnel and print https links for a phone (app and AR camera) |
 | `npm run build` | Make a production build in `dist/` |
 | `npm run preview` | Serve the production build |
 | `npm test` | Run the unit and component tests (Vitest) |
@@ -98,6 +99,16 @@ cp .env.example .env.local        # Windows: copy .env.example .env.local
 The keys are read only by the dev server (`server/identifyPlugin.js` adds them to requests sent to Shazam, AudioTag and AcoustID), so they never reach the browser or git. `GET /api/identify` tells the page which service is active and what clip to record (length and sample rate), never the key. AudioTag doesn't allow browser calls anyway (it sends no CORS headers); the server route uploads the clip and polls for the result.
 
 > **Windows PowerShell:** if `npm` says scripts are disabled, use `npm.cmd` (for example `npm.cmd run dev`).
+
+### Testing on a phone (including the AR camera)
+
+Phones only allow the microphone and camera on an https page, so `npm run dev:phone` puts the dev server behind a free [Cloudflare quick tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/do-more-with-tunnels/trycloudflare/).
+
+1. Install cloudflared once: `winget install --id Cloudflare.cloudflared` (macOS: `brew install cloudflared`).
+2. Run `npm run dev:phone`. It prints two `https://….trycloudflare.com` links: the app, and `/ar.html` for the AR camera.
+3. Open the AR link on the phone, tap **Start camera and microphone** and allow both. Point the back camera at the stage: the frame glows in the chord colour, each beat flashes, and genre colours drift over the image.
+
+The link is public and changes every run; anyone who has it can open the page, and online song identification would use your API keys. The checklist API is switched off in this mode. If cloudflared says `status 429`, Cloudflare is rate-limiting quick tunnels from your network: wait a few minutes or try another network. Hot reload goes through the tunnel, so `localhost:5173` on the computer loses hot reload while it runs.
 
 ## How it works
 
