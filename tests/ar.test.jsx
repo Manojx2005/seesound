@@ -138,25 +138,26 @@ describe('ArView', () => {
     expect(document.querySelector('.ar-root').classList.contains('has-camera')).toBe(true);
   });
 
-  it('shows the colours, key and chord while listening, and stops both sources', () => {
+  it('lights each chord note as a beam, shows now and next, and stops both sources', () => {
     const chord = { isClear: true, root: 7, quality: 'major', label: 'G' };
     const key = { tonic: 0, mode: 'major', label: 'C major' };
     listener.current = makeListener({
       session: { status: 'listening', source: 'microphone', error: null },
-      display: { headline: { title: 'Rock', subtitle: 'Indie rock', color: '#ff0000' }, aura: null },
       harmony: {
         ...initialHarmony, chord, key, bpm: 120, beats: [{ id: 1, color: '#ff7f00', chord, key, bpm: 120, isChange: true }],
         changes: [{ id: 1, root: 7, quality: 'major', color: '#ff7f00', time: 0 }],
       },
     });
     render(<ArView />);
-    expect(screen.getByRole('heading', { name: 'Rock' })).toBeTruthy();
-    const chips = document.querySelector('.ar-chips').textContent;
-    expect(chips).toContain('G · V');
-    expect(chips).toContain('C · I?'); // V usually resolves home
-    expect(document.querySelector('.chord-glow').style.getPropertyValue('--chord')).toBe('#ff7f00');
-    expect(document.querySelector('.chord-glow').classList.contains('is-tense')).toBe(true);
-    expect(document.querySelector('.chord-bloom')).toBeTruthy();
+    expect(document.querySelectorAll('.stage-beams polygon')).toHaveLength(4); // G, B, D and the key's beam
+    expect([...document.querySelectorAll('.stage-lamps li')].map((li) => li.textContent)).toEqual(['G', 'B', 'D']);
+    expect(document.querySelectorAll('.stage-haze')).toHaveLength(3);
+    const cards = document.querySelector('.ar-cards').textContent;
+    expect(cards).toContain('G');
+    expect(cards).toContain('V · tension, leads home (dominant)');
+    expect(cards).toContain('C?'); // V usually resolves home
+    expect([...document.querySelectorAll('.staff-label')].map((l) => l.textContent)).toEqual(['G', 'C?']);
+    expect(screen.getByRole('status').textContent).toContain('C major');
 
     fireEvent.click(screen.getByRole('button', { name: 'Colour chart' }));
     expect(screen.getByRole('table')).toBeTruthy();
@@ -167,12 +168,29 @@ describe('ArView', () => {
     expect(listener.current.stop).toHaveBeenCalled();
   });
 
+  it('pulses the floor on the beat, brighter on a chord change, and can switch it off', async () => {
+    vi.useFakeTimers();
+    const chord = { isClear: true, root: 0, quality: 'major', label: 'C' };
+    listener.current = makeListener({
+      session: { status: 'listening', source: 'microphone', error: null },
+      harmony: { ...initialHarmony, chord, beats: [{ id: 3, chord, isChange: true, flashAt: performance.now() + 50 }], changes: [{ id: 1, root: 0, quality: 'major' }] },
+    });
+    render(<ArView />);
+    expect(document.querySelector('.stage-floor')).toBeNull();
+    await act(async () => { vi.advanceTimersByTime(60); });
+    expect(document.querySelector('.stage-floor').style.getPropertyValue('--peak')).toBe('0.95');
+    fireEvent.click(screen.getByRole('checkbox'));
+    expect(document.querySelector('.stage-floor')).toBeNull();
+    vi.useRealTimers();
+  });
+
   it('keeps the colours going and says why when the camera fails', async () => {
     mockCamera(vi.fn().mockRejectedValue(Object.assign(new Error('busy'), { name: 'NotReadableError' })));
     listener.current = makeListener({ session: { status: 'listening', source: 'microphone', error: null } });
     render(<ArView />);
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Switch camera' })));
     expect(screen.getByRole('alert').textContent).toContain('in use by another app');
+    expect(document.querySelector('.stage-light')).toBeTruthy();
     fireEvent.click(screen.getByRole('checkbox'));
     expect(localStorage.getItem('seesound.beatFlash')).toBe('off');
   });

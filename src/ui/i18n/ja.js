@@ -338,4 +338,8 @@ export const JA = Object.freeze({
   'progressions.count': '{degrees} · {count} 曲で使われています',
   'progressions.mismatch': '聴き取ったコードがこの曲と一致しません。',
   'progressions.error': '曲のコード譜を読み込めませんでした。',
+
+  // AR stage light
+  'ar.staff': '五線：今のコードと次に来そうなコード',
+  'ar.legend': '光とスモーク：音ごとの色 · 五線：今と次 · 床の光：拍',
 });

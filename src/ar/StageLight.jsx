@@ -1,0 +1,63 @@
+import { useEffect, useState } from 'react';
+import { beamsFor, gelColor, hazeFor } from '../visual/stageLight.js';
+
+const FLOOR_PEAK = Object.freeze({ change: 0.95, beat: 0.55 }); // a chord change lights the floor brighter
+
+/**
+ * The chord's notes as coloured stage light over the camera: one beam per note (named at its lamp),
+ * a key-coloured beam on the right, fog in the beams' colours, and a warm floor pool on every beat.
+ * @param {{ chord: object|null, musicalKey: object|null, beat: object|null, isFlashOn?: boolean }} props
+ */
+export function StageLight({ chord, musicalKey, beat, isFlashOn = true }) {
+  const beams = beamsFor(chord);
+  const haze = hazeFor(beams);
+  const keyColor = musicalKey ? gelColor(musicalKey.tonic, 4) : null;
+  return (
+    <div className="stage-light" aria-hidden="true">
+      <svg className="stage-beams" viewBox="0 0 100 100" preserveAspectRatio="none">
+        <defs>
+          {beams.map((beam, i) => (
+            <linearGradient key={beam.name} id={`beam-${i}`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor={beam.color} stopOpacity={beam.opacity} />
+              <stop offset="0.8" stopColor={beam.color} stopOpacity="0.06" />
+              <stop offset="1" stopColor={beam.color} stopOpacity="0" />
+            </linearGradient>
+          ))}
+          {keyColor && (
+            <linearGradient id="beam-key" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor={keyColor} stopOpacity="0.5" />
+              <stop offset="0.8" stopColor={keyColor} stopOpacity="0.05" />
+              <stop offset="1" stopColor={keyColor} stopOpacity="0" />
+            </linearGradient>
+          )}
+        </defs>
+        {beams.map((beam, i) => (
+          <g key={beam.name} className="stage-beam" style={{ animationDelay: `${-i * 1.7}s` }}>
+            <polygon points={beam.points} fill={`url(#beam-${i})`} />
+          </g>
+        ))}
+        {keyColor && <g className="stage-beam" style={{ animationDelay: '-2.5s' }}><polygon points="86,4 66,86 96,86" fill="url(#beam-key)" /></g>}
+      </svg>
+      {haze.map((cloud, i) => (
+        <span key={i} className="stage-haze" style={{ '--c': cloud.color, left: `${cloud.x}%`, top: `${cloud.y}%`, animationDelay: `${cloud.delay}s` }} />
+      ))}
+      <ol className="stage-lamps">
+        {beams.map((beam) => <li key={beam.name} style={{ left: `${beam.lamp}%`, color: beam.color }}>{beam.letter + beam.accidental}</li>)}
+      </ol>
+      {isFlashOn && <FloorPulse beat={beat} />}
+    </div>
+  );
+}
+
+/** A warm pool of light on the stage floor, restarted on every beat. Keyed by beat, so each one replays. */
+function FloorPulse({ beat }) {
+  const [shown, setShown] = useState(null);
+  useEffect(() => {
+    if (!beat) return undefined;
+    const delay = Number.isFinite(beat.flashAt) ? Math.max(0, beat.flashAt - performance.now()) : 0;
+    const timer = setTimeout(() => setShown(beat), delay);
+    return () => clearTimeout(timer);
+  }, [beat]);
+  if (!shown) return null;
+  return <span key={shown.id} className="stage-floor" style={{ '--peak': shown.isChange ? FLOOR_PEAK.change : FLOOR_PEAK.beat }} />;
+}

@@ -338,4 +338,8 @@ export const EN = Object.freeze({
   'progressions.count': '{degrees} · found in {count} songs',
   'progressions.mismatch': 'The chords don’t match this song.',
   'progressions.error': 'The song’s chord chart could not be loaded.',
+
+  // AR stage light
+  'ar.staff': 'Staff: the chord now and the likely next chord',
+  'ar.legend': 'Beams and haze: each note’s colour · staff: now and next · floor light: beat',
 });
