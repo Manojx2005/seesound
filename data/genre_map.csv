@@ -12,3 +12,7 @@ GTZAN,rock,Rock music,rock
 FMA-small,Electronic,Electronic music,electronic
 FMA-small,Ambient Electronic,Ambient music,ambient
 FMA-small,Ambient,Ambient music,ambient
+FMA-small,New Age,New-age music,ambient
+FMA-medium,Ambient,Ambient music,ambient
+FMA-large,Gospel,Gospel music,vocal
+FMA-medium,Choral Music,Vocal music,vocal

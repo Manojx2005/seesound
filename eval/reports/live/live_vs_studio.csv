@@ -1,0 +1,15 @@
+condition,true_family,family_name,live_n,live_top1,live_top3,studio_n,studio_top1,studio_top3
+live,electronic,Electronic,1,1.000,1.000,10,0.700,1.000
+live,folk,Country & Folk,1,0.000,0.000,10,0.600,0.800
+live,jazz,Jazz & Blues,1,1.000,1.000,10,0.900,1.000
+live,pop,Pop,2,0.500,0.500,10,0.200,1.000
+live,rock,Rock,2,1.000,1.000,10,0.800,0.900
+live,urban,Hip hop & R&B,2,0.500,1.000,10,0.800,1.000
+live,world,World,1,0.000,0.000,10,0.500,0.700
+phone-sim,electronic,Electronic,1,1.000,1.000,10,0.700,1.000
+phone-sim,folk,Country & Folk,1,0.000,0.000,10,0.600,0.800
+phone-sim,jazz,Jazz & Blues,1,1.000,1.000,10,0.900,1.000
+phone-sim,pop,Pop,2,0.000,0.500,10,0.200,1.000
+phone-sim,rock,Rock,2,1.000,1.000,10,0.800,0.900
+phone-sim,urban,Hip hop & R&B,2,0.500,1.000,10,0.800,1.000
+phone-sim,world,World,1,0.000,1.000,10,0.500,0.700

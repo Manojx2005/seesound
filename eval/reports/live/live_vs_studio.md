@@ -1,0 +1,3 @@
+- Studio set, same 7 families: top-1 64%, top-3 91% (70 clips, median top family score 0.158, 13% under the 0.05 'unclear' line).
+- live: top-1 60%, top-3 70% (10 clips, median top family score 0.057, 50% under the 0.05 'unclear' line, median crowd score 0.17, 0 under the 0.3 Music threshold).
+- phone-sim: top-1 50%, top-3 80% (10 clips, median top family score 0.022, 70% under the 0.05 'unclear' line, median crowd score 0.14, 0 under the 0.3 Music threshold).
