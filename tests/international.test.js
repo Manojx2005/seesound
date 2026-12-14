@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { parseMpb, parsePop, parseRwc, parseHindi, catalogEntries } from '../scripts/progressions/international.js';
+import { parseMpb, parsePop, parseChoco, parseHindi, catalogEntries } from '../scripts/progressions/international.js';
 import { normalizedSongId } from '../src/progressions/alignment.js';
 import songs from '../src/progressions/songs.json' with { type: 'json' };
 
@@ -17,7 +17,7 @@ it('reads quoted Portuguese titles and marks altered fifths as boundaries', () =
 
 it('preserves Japanese performer aliases and rejects missing annotations', () => {
   const track = { file_metadata: { title: 'Eien no replica' }, sandbox: { performers: ['Kazuo Nishi'] }, annotations: [] };
-  expect(() => parseRwc(track)).toThrow(/chord/i);
+  expect(() => parseChoco(track)).toThrow(/chord/i);
   expect(catalogEntries([{ id: 'a|b', sequence: 'AO', aliases: ['別名|歌手'] }])).toMatchObject({ '別名|歌手': 'AO' });
 });
 
@@ -41,7 +41,7 @@ it('reads the pinned POP909 inline sheet format and validates its columns', asyn
 
 it('derives an RWC key from durations and looks up original performer spellings', () => {
   const data = ['C:maj','F:maj','G:7','C:maj'].map((value) => ({ value, duration: 2 }));
-  const song = parseRwc({ file_metadata: { title: 'Eien no replica' }, sandbox: { performers: ['Kazuo Nishi'] },
+  const song = parseChoco({ file_metadata: { title: 'Eien no replica' }, sandbox: { performers: ['Kazuo Nishi'] },
     annotations: [{ namespace: 'chord', data }] });
   expect(song.sequence).toBe('AKOA');
   expect(song.aliases).toContain('永遠のレプリカ|西一男');
@@ -59,7 +59,32 @@ it('skips unsupported excerpts and retains complete data over colliding aliases'
 it('keeps RWC sequences without estimating a key from silence', () => {
   const track = { file_metadata: { title: 'Unknown' }, sandbox: { performers: ['Artist'] },
     annotations: [{ namespace: 'chord', data: [{ value: 'N', duration: 2 }] }] };
-  expect(parseRwc(track)).toMatchObject({ sequence: '', sections: [] });
+  expect(parseChoco(track)).toMatchObject({ sequence: '', sections: [] });
   const song = parsePop('夜', '歌手', '0 1 N\n1 2 C:maj\n2 3 B:dim\n3 4 G:7', '0 4 C:maj');
   expect(song.sections[0].degrees).toBe('A-O');
+});
+
+it('reads bare major roots and inversions in ChoCo charts', () => {
+  const data = ['C','F/3','G:7','C','A:min'].map((value) => ({ value, duration: 2 }));
+  const song = parseChoco({ file_metadata: { title: 'Test' }, sandbox: { performers: ['Band'] },
+    annotations: [{ namespace: 'chord', data }] });
+  expect(song.sequence).toBe('AKOAT');
+});
+
+it('uses only the chart IDs present in the pinned ChoCo release', async () => {
+  const { filenames } = await import('../scripts/progressions/choco.js');
+  const files = filenames('isophonics');
+  expect(new Set(files).size).toBe(225);
+  expect(files).not.toContain('isophonics_199.jams');
+  expect(files.at(-1)).toBe('isophonics_292.jams');
+});
+
+it('handles missing beat numbers without changing strings or accepting other invalid JSON', async () => {
+  const { parseJams } = await import('../scripts/progressions/international.js');
+  expect(parseJams('{\n  "value": NaN,\n  "title": "NaN"\n}')).toEqual({ value: null, title: 'NaN' });
+  expect(() => parseJams('{"time": NaN}')).toThrow();
+});
+
+it.each(['here comes the sun|the beatles', 'nothing else matters|metallica', 'killing me|robbie williams'])('ships the ChoCo chart for %s', (id) => {
+  expect(songs[id]).toMatch(/[A-X]{5}/);
 });

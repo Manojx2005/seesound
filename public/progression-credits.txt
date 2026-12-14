@@ -7,8 +7,8 @@ The following datasets are licensed under Creative Commons Attribution 4.0.
 https://creativecommons.org/licenses/by/4.0/
 - MPB Corpus, C. de L. Almada, H. T. de Carvalho and F. D. Martins (2026).
   https://github.com/ProjetoMPB/mpb-corpus
-- ChoCo (de Berardinis et al., 2023), RWC-Pop partition, chord annotations by Taemin Cho.
-  https://github.com/smashub/choco/tree/main/partitions/rwc-pop/choco
+- ChoCo (de Berardinis et al., 2023), RWC-Pop and USpop2002 (Taemin Cho), Isophonics (C4DM) and Robbie Williams partitions.
+  https://github.com/smashub/choco/tree/main/partitions
 
 SeeSound reduces annotations to triad changes, estimates missing keys and derives
 transition counts, loop examples and title/artist lookup entries.

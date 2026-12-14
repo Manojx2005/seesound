@@ -30,3 +30,11 @@ After extracting Billboard, run `npm run fetch:progressions` to fetch the additi
 
 - [U-FRET](https://www.ufret.jp/kiyaku.php), U-FRET service terms, articles 10 and 12. The published terms reserve content rights and do not establish a licence for redistribution of a bulk chord catalog. Excluded pending permission.
 - The [Chordonomicon benchmark repository](https://github.com/spyroskantarelis/chordonomicon) lists Apache 2.0. The separate published data release above carries a noncommercial restriction and supplies IDs in place of readable song and artist names.
+
+### Additional ChoCo partitions
+
+The [pinned ChoCo distribution](https://github.com/smashub/choco/tree/5fe168fd55be5c84512abcfbc4e6f1b1f8f0092a/partitions) explicitly releases the following JAMS annotations under [CC BY 4.0](https://github.com/smashub/choco/blob/5fe168fd55be5c84512abcfbc4e6f1b1f8f0092a/LICENSE.md). SeeSound adapts them into triads, song lookups, loop examples and transition statistics with attribution. Citation for each partition is de Berardinis et al., [ChoCo](https://doi.org/10.1038/s41597-023-02410-w), 2023.
+
+- [Isophonics via ChoCo](https://github.com/smashub/choco/tree/main/partitions/isophonics/choco), C4DM. The separate original release above is excluded.
+- [USpop2002 via ChoCo](https://github.com/smashub/choco/tree/main/partitions/uspop2002/choco), Taemin Cho.
+- [Robbie Williams via ChoCo](https://github.com/smashub/choco/tree/main/partitions/robbie-williams/choco), Robbie Williams chord annotations.

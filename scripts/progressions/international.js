@@ -5,6 +5,7 @@ import { parse } from 'csv-parse/sync';
 import { estimateKey } from '../../src/harmony/key.js';
 import { normalizedSongId } from '../../src/progressions/alignment.js';
 import { decodeChord, encodeChord, UNKNOWN } from '../../src/progressions/degrees.js';
+import { filenames, partitions } from './choco.js';
 import { readSongs, triad } from './dataset.js';
 
 const csv = (text) => parse(text, { columns: true, skip_empty_lines: true });
@@ -92,14 +93,14 @@ const JAPANESE = {
   Doukoku: ['慟哭', '西一男'],
 };
 
-export function parseRwc(track) {
+export function parseChoco(track, source = 'rwc-pop') {
   const { title } = track.file_metadata;
   const artist = track.sandbox.performers.join(' & ');
   const annotation = track.annotations.find(({ namespace }) => namespace === 'chord');
   if (!annotation) throw new Error(`Missing chord data for ${title}`);
   const profile = Array(12).fill(0);
   const tokens = annotation.data.map(({ value, duration }) => {
-    const token = triad(value);
+    const token = triad(value.replace(/^([A-G][#b]?)(?=\/|$)/, '$1:maj'));
     const chord = decodeChord(token);
     if (chord) {
       for (const interval of [0, chord.quality === 'minor' ? 3 : 4, 7]) profile[(chord.root + interval) % 12] += duration;
@@ -109,7 +110,7 @@ export function parseRwc(track) {
   const key = estimateKey(profile);
   const song = songFromEvents(title, artist, tokens.map((token) => ({ token, ...key })));
   if (!key) song.sections = [];
-  if (JAPANESE[title]) song.aliases = [identity(...JAPANESE[title])];
+  if (source === 'rwc-pop' && JAPANESE[title]) song.aliases = [identity(...JAPANESE[title])];
   return song;
 }
 
@@ -158,16 +159,23 @@ export function catalogEntries(songs) {
   return Object.fromEntries([...entries].sort(([a], [b]) => a.localeCompare(b, 'en')));
 }
 
+export function parseJams(text) {
+  // Two Isophonics beat tracks encode missing beat numbers as bare NaN.
+  return JSON.parse(text.replace(/^(\s*"value":\s*)NaN(?=,?\s*$)/gm, '$1null'));
+}
+
 export async function readCatalog(folder) {
   const raw = (file) => readFile(join(folder, '..', file), 'utf8');
   const groups = {
     Billboard: await readSongs(folder),
     POP909: readPop(join(folder, '..', 'POP909.zip')),
     MPB: parseMpb(await raw('harmony.csv'), await raw('corpora.csv')),
-    RWC: await Promise.all(Array.from({ length: 100 }, async (_, i) =>
-      parseRwc(JSON.parse(await raw(`rwc-pop/rwc-pop_${i}.jams`))))),
     Hindi: parseHindi(await raw('songDatabase.ts')),
   };
+  for (const source of Object.keys(partitions)) {
+    groups[source] = await Promise.all(filenames(source).map(async (file) =>
+      parseChoco(parseJams(await raw(join(source, file))), source)));
+  }
   const songs = new Map();
   for (const [source, tracks] of Object.entries(groups)) {
     const before = songs.size;
