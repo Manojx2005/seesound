@@ -1,1 +1,14 @@
 source,source_genre,true_genre,true_family
+GTZAN,blues,Blues,jazz
+GTZAN,classical,Classical music,classical
+GTZAN,country,Country,folk
+GTZAN,disco,Disco,urban
+GTZAN,hiphop,Hip hop music,urban
+GTZAN,jazz,Jazz,jazz
+GTZAN,metal,Heavy metal,rock
+GTZAN,pop,Pop music,pop
+GTZAN,reggae,Reggae,world
+GTZAN,rock,Rock music,rock
+FMA-small,Electronic,Electronic music,electronic
+FMA-small,Ambient Electronic,Ambient music,ambient
+FMA-small,Ambient,Ambient music,ambient
