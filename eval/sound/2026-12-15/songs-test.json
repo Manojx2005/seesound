@@ -1,0 +1,175 @@
+{
+  "date": "2026-12-15",
+  "corpus": "ChoCo chord charts",
+  "rate": 48000,
+  "defaultProfile": "krumhansl-schmuckler",
+  "results": [
+    {
+      "id": "clean",
+      "label": "Clean",
+      "metrics": {
+        "majmin": 0.6857273919175811,
+        "sevenths": 0.6266496624836231,
+        "vocabulary": 0.625821358530595,
+        "inversion": 0.5005573242632888,
+        "shown": 0.8710334054024005,
+        "shownAccuracy": 0.7184814665534872,
+        "bass": null,
+        "interval": null,
+        "consonance": null,
+        "tension": null,
+        "changeRate": null,
+        "keyProfiles": {
+          "krumhansl-schmuckler": {
+            "key": null,
+            "mode": null
+          },
+          "temperley": {
+            "key": null,
+            "mode": null
+          },
+          "albrecht-shanahan": {
+            "key": null,
+            "mode": null
+          }
+        }
+      }
+    },
+    {
+      "id": "reverb-0.8",
+      "label": "Room (RT60 0.8 s)",
+      "metrics": {
+        "majmin": 0.6764618116290119,
+        "sevenths": 0.6043285896416583,
+        "vocabulary": 0.6004143338934279,
+        "inversion": 0.466277046385108,
+        "shown": 0.8937527748328429,
+        "shownAccuracy": 0.6717901759865557,
+        "bass": null,
+        "interval": null,
+        "consonance": null,
+        "tension": null,
+        "changeRate": null,
+        "keyProfiles": {
+          "krumhansl-schmuckler": {
+            "key": null,
+            "mode": null
+          },
+          "temperley": {
+            "key": null,
+            "mode": null
+          },
+          "albrecht-shanahan": {
+            "key": null,
+            "mode": null
+          }
+        }
+      }
+    },
+    {
+      "id": "crowd-10",
+      "label": "Crowd 10 dB SNR",
+      "metrics": {
+        "majmin": 0.6857821811142416,
+        "sevenths": 0.6273784312643452,
+        "vocabulary": 0.626205347004323,
+        "inversion": 0.49144252940961,
+        "shown": 0.87527315285433,
+        "shownAccuracy": 0.7154399114861701,
+        "bass": null,
+        "interval": null,
+        "consonance": null,
+        "tension": null,
+        "changeRate": null,
+        "keyProfiles": {
+          "krumhansl-schmuckler": {
+            "key": null,
+            "mode": null
+          },
+          "temperley": {
+            "key": null,
+            "mode": null
+          },
+          "albrecht-shanahan": {
+            "key": null,
+            "mode": null
+          }
+        }
+      }
+    },
+    {
+      "id": "phone",
+      "label": "Phone mic",
+      "metrics": {
+        "majmin": 0.7198635759447262,
+        "sevenths": 0.6572609056844353,
+        "vocabulary": 0.6559785089498741,
+        "inversion": 0.5301322251496053,
+        "shown": 0.916894878849475,
+        "shownAccuracy": 0.7154348051032848,
+        "bass": null,
+        "interval": null,
+        "consonance": null,
+        "tension": null,
+        "changeRate": null,
+        "keyProfiles": {
+          "krumhansl-schmuckler": {
+            "key": null,
+            "mode": null
+          },
+          "temperley": {
+            "key": null,
+            "mode": null
+          },
+          "albrecht-shanahan": {
+            "key": null,
+            "mode": null
+          }
+        }
+      }
+    },
+    {
+      "id": "cheap-phone",
+      "label": "Cheap phone mic",
+      "metrics": {
+        "majmin": 0.755036440907974,
+        "sevenths": 0.6778376657853203,
+        "vocabulary": 0.6701000374054373,
+        "inversion": 0.4359248826771383,
+        "shown": 0.953899630682294,
+        "shownAccuracy": 0.702484848354681,
+        "bass": null,
+        "interval": null,
+        "consonance": null,
+        "tension": null,
+        "changeRate": null,
+        "keyProfiles": {
+          "krumhansl-schmuckler": {
+            "key": null,
+            "mode": null
+          },
+          "temperley": {
+            "key": null,
+            "mode": null
+          },
+          "albrecht-shanahan": {
+            "key": null,
+            "mode": null
+          }
+        }
+      }
+    }
+  ],
+  "microsecondsPerHop": {
+    "harmony spectrum": 68.90273388069777,
+    "harmony chroma": 1.3841379798156352,
+    "pitch.bass": 0.23026612339446678,
+    "harmony.key": 1.4148671790549512,
+    "harmony.chord": 75.60458134928538,
+    "harmony.changeRate": 0.5481492987257953,
+    "harmony.intervals": 2.5701312747279523,
+    "harmony.consonance": 0.7940400595366153,
+    "harmony.tension": 3.623869924761561,
+    "harmony total": 177.6379018904927
+  }
+}

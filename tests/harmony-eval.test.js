@@ -24,7 +24,7 @@ it('passes the generated chord, tension, interval and change-rate accuracy targe
 it('preserves timing and cause information for degraded chord spans', () => {
   const clips = harmonyCases(48000, (id) => id === 'inversion-maj7-1');
   const report = runHarmonyEval({ clips, conditions: [CLEAN, ...DEGRADATIONS] });
-  expect(report.results).toHaveLength(11);
+  expect(report.results).toHaveLength(12);
   const [{ chordSegments }] = report.results[0].details;
   expect(chordSegments.some(({ cause, start, end }) => cause === 'Chord unavailable' && end > start)).toBe(true);
   expect(chordSegments.some(({ observed, expected }) => observed === expected && expected === 'C:maj7/3')).toBe(true);

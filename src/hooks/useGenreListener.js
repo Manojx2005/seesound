@@ -8,6 +8,7 @@ import { smoothScores, summarize, toMusicFrame } from '../genre/scoring.js';
 import { applyHarmonyEvents, initialHarmony } from '../harmony/state.js';
 import { createHarmonyTracker } from '../harmony/tracker.js';
 import { summarizeMaest } from '../maest/styles.js';
+import { initialInstruments, shownInstruments, updateInstruments } from '../sound/instruments.js';
 import styleEmbeddings from '../style/styleEmbeddings.json';
 import { japaneseSummary, loadStyleVectors, scoreStyles } from '../style/styles.js';
 import { auraFamilies, fuseJapanese, genreRows, headlineCandidate } from '../ui/display.js';
@@ -36,7 +37,7 @@ const ORDER_MARGIN = 0.04; // list rows swap only when one beats the other by 4 
 function newRunState() {
   return {
     fast: null, fastAt: 0, style: null, styleAt: 0, deep: null, deepAt: 0,
-    summary: null, japan: null, deepSummary: null,
+    summary: null, japan: null, deepSummary: null, instruments: initialInstruments, hasInstruments: false,
     headline: null, rowOrder: [], isJapanese: false, isBoosted: false, silentTicks: 0, gainDb: 0, ms: null, deepMs: null,
   };
 }
@@ -94,6 +95,7 @@ export function useGenreListener(onChunk) {
       ms: run.ms,
       deepMs: run.deepMs,
       hasDeep: Boolean(run.deepSummary),
+      instruments: run.hasInstruments ? shownInstruments(run.instruments) : null,
     });
   }, []);
 
@@ -128,6 +130,10 @@ export function useGenreListener(onChunk) {
         state.fastBusy = Boolean(data.hasStyle);
         if (!state.active) return;
         state.run.summary = summarize(smoothInto('fast', data.scores, TAU.fast));
+        if (data.heads) {
+          state.run.instruments = updateInstruments(state.run.instruments, data.heads, performance.now());
+          state.run.hasInstruments = true;
+        }
         if (state.lensJob?.id === data.id && state.lensJob.run === state.run) {
           state.run.lensModel = {
             heads: data.heads,

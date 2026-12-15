@@ -25,7 +25,7 @@ it('runs the synthetic suite in Vitest with all metric families and each degrada
   expect(report.hops).toBeGreaterThan(1000);
   expect(report.costs['lens total']).toBeGreaterThan(0);
   expect(report.rows.find(({ id }) => id === 'level.loudnessMomentary').cpuMicros).toBeGreaterThan(0);
-  expect(Object.values(degraded.details)).toHaveLength(11);
+  expect(Object.values(degraded.details)).toHaveLength(12);
   expect(report.rows.find(({ id }) => id === 'rhythm.onsetRate').results.clean).toBeLessThanOrEqual(0.1);
   expect(report.rows.find(({ id }) => id === 'pitch.classes[12]').results.clean).toBe(1);
   expect(report.rows.find(({ id }) => id === 'harmony.chord').results.clean).toBe(1);

@@ -1,4 +1,5 @@
 import { PITCH_NAMES } from '../../harmony/chroma.js';
+import { changeCost, DEFAULT_CHORD_MODEL, qualityBonus } from './prior.js';
 
 const quality = (label, symbol, intervals) => Object.freeze({ label, symbol, intervals: Object.freeze(intervals) });
 
@@ -19,7 +20,24 @@ const TEMPLATES = PITCH_NAMES.flatMap((_, root) => Object.entries(CHORD_QUALITIE
   root, quality: name, pcs: intervals.map((pc) => (pc + root) % 12), norm: Math.sqrt(intervals.length),
 })));
 const EMPTY_CHORD = TEMPLATES.length;
-const TRANSITION_PENALTY = .16;
+const TRANSITION_PENALTY = .16; // into or out of "no chord"
+
+const costCache = new WeakMap();
+/** costs[to * n + from]: the learned cost of each chord change (src/sound/harmony/prior.js), uniform for no-chord. */
+function changeCosts(model) {
+  let costs = costCache.get(model);
+  if (costs) return costs;
+  const n = TEMPLATES.length + 1;
+  costs = new Float64Array(n * n);
+  for (let to = 0; to < n; to += 1) {
+    for (let from = 0; from < n; from += 1) {
+      if (to === from) continue;
+      costs[to * n + from] = to === EMPTY_CHORD || from === EMPTY_CHORD ? TRANSITION_PENALTY : changeCost(TEMPLATES[from], TEMPLATES[to], model);
+    }
+  }
+  costCache.set(model, costs);
+  return costs;
+}
 const AUDIBLE_THIRD = .3; // share of the strongest pitch class above which a third counts as played
 const HIDDEN_THIRD_PENALTY = .12;
 const TRUE_BASS_ROOT_BONUS = .19;
@@ -76,7 +94,7 @@ function hiddenThirdPenalty(template, chroma, peak) {
 }
 
 /** Chord observation scores, with a separate no-chord state. */
-export function chordCandidates(chroma, bass, key = null, observedBass = bass) {
+export function chordCandidates(chroma, bass, key = null, observedBass = bass, model = DEFAULT_CHORD_MODEL) {
   const norm = Math.hypot(...chroma);
   const peak = Math.max(...chroma);
   const active = chroma.filter((value) => value >= .19 * peak && value > 0).length;
@@ -87,7 +105,7 @@ export function chordCandidates(chroma, bass, key = null, observedBass = bass) {
     const missing = support.filter((value) => value < .15 * peak).length;
     const weakExtension = template.pcs.length === 4 && support[3] < .33 * peak;
     return affinity - .17 * missing - (weakExtension ? .10 : 0) - hiddenThirdPenalty(template, chroma, peak)
-      + contextBonus(template, bass, key, chroma, peak);
+      + contextBonus(template, bass, key, chroma, peak) + qualityBonus(template.quality, model);
   });
   const best = Math.max(...states);
   return { scores: [...states, best < .70 ? .79 : .55], bass: observedBass };
@@ -97,13 +115,23 @@ function bestState(scores) {
   return scores.reduce((best, value, i) => value > scores[best] ? i : best, 0);
 }
 
-/** Last state of a fixed-window Viterbi pass with a uniform cost for changing state. */
-export function smoothChord(history) {
+/** Last state of a fixed-window Viterbi pass; changing chord costs what real songs say about that change. */
+export function smoothChord(history, model = DEFAULT_CHORD_MODEL) {
   if (!history.length) return null;
+  const costs = changeCosts(model);
+  const n = EMPTY_CHORD + 1;
   let scores = history[0].scores;
   for (const observation of history.slice(1)) {
-    const best = scores[bestState(scores)] - TRANSITION_PENALTY;
-    scores = observation.scores.map((score, i) => score + Math.max(scores[i], best));
+    const previous = scores;
+    scores = observation.scores.map((score, to) => {
+      let best = previous[to];
+      const row = to * n;
+      for (let from = 0; from < n; from += 1) {
+        const value = previous[from] - costs[row + from];
+        if (value > best) best = value;
+      }
+      return score + best;
+    });
   }
   const index = bestState(scores);
   if (index === EMPTY_CHORD) return null;

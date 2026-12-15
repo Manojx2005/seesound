@@ -4,6 +4,7 @@ import { chordCandidates, smoothChord } from './chord.js';
 import { chordTension, harmonyChangeRate, intervalReadings, spectralConsonance } from './features.js';
 import { psychoacousticRoughness } from '../extractors/timbreExtra.js';
 import { DEFAULT_KEY_PROFILE, tonalKey } from './key.js';
+import { DEFAULT_CHORD_MODEL } from './prior.js';
 import { ACTIVE_SIZE, bassEstimate, harmonicPeaks, MIN_SIZE, pitchEvidence, SIZE } from './spectrum.js';
 
 const plain = (_, fn) => fn();
@@ -43,7 +44,7 @@ export function supportedChroma(chroma, notes) {
   return chroma.map((value, pc) => confirmed.has(pc) ? value * 1.12 : value);
 }
 
-export function createHarmonyAnalysis(sampleRate, { keyProfile = DEFAULT_KEY_PROFILE, measure = plain } = {}) {
+export function createHarmonyAnalysis(sampleRate, { keyProfile = DEFAULT_KEY_PROFILE, measure = plain, chordModel = DEFAULT_CHORD_MODEL } = {}) {
   const factor = Math.max(1, Math.round(sampleRate / 12000));
   const rate = sampleRate / factor;
   const hop = Math.round(rate / 10);
@@ -105,8 +106,8 @@ export function createHarmonyAnalysis(sampleRate, { keyProfile = DEFAULT_KEY_PRO
       // A bass that is still sounding is scored as usual; one remembered after it faded anchors harder (chord.js).
       const isRemembered = !(bass && bass.midi < BASS_ANCHOR_MIDI) && heldBass?.confidence >= HELD_BASS_MIN;
       const chordBass = isRemembered ? { ...heldBass, isHeld: true } : bass;
-      windowScores = [...windowScores.slice(-6), chordCandidates(chordChroma, chordBass, tonality.key, bass)];
-      const result = smoothChord(windowScores);
+      windowScores = [...windowScores.slice(-6), chordCandidates(chordChroma, chordBass, tonality.key, bass, chordModel)];
+      const result = smoothChord(windowScores, chordModel);
       return result?.isClear ? result : null;
     });
     const changeRate = measure('harmony.changeRate', () => countChange(chord, time));

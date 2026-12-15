@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { Aura } from './components/Aura.jsx';
 import { Controls } from './components/Controls.jsx';
 import { BeatPulse, HarmonyCard, useBeatFlashSetting } from './components/Harmony.jsx';
+import { InstrumentList } from './components/Instruments.jsx';
 import { JapanCard } from './components/JapanCard.jsx';
 import { LibraryPanel } from './components/LibraryPanel.jsx';
 import { DeepNote, GenreList, Meters } from './components/Scores.jsx';
@@ -124,6 +125,9 @@ export default function App() {
             <section className="panel" aria-label={t('meter.input')}>
               <Meters level={level} gainDb={display?.gainDb ?? 0} isBoosted={display?.isBoosted ?? false} music={display?.music} />
               <HarmonyCard harmony={harmony} isListening={isListening} isFlashOn={isFlashOn} onFlashChange={setFlash} />
+            </section>
+            <section className="panel" aria-label={t('instruments.title')}>
+              <InstrumentList instruments={display?.instruments ?? null} />
             </section>
             <section className="panel" aria-label={display?.hasDeep ? t('genres.titleStyles') : t('genres.title')}>
               <GenreList rows={display?.rows} isDetailed={display?.hasDeep} />

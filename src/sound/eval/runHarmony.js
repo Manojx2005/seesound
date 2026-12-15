@@ -70,8 +70,8 @@ function scoreTension(clip, frames) {
     ? Number(tonic < dominant && dominant < substitute) : 0 };
 }
 
-function scoreClip(clip, samples, measure) {
-  const analysis = createHarmonyAnalysis(RATE, { measure });
+function scoreClip(clip, samples, measure, analysisOptions) {
+  const analysis = createHarmonyAnalysis(RATE, { ...analysisOptions, measure });
   const frames = [];
   const started = performance.now();
   for (let i = 0; i < samples.length; i += 2048) {
@@ -140,7 +140,7 @@ function summarize(clips) {
 }
 
 export function runHarmonyEval({ clips = harmonyCases(RATE), conditions = [CLEAN, ...DEGRADATIONS], date = dateStamp(),
-  corpus = 'generated harmony fixtures' } = {}) {
+  corpus = 'generated harmony fixtures', analysisOptions = {} } = {}) {
   const costs = new Map();
   let totalHops = 0;
   const measure = (id, task) => {
@@ -151,7 +151,7 @@ export function runHarmonyEval({ clips = harmonyCases(RATE), conditions = [CLEAN
   };
   measure.record = (id, elapsed) => costs.set(id, (costs.get(id) ?? 0) + elapsed);
   const results = conditions.map(({ id, label, apply }) => {
-    const details = clips.map((clip) => scoreClip(clip, apply(clip.samples, RATE), measure));
+    const details = clips.map((clip) => scoreClip(clip, apply(clip.samples, RATE), measure, analysisOptions));
     totalHops += details.reduce((sum, clip) => sum + clip.pcmHops, 0);
     return { id, label, metrics: summarize(details),
       details: details.map(({ chords, ...clip }) => ({ ...clip, chordSegments: chordSegments(chords) })) };

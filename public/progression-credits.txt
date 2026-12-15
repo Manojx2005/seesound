@@ -12,6 +12,11 @@ https://creativecommons.org/licenses/by/4.0/
 - ChoCo Wikifonia 4466, Sukiyaki (Hachidai Nakamura and Rokosuke Ei).
   https://github.com/smashub/choco/tree/main/partitions/wikifonia/choco
 
+- ChoCo partitions used only as aggregate chord statistics for the live chord detector:
+  Wikifonia, Band-in-a-Box internet corpus, iReal Pro, Real Book, jazz-corpus, Weimar Jazz Database,
+  Nottingham, Rock Corpus (de Clercq and Temperley), When in Rome and Schubert Winterreise.
+  https://github.com/smashub/choco/tree/main/partitions
+
 SeeSound reduces annotations to triad changes, estimates missing keys and derives
 transition counts, loop examples and title/artist lookup entries.
 
