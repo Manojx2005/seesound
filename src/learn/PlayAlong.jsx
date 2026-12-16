@@ -7,6 +7,8 @@ import { beatsUntil, segmentIndexAt } from './chart.js';
 import { ChordCard } from './ChordCard.jsx';
 import { FileLane, LiveLane, usePlayhead } from './ChordLane.jsx';
 import { ColorChart } from './ColorChart.jsx';
+import { HowToPlay } from './ChordDiagram.jsx';
+import { PracticeBar } from './PracticeBar.jsx';
 import { predictNext } from './predict.js';
 import { LearnLyrics } from './LearnLyrics.jsx';
 import { songPosition } from '../song/schedule.js';
@@ -126,12 +128,17 @@ export function PlayAlong({ harmony, isListening, chart, player, libraryMatch, m
         {shownSegments
           ? <FileLane segments={shownSegments} trackRef={trackRef} currentIndex={moment.index} />
           : <LiveLane changes={shownChanges} next={next} />}
+        {fileChart && <PracticeBar player={player} segments={fileChart.segments} currentIndex={moment.index} />}
         {!stale && <LearnLyrics song={match?.song} fileName={fileName} fallback={lyrics}
           time={player || localChart || follow ? time : null} segments={shownSegments ?? undefined} />}
       </section>
-      <section className="panel">
-        <ColorChart musicalKey={musicalKey} current={now} />
-      </section>
+      <div className="learn-side">
+        <HowToPlay now={now} next={next} musicalKey={musicalKey} />
+        <details className="panel learn-chart-details">
+          <summary>{t('chart.title')}</summary>
+          <ColorChart musicalKey={musicalKey} current={now} showTitle={false} />
+        </details>
+      </div>
     </main>
   );
 }

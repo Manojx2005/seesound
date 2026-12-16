@@ -21,13 +21,13 @@ function Cell({ root, quality, numeral, isCurrent }) {
  * Which colour means which chord: all 24 major and minor chords, roots round the circle of fifths.
  * The current key's chords carry their numeral; the chord playing now is ringed.
  */
-export function ColorChart({ musicalKey = null, current = null }) {
+export function ColorChart({ musicalKey = null, current = null, showTitle = true }) {
   useLang();
   const inKey = new Map(diatonicChords(musicalKey).map((chord) => [chordId(chord), chord.numeral]));
   const currentId = current ? chordId(current) : null;
   return (
-    <section className="color-chart" aria-labelledby="color-chart-title">
-      <h2 className="list-title" id="color-chart-title">{t('chart.title')}</h2>
+    <section className="color-chart" {...(showTitle ? { "aria-labelledby": "color-chart-title" } : { "aria-label": t("chart.title") })}>
+      {showTitle && <h2 className="list-title" id="color-chart-title">{t('chart.title')}</h2>}
       <p className="chart-note">{t('chart.note')}</p>
       <p className="chart-key">{musicalKey ? t('chart.inKey', { key: keyLabel(musicalKey.label) }) : t('chart.noKey')}</p>
       <table className={`chart-table${musicalKey ? ' has-key' : ''}`}>

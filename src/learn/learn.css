@@ -131,3 +131,48 @@
 @media (prefers-reduced-motion: reduce) {
   .chord-card { transition: none; }
 }
+
+/* Right column: how to play the chord, then the colour chart (folded away by default). */
+.learn-side { display: grid; gap: 14px; align-content: start; min-width: 0; }
+.how-to-play-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.how-to-play-head h2 { margin: 0; font-size: 17px; }
+.how-to-play-shapes { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 14px; align-items: end; }
+.how-to-play-next { min-width: 0; opacity: 0.75; }
+.how-to-play-label { margin: 0 0 4px; font-size: 12px; color: var(--mute); text-transform: uppercase; letter-spacing: 0.08em; }
+
+/* Fixed sizes, so changing chords never moves the layout. */
+.chord-shape { margin: 0; display: grid; justify-items: center; gap: 6px; }
+.chord-shape figcaption { font: 600 22px/1.1 var(--font-serif); height: 26px; }
+.chord-shape.is-small figcaption { font-size: 17px; height: 22px; }
+.chord-shape.is-large { min-height: 200px; }
+.chord-shape.is-small { min-height: 140px; }
+.chord-diagram { width: 100%; max-width: 150px; height: auto; color: var(--ink); overflow: visible; }
+.chord-shape.is-small .chord-diagram { max-width: 96px; }
+.chord-diagram.is-piano { max-width: 230px; }
+.chord-shape.is-small .chord-diagram.is-piano { max-width: 140px; }
+.chord-diagram-line { stroke: var(--mute); stroke-width: 1; }
+.chord-diagram-open { fill: none; stroke: var(--ink); stroke-width: 1.5; }
+.chord-diagram-mark, .chord-diagram-fret { fill: var(--mute); font: 600 12px var(--font-sans); }
+.chord-diagram-key { stroke: #0b0a0f; stroke-width: 1; transition: fill 200ms var(--ease); }
+
+.learn-chart-details > summary { cursor: pointer; font-weight: 600; font-size: 15px; list-style-position: inside; }
+.learn-chart-details[open] > summary { margin-bottom: 12px; }
+
+/* Speed and loop for a charted file. */
+.practice-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+.practice-label { font-size: 13px; color: var(--mute); }
+.learn-view .segmented { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
+.learn-view .segmented button {
+  padding: 5px 12px; border: 0; background: transparent; color: var(--mute);
+  font: 500 13px var(--font-sans); cursor: pointer; transition: background var(--fast) var(--ease), color var(--fast) var(--ease);
+}
+.learn-view .segmented button:hover { color: var(--ink); }
+.learn-view .segmented button.is-on { background: rgba(255, 255, 255, 0.14); color: var(--ink); }
+.learn-view .segmented button:focus-visible, .practice-loop:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.practice-loop {
+  margin-left: auto; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--line);
+  background: transparent; color: var(--ink); font: 500 13px var(--font-sans); cursor: pointer;
+}
+.practice-loop.is-on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.practice-loop:disabled { opacity: 0.4; cursor: default; }
+@media (prefers-reduced-motion: reduce) { .chord-diagram-key, .learn-view .segmented button { transition: none; } }
