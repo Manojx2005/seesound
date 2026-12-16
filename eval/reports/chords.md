@@ -170,3 +170,88 @@ for f in <audio dir>/studio/*.wav; do eval/phone_sim.sh "$f" <audio dir>/phone_s
 node eval/chord_eval.mjs data/chord_testset/charts.json <audio dir>/studio <audio dir>/phone_sim --json results.json
 python eval/chord_report.py results.json eval/reports/chords.md
 ```
+
+## Real recordings against chord sheets (2026-12-16)
+
+_27 J-pop studio recordings, each checked against its chord sheet from U-FRET (the most-viewed songs there). The
+sheets have no timings, so `eval/real_chords_batch.mjs` lines the app's file-mode chart up with the sheet like two
+texts and tries all 12 transpositions (capo sheets). Beginner "簡単コード" sheets are left out. The songs and sheets
+stay on the tester's machine, never in git._
+
+| | Before | After whole-file smoothing |
+|---|---|---|
+| **Chord score** (harmonic mean of the two below) | 74.6% | **76.8%** |
+| Time matched: share of shown time on the sheet's chord | 69.1% | 75.8% |
+| Sheet found: share of sheet chords the app showed | 81.7% | 78.9% |
+| Root right, share of shown time | 71.7% | 78.5% |
+
+**What was wrong.** Wrong major/minor accounted for only 2.5% of shown time, and wrong roots for about 5%. The rest
+of the loss was time that matched nothing on the sheet (22.8%): mostly blips of 0.5–2 s, a wrong chord shown
+between two right ones because the live smoother only looks 0.7 s back.
+
+**The change.** A file is known before it plays, so the Learn tab now picks each frame's chord knowing the frames
+after it as well: one Viterbi pass over the whole song (`chordPath`, `src/sound/harmony/chord.js`) with the learned
+chord-change costs ×4 (`OFFLINE.changeScale`, `src/learn/chart.js`). Live listening is unchanged. 22 of the 27 songs
+improved (up to +9.5 points), five fell slightly (worst: クリスマス・イブ −4.4, whose fast passing chords are now
+held a little long). It adds about 0.9 s to the analysis of a 4–5 minute song.
+
+**Tried and rejected.** One chord per beat (Viterbi over beats) scored 34–74%: the beat tracker's grid drifts and
+doubles on these songs, so snapping chords to it cuts them in the wrong places. Raising the minimum chord length
+past 0.35 s removed more real chords than blips.
+
+**Limits of the check.** U-FRET's embedded video is a promo or a guitar lesson, not the song, so the recordings were
+found by search (official audio where there was one); four are uploads by fans. A sheet transposed by one amount for
+the whole song cannot follow a key change in the last chorus, which J-pop often has, so those sections count as
+misses even when the app is right.
+
+| Song | Before | After | Time matched | Sheet found |
+|---|---|---|---|---|
+| 空も飛べるはず / スピッツ | 87.1% | 88.2% | 80.7% | 97.3% |
+| クリスマスソング / back number | 82.3% | 88.1% | 83.9% | 92.6% |
+| ヒロイン / back number | 81.7% | 86.7% | 88.9% | 84.7% |
+| 家族について / カネコアヤノ | 75.0% | 82.6% | 73.4% | 94.6% |
+| マリーゴールド / あいみょん | 84.3% | 82.5% | 75.5% | 91.1% |
+| チェックのワンピース / back number | 79.7% | 82.2% | 80.7% | 83.8% |
+| 高嶺の花子さん / back number | 80.5% | 81.2% | 81.4% | 81.0% |
+| 水平線 / back number | 80.4% | 81.2% | 79.3% | 83.1% |
+| チェリー / スピッツ | 76.6% | 80.9% | 79.7% | 82.0% |
+| 恋人ごっこ / マカロニえんぴつ | 70.7% | 80.2% | 82.8% | 77.7% |
+| 3月9日 / レミオロメン | 76.2% | 80.0% | 78.1% | 81.9% |
+| 君はロックを聴かない / あいみょん | 79.4% | 79.8% | 72.5% | 88.7% |
+| いつか / Saucy Dog | 74.9% | 78.8% | 69.2% | 91.5% |
+| 白い恋人達 / 桑田佳祐 | 80.8% | 78.7% | 82.1% | 75.6% |
+| さよならエレジー / 菅田将暉 | 78.2% | 77.9% | 82.3% | 73.9% |
+| Lemon / 米津玄師 | 76.4% | 76.8% | 78.6% | 75.1% |
+| 歌うたいのバラッド / 斉藤和義 | 73.4% | 75.0% | 74.7% | 75.2% |
+| クリスマス・イブ / 山下達郎 | 79.2% | 74.7% | 77.7% | 71.9% |
+| 風になる / つじあやの | 74.1% | 74.0% | 62.3% | 91.0% |
+| シンデレラボーイ / Saucy Dog | 70.5% | 73.9% | 75.3% | 72.6% |
+| 花束 / back number | 72.4% | 72.9% | 78.0% | 68.5% |
+| 猫 / DISH// | 72.0% | 72.8% | 67.2% | 79.5% |
+| ドライフラワー / 優里 | 71.0% | 71.6% | 66.5% | 77.6% |
+| 小さな恋のうた / MONGOL800 | 65.9% | 70.2% | 68.3% | 72.2% |
+| 丸の内サディスティック / 椎名林檎 | 63.6% | 67.0% | 74.4% | 61.0% |
+| Pretender / Official髭男dism | 61.5% | 62.1% | 67.6% | 57.5% |
+| 結び / Ayumu Imazu | 47.9% | 54.6% | 64.7% | 47.2% |
+
+## Trained chord model (2026-12-16)
+
+The hand-written chord templates are replaced, as the main evidence, by a small trained network
+(`src/sound/harmony/chordModel.js`, `scripts/chord-model/README.md`): the last 1.2 s of a semitone spectrum →
+37 classes (12 roots × major/minor/dim, no chord). It only looks back, so the live tracker (AR lens, Listen) and the
+Learn tab's file charts use the same model. Trained on about 470 recordings with chord labels: Isophonics and
+USPOP2002 (expert, timed) and Japanese pop from U-FRET sheets aligned to the audio. The 27 songs below were never
+trained on. Same check as above (`eval/real_chords_batch.mjs`); "phone" runs every song through `eval/phone_sim.sh`.
+
+| Condition | Rules | Model |
+|---|---|---|
+| Live chord stream (what the AR lens shows) | 74.6% | **87.9%** |
+| Live, phone-mic simulation | 76.0% | **87.6%** |
+| File chart (Learn tab) | 76.8% | **88.1%** |
+| File chart, phone-mic simulation | 75.8% | **87.8%** |
+
+How it grew with training data (file mode): 62 songs 84.4% · 207 songs 86.5% · 322 songs 87.6% · 420 songs 88.1%.
+The gains are slowing; trained listeners agree on chords about 90% of the time, so little headroom is left on this
+check. The score counts which chords are shown in order, not how late: live chords still appear about half a second
+after they start. The template scores keep a 0.3 share (`MODEL_MIX.ruleBlend`): it costs nothing on these songs and
+keeps clean synthetic tones and low-register voicings right (tests/harmonyHeld, tests/learnFingerpicking).

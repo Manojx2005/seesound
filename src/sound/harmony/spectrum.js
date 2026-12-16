@@ -43,10 +43,44 @@ function interpolatedPeak(spectrum, i, binHz) {
   return { hz: (i + offset) * binHz, amplitude: Math.exp(center - .25 * (left - right) * offset) };
 }
 
-export function harmonicPeaks(audio, rate) {
+/** Magnitude spectrum of the latest window (zero-padded to SIZE), shared by the peak finder and the chord model. */
+export function windowSpectrum(audio) {
+  return Math.min(SIZE, audio.length) < MIN_SIZE ? null : zeroPaddedSpectrum(audio);
+}
+
+export const SEMITONE_LOW = 36; // C2: lower notes are closer together than the window can resolve
+export const SEMITONE_BINS = 60; // C2–B6, the range the peak finder reads (53–2500 Hz)
+const SEMITONE_FLOOR = 1e-4;
+
+/**
+ * The chord model's input for one frame: the strongest magnitude within each semitone (tuning in cents), on a log
+ * scale relative to the frame's own maximum (so microphone gain and phone AGC do not matter), plus the frame's
+ * loudness. Returns Float32Array(SEMITONE_BINS + 1), values in [0, 1].
+ */
+export function semitoneSpectrum(spectrum, rate, tuning = 0) {
+  const out = new Float32Array(SEMITONE_BINS + 1);
+  if (!spectrum) return out;
+  const binHz = rate / SIZE;
+  let max = 0;
+  for (let b = 0; b < SEMITONE_BINS; b += 1) {
+    const midi = SEMITONE_LOW + b + tuning / 100;
+    const lo = Math.max(1, Math.ceil((440 * 2 ** ((midi - 0.5 - 69) / 12)) / binHz));
+    const hi = Math.min(spectrum.length - 1, Math.floor((440 * 2 ** ((midi + 0.5 - 69) / 12)) / binHz));
+    let value = 0;
+    for (let k = lo; k <= hi; k += 1) value = Math.max(value, spectrum[k]);
+    out[b] = value;
+    max = Math.max(max, value);
+  }
+  const scale = Math.log(1 / SEMITONE_FLOOR);
+  for (let b = 0; b < SEMITONE_BINS; b += 1) out[b] = max > 0 ? Math.max(0, Math.log(Math.max(SEMITONE_FLOOR, out[b] / max)) / scale + 1) : 0;
+  out[SEMITONE_BINS] = Math.max(0, Math.min(1, (Math.log10(max + 1e-9) + 4) / 4)); // loudness: 1e-4 → 0, 1 → 1
+  return out;
+}
+
+export function harmonicPeaks(audio, rate, spectrumIn = null) {
   const n = Math.min(SIZE, audio.length);
   if (n < MIN_SIZE) return [];
-  const spectrum = zeroPaddedSpectrum(audio);
+  const spectrum = spectrumIn ?? zeroPaddedSpectrum(audio);
   const binHz = rate / SIZE;
   const start = Math.ceil(53 / binHz);
   const end = Math.min(spectrum.length - 2, Math.floor(2500 / binHz));
