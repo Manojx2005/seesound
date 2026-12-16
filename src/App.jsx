@@ -9,6 +9,7 @@ import { DeepNote, GenreList, Meters } from './components/Scores.jsx';
 import { Lyrics, SongCard, SongControls } from './components/SongCard.jsx';
 import { Stage } from './components/Stage.jsx';
 import { SoundInspector } from './components/inspector/SoundInspector.jsx';
+import { SoundSummary } from './components/inspector/SoundSummary.jsx';
 import { FileAnalysis } from './components/inspector/FileAnalysis.jsx';
 import { AppHeader } from './components/nav/AppHeader.jsx';
 import { useHashTab } from './components/nav/useHashTab.js';
@@ -148,6 +149,7 @@ export default function App() {
 
       {tab === 'details' && (
         <main className="details-view" id="view-details" role="tabpanel" aria-labelledby="tab-details">
+          <SoundSummary store={lens.store} />
           {listener.currentFile && <FileAnalysis analysis={fileAnalysis} player={player} />}
           <SoundInspector inline overview startReviewing={false} lens={lens} stopLive={stop} />
         </main>

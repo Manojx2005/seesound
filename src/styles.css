@@ -707,3 +707,18 @@ body {
 .lens-overview .lens-group[data-section="instrument"], .lens-overview .lens-group[data-section="voice"] { grid-column: auto; }
 @media (prefers-reduced-motion: reduce) { .lens-bar > span { transition: none; } }
 
+
+/* Understand: "In plain words" card above the detailed readings. Fixed row heights, so values never shift the page. */
+.plain-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px 16px; flex-wrap: wrap; margin-bottom: 14px; }
+.plain-head h2 { margin: 0; font: 400 clamp(26px, 2.6vw, 34px)/1.1 var(--font-serif); }
+.plain-head p { margin: 0; color: var(--mute); font-size: 14px; }
+.plain-grid { margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 860px) { .plain-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 480px) { .plain-grid { grid-template-columns: minmax(0, 1fr); } }
+.plain-row { min-width: 0; height: 92px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: rgba(11, 10, 15, 0.45); }
+.plain-row dt { font-size: 12px; color: var(--mute); text-transform: uppercase; letter-spacing: 0.08em; }
+.plain-row dd { margin: 6px 0 0; display: grid; gap: 2px; }
+.plain-value { font-size: 20px; font-weight: 600; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.plain-detail { font-size: 13px; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.plain-row dd.is-waiting .plain-value { color: var(--mute); font-weight: 400; }
+.plain-summary { margin-bottom: 18px; }
