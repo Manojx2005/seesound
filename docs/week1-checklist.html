@@ -156,6 +156,27 @@ const TASKS = {
       { id: 'dw6', day: 'Fri', title: 'Open Images to YOLO', desc: 'Write a FiftyOne script that downloads the 12 classes in <code>data/instrument_classes.md</code>, converts them to YOLO format and splits them into train/val/test. Add a dataset card with counts.' },
       { id: 'dw7', day: 'Fri', title: 'Colour mapping data', desc: 'Scriabin’s colours are already in <code>src/harmony/colors.js</code>. Add Rimsky-Korsakov, Newton and the rainbow scale from Itoh et al. 2017 (see <code>docs/chromesthesia-research.md</code>) as profiles in <code>data/mapping.json</code>, with a source for each. Draft the synesthete survey with the UI/UX teammate.' },
     ],
+    nextLabel: 'Next week · Mon 21 – Fri 25 December',
+    next: [
+      { id: 'dn1', day: 'Mon', title: 'Check the genre fixes on new clips',
+        desc: 'Your Ambient ×4 boost and the “top family under 1.5× the runner-up, or score under 0.03” unclear rule were both tuned on the clips you already have. Add 10 new Ambient clips (not the ones you tuned on) and 5 World clips that are not reggae (World is reggae only so far). Then score both rules on the new clips and on the live set (<code>eval/reports/ambient_and_unclear.md</code> has the method).',
+        done: '<code>eval/reports/holdout_check.md</code> says keep or drop for each rule, with numbers, so the ML lead can decide whether to change <code>src/genre/scoring.js</code>.' },
+      { id: 'dn2', day: 'Tue', title: 'First real phone-gig clips',
+        desc: 'The live set has 0 <code>phone-gig</code> clips; the 10 <code>phone-sim</code> clips only imitate a phone. Record 10 clips at 1–2 gigs (the weekend is easiest) as <code>docs/live-recording-guide.mn.md</code> describes, on a cheap phone if you can. Add them to <code>data/live_testset/manifest.csv</code> and run <code>eval/live_eval.py</code>.',
+        done: '10 <code>phone-gig</code> rows are in the manifest, and <code>live_vs_studio.md</code> has a phone-gig row plus one line on whether <code>eval/phone_sim.sh</code> is a fair stand-in for a real phone.' },
+      { id: 'dn3', day: 'Wed', title: 'Chord check v2: real instruments and the new chord prior',
+        desc: '<code>main</code> now has a chord prior learned from real songs. Re-run <code>eval/chord_eval.mjs</code> on the same 10 clips to see what changed, especially first-time-through next-chord guesses (33% last week). Then record 5 of the charts in <code>data/chord_testset/charts.json</code> on a real guitar or piano through a phone, and run those too.',
+        done: '<code>eval/reports/chords.md</code> has a before/after table and a real-instrument section.' },
+      { id: 'dn4', day: 'Thu', title: 'More concert frames where vision fails',
+        desc: 'With the real detector, 18% of performers come out fully right; with your hand-drawn boxes instead (oracle) it is 83%. So the detector is the weak link, and only 6% of audience members get removed. Label 200 more frames aimed at the failures: keyboards, drum kits, violins, horns, dark stages and crowded front rows (label the audience too). Split all 300 frames into a fine-tune set and a held-out test set by video, so no video is in both.',
+        done: '300 labelled frames, a split file in <code>data/vision_testset/</code>, and <code>npm run eval:vision</code> re-run on the held-out part. Images stay on the shared drive.' },
+      { id: 'dn5', day: 'Fri', title: 'Test the audio instrument detector',
+        desc: 'The Listen panel now names instruments from AudioSet labels, grouped into 13 families (<code>src/sound/instruments.js</code>). Build a small test set from OpenMIC-2018 (CC BY): map its 20 instruments to our families, take about 10 clips per family where it has them, and measure each family.',
+        done: '<code>eval/reports/instruments.md</code> has precision and recall per family and names the 3 weakest.' },
+      { id: 'dn6', day: 'Fri', title: 'Survey v1 and the weekly summary',
+        desc: 'Settle the points marked [UI/UX] in <code>data/survey_draft.md</code> with the UI/UX teammate and send it to the ML lead. Don’t post it anywhere yet. Post a 5-line summary of the week in team chat.',
+        done: 'survey v1 is with the ML lead and the summary is posted before the Friday sync.' },
+    ],
   },
   ux: {
     name: 'UI/UX teammate',
@@ -196,7 +217,7 @@ const TASKS = {
   },
 };
 
-const ALL = Object.values(TASKS).flatMap((t) => [...t.today, ...t.week]);
+const ALL = Object.values(TASKS).flatMap((t) => [...t.today, ...t.week, ...(t.next ?? [])]);
 const API = '/api/checklist';
 const NAME_KEY = 'seesound.checklist.name';
 const LOCAL_KEY = 'seesound.checklist.progress';
@@ -220,7 +241,8 @@ function columnHtml(key) {
     <p style="margin-top:8px">${t.focus}.</p>
     <div class="finish"><strong>By the end of today</strong><ol>${t.finish.map((f) => `<li>${f}</li>`).join('')}</ol></div>
     <h3>Today, in order</h3><ul class="list">${t.today.map((x) => itemHtml(x, false)).join('')}</ul>
-    <h3>Rest of the week</h3><ul class="list">${t.week.map((x) => itemHtml(x, true)).join('')}</ul>`;
+    <h3>Rest of the week</h3><ul class="list">${t.week.map((x) => itemHtml(x, true)).join('')}</ul>
+    ${t.next ? `<h3>${t.nextLabel}</h3><ul class="list">${t.next.map((x) => itemHtml(x, true)).join('')}</ul>` : ''}`;
 }
 
 const timeFmt = (iso) => (iso ? new Date(iso).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : '');

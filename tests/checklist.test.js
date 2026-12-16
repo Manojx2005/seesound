@@ -10,10 +10,10 @@ const ids = new Set(tasks.map((t) => t.id));
 
 describe('readTasks (from the real checklist page)', () => {
   test('finds all 23 tasks with titles and the right teammate', () => {
-    expect(tasks).toHaveLength(23);
+    expect(tasks).toHaveLength(29);
     expect(tasks[0]).toEqual({ id: 'd1', title: 'Run the prototype and set up Python', group: 'data' });
     expect(tasks.filter((t) => t.group === 'ux')).toHaveLength(10);
-    expect(tasks.filter((t) => t.group === 'data')).toHaveLength(13);
+    expect(tasks.filter((t) => t.group === 'data')).toHaveLength(19);
   });
 
   test('unescapes apostrophes in titles', () => {
