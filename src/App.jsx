@@ -24,7 +24,7 @@ import { PlayAlong } from './learn/PlayAlong.jsx';
 import { useChordChart } from './learn/useChordChart.js';
 import { ChordBloom } from './visual/ChordLight.jsx';
 
-const TABS = ['listen', 'learn', 'details', 'songs'];
+const TABS = ['listen', 'details', 'learn', 'songs'];
 const LIVE = new Set(['listening', 'silent']);
 
 function footText(model, display) {
@@ -87,9 +87,10 @@ export default function App() {
   }, [player, lens.finishLive, lens.replayLive]);
 
   const tabs = [
+    // Experience · Understand · Learn. The ids (URL hashes) keep their old names so existing links still work.
     { id: 'listen', label: t('nav.listen') },
-    { id: 'learn', label: t('nav.learn') },
     { id: 'details', label: t('nav.details') },
+    { id: 'learn', label: t('nav.learn') },
     { id: 'songs', label: t('nav.songs'), badge: library.songs.length > 0 ? String(library.songs.length) : null },
   ];
 
