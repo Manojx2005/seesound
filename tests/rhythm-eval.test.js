@@ -30,7 +30,7 @@ it('evaluates each degradation with a supplied clip', () => {
     ...clip, samples: clip.samples.subarray(0, 5 * 48000),
   }));
   const report = runRhythmEval({ clips, conditions: [CLEAN, ...DEGRADATIONS] });
-  expect(report.results).toHaveLength(11);
+  expect(report.results).toHaveLength(12);
   expect(report.results[0].details[0].alternatives.some(({ bpm }) => Math.abs(bpm - 90) < 2)).toBe(true);
   expect(rhythmMarkdown(report)).toContain('Phone mic');
 }, 15000);

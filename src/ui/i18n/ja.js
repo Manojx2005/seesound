@@ -95,6 +95,14 @@ export const JA = Object.freeze({
   'deep.loading': '詳細スタイル（MAEST）を読み込み中…',
   'deep.error': '詳細スタイルを読み込めませんでした。簡易ジャンル判定は引き続き使えます。',
 
+  'instruments.title': '聞こえる楽器',
+  'instruments.empty': '音楽が始まって数秒後に楽器が表示されます。',
+  'instruments.none': 'まだ目立つ楽器はありません。',
+  'instrument.voice': '歌声', 'instrument.guitar': 'ギター', 'instrument.bass': 'ベース', 'instrument.drums': 'ドラム',
+  'instrument.percussion': 'パーカッション', 'instrument.piano': 'ピアノ / キーボード', 'instrument.synth': 'シンセ / オルガン',
+  'instrument.strings': '弦楽器', 'instrument.brass': '金管楽器', 'instrument.woodwind': 'サックス / 木管楽器',
+  'instrument.plucked': 'ウクレレ / バンジョー / ハープ', 'instrument.mallets': '鍵盤打楽器', 'instrument.reed': 'アコーディオン / ハーモニカ',
+
   'harmony.title': '調・コード・ビート',
   'harmony.key': '調',
   'harmony.chord': 'コード',

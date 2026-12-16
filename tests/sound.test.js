@@ -118,7 +118,7 @@ describe('sound lens DSP', () => {
 
   it('handles clipped signals and all deterministic degradations', () => {
     const samples = tone(440, 0.25, rate, 0.9);
-    expect(DEGRADATIONS).toHaveLength(10);
+    expect(DEGRADATIONS).toHaveLength(11);
     for (const { apply } of DEGRADATIONS) {
       const result = apply(samples, rate);
       expect(result).toEqual(apply(samples, rate));

@@ -95,6 +95,14 @@ export const EN = Object.freeze({
   'deep.loading': 'Loading detailed styles (MAEST)…',
   'deep.error': 'Detailed styles couldn’t load. The quick genre model still works.',
 
+  'instruments.title': 'Instruments heard',
+  'instruments.empty': 'Instruments appear a few seconds after the music starts.',
+  'instruments.none': 'No instrument stands out yet.',
+  'instrument.voice': 'Voice', 'instrument.guitar': 'Guitar', 'instrument.bass': 'Bass', 'instrument.drums': 'Drums',
+  'instrument.percussion': 'Percussion', 'instrument.piano': 'Piano / keys', 'instrument.synth': 'Synth / organ',
+  'instrument.strings': 'Strings', 'instrument.brass': 'Brass', 'instrument.woodwind': 'Sax / woodwind',
+  'instrument.plucked': 'Ukulele / banjo / harp', 'instrument.mallets': 'Mallets', 'instrument.reed': 'Accordion / harmonica',
+
   'harmony.title': 'Key, chord and beat',
   'harmony.key': 'Key',
   'harmony.chord': 'Chord',

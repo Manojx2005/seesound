@@ -299,6 +299,10 @@ body {
 .file input { position: absolute; inset: 0; opacity: 0; cursor: inherit; }
 .player-slot audio { width: 100%; margin-top: 14px; }
 
+.instruments { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.instrument { min-height: 36px; display: flex; align-items: center; padding: 6px 12px; border-radius: var(--radius-sm); background: rgba(255, 255, 255, 0.06); font-size: 14px; }
+.instrument.empty { background: transparent; color: var(--mute); font-size: 13px; padding: 6px 0; }
+.instrument.empty:first-child { grid-column: 1 / -1; }
 .meters { display: grid; gap: 10px; margin: 22px 0 6px; }
 /* The value column fits the widest readout ("−80 dB") on one line: a 40 px column wrapped "−12 dB" onto two lines
    whenever the level crossed −10 dB, making the whole panel jump several times a second. */
