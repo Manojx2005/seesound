@@ -59,6 +59,12 @@ YOLO_SPLITS = ("train", "val", "test")
 OI_TO_YOLO_SPLIT = {"train": "train", "validation": "val", "test": "test"}
 LABEL_FIELD = "ground_truth"
 
+# --person: Open Images labels people under several classes; all become one "person" class,
+# appended after the instruments so the instrument ids (0..N-1) stay the same.
+PERSON_NAME = "person"
+PERSON_OI_NAMES = ("Person", "Man", "Woman", "Boy", "Girl")
+PERSON_MID = "/m/01g317"
+
 
 # --------------------------------------------------------------------------
 # Pure helpers (no FiftyOne needed; tested in eval/tests)
@@ -97,6 +103,22 @@ def parse_classes(md_text: str) -> list[dict]:
     if len(set(names)) != len(names):
         raise ValueError(f"duplicate class names: {names}")
     return classes
+
+
+def with_person(classes: list[dict]) -> list[dict]:
+    """A new class list with "person" appended as the last id. The input is not changed."""
+    if any(c["name"] == PERSON_NAME for c in classes):
+        return list(classes)
+    person = {"id": len(classes), "name": PERSON_NAME, "oi_name": ", ".join(PERSON_OI_NAMES), "mid": PERSON_MID}
+    return [*classes, person]
+
+
+def oi_rename_map(classes: list[dict]) -> dict[str, str]:
+    """Open Images label -> our class name. The person class maps every Open Images people label."""
+    mapping = {c["oi_name"]: c["name"] for c in classes if c["name"] != PERSON_NAME}
+    if any(c["name"] == PERSON_NAME for c in classes):
+        mapping.update({oi: PERSON_NAME for oi in PERSON_OI_NAMES})
+    return mapping
 
 
 def stratified_split(
@@ -290,6 +312,10 @@ def parse_args(argv=None):
     p.add_argument("--drop-group-of", action="store_true", help="Drop IsGroupOf boxes (one box over several objects)")
     p.add_argument("--drop-depiction", action="store_true", help="Drop IsDepiction boxes (drawings, toys, logos)")
     p.add_argument("--num-workers", type=int, default=None, help="Download threads (FiftyOne default if omitted)")
+    p.add_argument("--person", action="store_true",
+                   help="Also keep people (Person, Man, Woman, Boy, Girl -> 'person', the last class id) on the same "
+                        "instrument images, so one detector finds players and instruments. Images are still chosen "
+                        "by the instrument classes only.")
     p.add_argument("--keep-fiftyone-dataset", action="store_true", help="Keep the merged FiftyOne dataset (name: seesound-instruments) to browse in the FiftyOne app")
     return p.parse_args(argv)
 
@@ -300,9 +326,10 @@ def main(argv=None):
     if len(fractions) != 3:
         sys.exit("--fractions needs three numbers, e.g. 0.8,0.1,0.1")
 
-    classes = parse_classes(args.classes_md.read_text(encoding="utf-8"))
+    instrument_classes = parse_classes(args.classes_md.read_text(encoding="utf-8"))
+    classes = with_person(instrument_classes) if args.person else instrument_classes
     names = [c["name"] for c in classes]
-    oi_to_name = {c["oi_name"]: c["name"] for c in classes}
+    oi_to_name = oi_rename_map(classes)
     print(f"{len(classes)} classes: " + ", ".join(f"{c['name']} <- {c['oi_name']}" for c in classes))
 
     import fiftyone as fo
@@ -328,8 +355,10 @@ def main(argv=None):
         kwargs = dict(
             split=oi_split,
             label_types=["detections"],
-            classes=[c["oi_name"] for c in classes],
-            only_matching=True,
+            # Images are chosen by instrument only. With --person every box on those images is
+            # loaded (only_matching=False) and step 2 keeps just ours, including the people.
+            classes=[c["oi_name"] for c in instrument_classes],
+            only_matching=not args.person,
             dataset_name=f"{merged_name}-{oi_split}",
             drop_existing_dataset=True,
             load_hierarchy=False,
@@ -415,6 +444,8 @@ def main(argv=None):
         cli.append("--drop-group-of")
     if args.drop_depiction:
         cli.append("--drop-depiction")
+    if args.person:
+        cli.append("--person")
     meta = {
         "date": date.today().isoformat(),
         "split_desc": split_desc,

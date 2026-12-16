@@ -36,3 +36,6 @@ __pycache__/
 
 # Downloaded chord annotations
 /data/progressions/raw/
+
+# YOLO training runs (scripts/train_yolo.py)
+runs/
