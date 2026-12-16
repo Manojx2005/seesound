@@ -25,6 +25,32 @@ _10 clips with hand-written chord charts, each played through the same code the 
 6. **Live chords appear about 1–1.5 s after they start** (median per clip below), because a change is confirmed after 2 beats. The prediction is therefore shown about half way through a 4-beat chord, still before the change; for a 2-beat chord it appears just as the next chord starts, too late to help a player.
 7. **sus4 chords** (clip 10) cannot be shown; they are excluded from scoring and the E around them was often missed.
 
+## Re-run on main (2026-12-16)
+
+Same 10 clips and phone-mic versions, same scripts, on `main` after the chord changes merged on 14–15 December
+(confirming a chord after it holds 0.25 s without waiting for a beat, and the learned chord prior), then again with
+the deep-bass fix in `src/sound/harmony/spectrum.js`.
+
+| Live mode, chords found | 2026-12-15 report | main, 2026-12-16 | + deep-bass fix |
+|---|---|---|---|
+| Studio clips | 69/96 (72%) | 80/96 (83%) | **93/96 (97%)** |
+| Phone-mic simulation | 60/96 (62%) | 94/96 (98%) | 94/96 (98%) |
+| File mode, chords right (studio) | 74/96 (77%) | 88/96 (92%) | 93/96 (97%) |
+| Next chord, first time through (studio) | 11/33 (33%) | 14/35 (40%) | 16/39 (41%) |
+
+What changed against the findings above:
+
+- **Findings 2 and 4 are fixed on main.** The first chord now shows up (clip 01: 8/8) and the drumless organ clip 06
+  gets 7/7 chords live (was 0/7), because a chord no longer has to wait for the beat tracker. Live delay is now about 0.5 s (was 1–1.5 s).
+- **Finding 3 had a different cause.** The fast clips 07 and 10 failed on the clean studio audio but not after the phone
+  simulation, and a 150 Hz low cut alone brought every clip to 100%. A loud synth bass note was the strongest peak, and every
+  note quieter than 10% of it was dropped, so the guitar's B♭ chords vanished. Notes from 150 Hz up are now judged against the loudest
+  note in their own register. Clip 07 live: 4/12 → 10/12.
+- **Checked on real songs before shipping:** on the 371-song held-out set (`npm run eval:songs -- --set test`,
+  `eval/sound/2026-12-16/songs-test.md`), maj/min accuracy rose in every condition but one and fell in none: clean 0.686 → 0.694,
+  room 0.676 → 0.685, crowd 0.686 → 0.695, phone 0.720 → 0.725, cheap phone 0.755 (unchanged; its mic already cuts the deep bass).
+- **First-pass next-chord guesses are still the weak spot** (about 40%): the corpus guess after G in C major is still C, not Am.
+
 ## Test clips
 
 Synthesized by `make_clips.py` (Karplus–Strong guitar strums, electric piano, organ, plus bass and simple drums where noted). Synthesis means the right answer is exact for every beat. Real recordings will be harder; see “Limits”. Each clip was also run through `eval/phone_sim.sh` (150 Hz low cut, phone AGC, clipping, 64 kbit/s AAC).

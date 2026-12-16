@@ -73,15 +73,23 @@ function isOvertone(peak, lower) {
     && Math.abs(ratio - harmonic) < .024 * harmonic;
 }
 
+// Peaks from UPPER_HZ up are judged against the loudest peak in their own register, so one loud bass note cannot
+// push the chord notes above it out of the evidence (a deep synth bass hid every B♭ in data/chord_testset clip 07).
+// The reference never drops below UPPER_FLOOR of the overall loudest, so faint noise over a bass solo is not a note.
+const UPPER_HZ = 150;
+const UPPER_FLOOR = .03;
+
 export function pitchEvidence(peaks, tuning) {
   const max = Math.max(0, ...peaks.map(({ amplitude }) => amplitude));
-  const salient = peaks.filter((peak) => peak.amplitude >= .10 * max && !peaks.some((lower) => isOvertone(peak, lower)));
+  const upperMax = Math.max(UPPER_FLOOR * max, ...peaks.filter(({ hz }) => hz >= UPPER_HZ).map(({ amplitude }) => amplitude));
+  const reference = (hz) => (hz >= UPPER_HZ ? upperMax : max);
+  const salient = peaks.filter((peak) => peak.amplitude >= .10 * reference(peak.hz) && !peaks.some((lower) => isOvertone(peak, lower)));
   const chroma = new Array(12).fill(0);
   const bassChroma = new Array(12).fill(0);
   const notes = salient.map(({ hz, amplitude }) => {
     const tuned = 69 + 12 * Math.log2(hz / 440) - tuning / 100;
     const midi = Math.round(tuned);
-    const velocity = amplitude / max;
+    const velocity = amplitude / reference(hz);
     const registerWeight = hz > 400 ? Math.max(.65, (400 / hz) ** .32) : 1;
     const weight = Math.sqrt(velocity) * registerWeight * Math.cos(Math.PI * (tuned - midi)) ** 2;
     const pc = mod12(midi);
