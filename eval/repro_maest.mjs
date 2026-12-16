@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { AutoModelForAudioClassification, Tensor } from '@huggingface/transformers';
-import { MAEST_CONFIG, maestFeatures } from './src/maest/features.js';
-import { summarizeMaest } from './src/maest/styles.js';
+import { MAEST_CONFIG, maestFeatures } from '../src/maest/features.js';
+import { summarizeMaest } from '../src/maest/styles.js';
 const model = await AutoModelForAudioClassification.from_pretrained('Xenova/discogs-maest-30s-pw-73e-ts', { dtype: 'q8' });
 for (const f of process.argv.slice(2)) {
   const b = readFileSync(f); const audio = new Float32Array(b.buffer, b.byteOffset, b.length / 4);
