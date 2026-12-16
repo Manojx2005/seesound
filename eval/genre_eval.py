@@ -77,7 +77,12 @@ def load_first_seconds(path: str | Path, seconds: float = CLIP_SECONDS, sr: int 
 
 
 def load_classifier(model_id: str = MODEL_ID, device: int | str | None = None):
-    from transformers import pipeline
+    try:
+        from transformers import pipeline  # type: ignore[import-not-found]
+    except ImportError as exc:
+        raise ImportError(
+            "The genre classifier requires the optional 'transformers' and 'torch' dependencies."
+        ) from exc
 
     return pipeline("audio-classification", model=model_id, device=device)
 

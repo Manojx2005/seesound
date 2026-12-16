@@ -1,0 +1,214 @@
+{
+  "model": "MIT/ast-finetuned-audioset-10-10-0.4593",
+  "clip_seconds": 8.0,
+  "manifest_rows": 20,
+  "run_at": "2026-12-14 06:04",
+  "seconds": 20.6,
+  "condition": "live",
+  "n_clips": 10,
+  "top1_family_accuracy": 0.6,
+  "top3_family_accuracy": 0.7,
+  "top1_genre_accuracy": 0.5555555555555556,
+  "clips_below_music_threshold": 0,
+  "confusion_labels": [
+    "pop",
+    "rock",
+    "urban",
+    "electronic",
+    "ambient",
+    "jazz",
+    "classical",
+    "folk",
+    "world",
+    "vocal"
+  ],
+  "confusion_matrix": [
+    [
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      2,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      1,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  ],
+  "most_confused_pairs": [
+    {
+      "family_a": "pop",
+      "family_b": "jazz",
+      "a_as_b": 1,
+      "b_as_a": 0,
+      "total": 1
+    },
+    {
+      "family_a": "rock",
+      "family_b": "urban",
+      "a_as_b": 0,
+      "b_as_a": 1,
+      "total": 1
+    },
+    {
+      "family_a": "classical",
+      "family_b": "world",
+      "a_as_b": 0,
+      "b_as_a": 1,
+      "total": 1
+    }
+  ],
+  "per_family": [
+    {
+      "true_family": "pop",
+      "n": 2,
+      "top1": 0.5,
+      "top3": 0.5
+    },
+    {
+      "true_family": "rock",
+      "n": 2,
+      "top1": 1.0,
+      "top3": 1.0
+    },
+    {
+      "true_family": "urban",
+      "n": 2,
+      "top1": 0.5,
+      "top3": 1.0
+    },
+    {
+      "true_family": "electronic",
+      "n": 1,
+      "top1": 1.0,
+      "top3": 1.0
+    },
+    {
+      "true_family": "jazz",
+      "n": 1,
+      "top1": 1.0,
+      "top3": 1.0
+    },
+    {
+      "true_family": "folk",
+      "n": 1,
+      "top1": 0.0,
+      "top3": 0.0
+    },
+    {
+      "true_family": "world",
+      "n": 1,
+      "top1": 0.0,
+      "top3": 0.0
+    }
+  ]
+}

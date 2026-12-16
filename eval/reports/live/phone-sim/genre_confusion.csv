@@ -1,0 +1,11 @@
+true\pred,pop,rock,urban,electronic,ambient,jazz,classical,folk,world,vocal
+pop,0,2,0,0,0,0,0,0,0,0
+rock,0,2,0,0,0,0,0,0,0,0
+urban,0,1,1,0,0,0,0,0,0,0
+electronic,0,0,0,1,0,0,0,0,0,0
+ambient,0,0,0,0,0,0,0,0,0,0
+jazz,0,0,0,0,0,1,0,0,0,0
+classical,0,0,0,0,0,0,0,0,0,0
+folk,0,0,0,0,0,0,0,0,1,0
+world,0,0,0,0,0,0,0,1,0,0
+vocal,0,0,0,0,0,0,0,0,0,0

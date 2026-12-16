@@ -1,0 +1,622 @@
+[
+ {
+  "id": "01_pop_I-V-vi-IV_guitar",
+  "bpm": 100,
+  "instrument": "guitar",
+  "bass": true,
+  "drums": true,
+  "duration_s": 20.2,
+  "chart": [
+   {
+    "chord": "C",
+    "start": 0.0,
+    "end": 2.4
+   },
+   {
+    "chord": "G",
+    "start": 2.4,
+    "end": 4.8
+   },
+   {
+    "chord": "Am",
+    "start": 4.8,
+    "end": 7.2
+   },
+   {
+    "chord": "F",
+    "start": 7.2,
+    "end": 9.6
+   },
+   {
+    "chord": "C",
+    "start": 9.6,
+    "end": 12.0
+   },
+   {
+    "chord": "G",
+    "start": 12.0,
+    "end": 14.4
+   },
+   {
+    "chord": "Am",
+    "start": 14.4,
+    "end": 16.8
+   },
+   {
+    "chord": "F",
+    "start": 16.8,
+    "end": 19.2
+   }
+  ]
+ },
+ {
+  "id": "02_doowop_I-vi-IV-V_epiano",
+  "bpm": 90,
+  "instrument": "epiano",
+  "bass": true,
+  "drums": false,
+  "duration_s": 22.333,
+  "chart": [
+   {
+    "chord": "G",
+    "start": 0.0,
+    "end": 2.6667
+   },
+   {
+    "chord": "Em",
+    "start": 2.6667,
+    "end": 5.3333
+   },
+   {
+    "chord": "C",
+    "start": 5.3333,
+    "end": 8.0
+   },
+   {
+    "chord": "D",
+    "start": 8.0,
+    "end": 10.6667
+   },
+   {
+    "chord": "G",
+    "start": 10.6667,
+    "end": 13.3333
+   },
+   {
+    "chord": "Em",
+    "start": 13.3333,
+    "end": 16.0
+   },
+   {
+    "chord": "C",
+    "start": 16.0,
+    "end": 18.6667
+   },
+   {
+    "chord": "D",
+    "start": 18.6667,
+    "end": 21.3333
+   }
+  ]
+ },
+ {
+  "id": "03_minor_i-VI-III-VII_guitar",
+  "bpm": 110,
+  "instrument": "guitar",
+  "bass": true,
+  "drums": true,
+  "duration_s": 18.455,
+  "chart": [
+   {
+    "chord": "Am",
+    "start": 0.0,
+    "end": 2.1818
+   },
+   {
+    "chord": "F",
+    "start": 2.1818,
+    "end": 4.3636
+   },
+   {
+    "chord": "C",
+    "start": 4.3636,
+    "end": 6.5455
+   },
+   {
+    "chord": "G",
+    "start": 6.5455,
+    "end": 8.7273
+   },
+   {
+    "chord": "Am",
+    "start": 8.7273,
+    "end": 10.9091
+   },
+   {
+    "chord": "F",
+    "start": 10.9091,
+    "end": 13.0909
+   },
+   {
+    "chord": "C",
+    "start": 13.0909,
+    "end": 15.2727
+   },
+   {
+    "chord": "G",
+    "start": 15.2727,
+    "end": 17.4545
+   }
+  ]
+ },
+ {
+  "id": "04_blues_12bar_A_organ",
+  "bpm": 120,
+  "instrument": "organ",
+  "bass": true,
+  "drums": true,
+  "duration_s": 25.0,
+  "chart": [
+   {
+    "chord": "A",
+    "start": 0.0,
+    "end": 2.0
+   },
+   {
+    "chord": "A",
+    "start": 2.0,
+    "end": 4.0
+   },
+   {
+    "chord": "A",
+    "start": 4.0,
+    "end": 6.0
+   },
+   {
+    "chord": "A",
+    "start": 6.0,
+    "end": 8.0
+   },
+   {
+    "chord": "D",
+    "start": 8.0,
+    "end": 10.0
+   },
+   {
+    "chord": "D",
+    "start": 10.0,
+    "end": 12.0
+   },
+   {
+    "chord": "A",
+    "start": 12.0,
+    "end": 14.0
+   },
+   {
+    "chord": "A",
+    "start": 14.0,
+    "end": 16.0
+   },
+   {
+    "chord": "E",
+    "start": 16.0,
+    "end": 18.0
+   },
+   {
+    "chord": "D",
+    "start": 18.0,
+    "end": 20.0
+   },
+   {
+    "chord": "A",
+    "start": 20.0,
+    "end": 22.0
+   },
+   {
+    "chord": "E",
+    "start": 22.0,
+    "end": 24.0
+   }
+  ]
+ },
+ {
+  "id": "05_canon_D_epiano",
+  "bpm": 80,
+  "instrument": "epiano",
+  "bass": true,
+  "drums": false,
+  "duration_s": 25.0,
+  "chart": [
+   {
+    "chord": "D",
+    "start": 0.0,
+    "end": 1.5
+   },
+   {
+    "chord": "A",
+    "start": 1.5,
+    "end": 3.0
+   },
+   {
+    "chord": "Bm",
+    "start": 3.0,
+    "end": 4.5
+   },
+   {
+    "chord": "F#m",
+    "start": 4.5,
+    "end": 6.0
+   },
+   {
+    "chord": "G",
+    "start": 6.0,
+    "end": 7.5
+   },
+   {
+    "chord": "D",
+    "start": 7.5,
+    "end": 9.0
+   },
+   {
+    "chord": "G",
+    "start": 9.0,
+    "end": 10.5
+   },
+   {
+    "chord": "A",
+    "start": 10.5,
+    "end": 12.0
+   },
+   {
+    "chord": "D",
+    "start": 12.0,
+    "end": 13.5
+   },
+   {
+    "chord": "A",
+    "start": 13.5,
+    "end": 15.0
+   },
+   {
+    "chord": "Bm",
+    "start": 15.0,
+    "end": 16.5
+   },
+   {
+    "chord": "F#m",
+    "start": 16.5,
+    "end": 18.0
+   },
+   {
+    "chord": "G",
+    "start": 18.0,
+    "end": 19.5
+   },
+   {
+    "chord": "D",
+    "start": 19.5,
+    "end": 21.0
+   },
+   {
+    "chord": "G",
+    "start": 21.0,
+    "end": 22.5
+   },
+   {
+    "chord": "A",
+    "start": 22.5,
+    "end": 24.0
+   }
+  ]
+ },
+ {
+  "id": "06_minor_ii-V-i_Dm_organ",
+  "bpm": 96,
+  "instrument": "organ",
+  "bass": false,
+  "drums": false,
+  "duration_s": 21.0,
+  "chart": [
+   {
+    "chord": "Em",
+    "start": 0.0,
+    "end": 2.5
+   },
+   {
+    "chord": "A",
+    "start": 2.5,
+    "end": 5.0
+   },
+   {
+    "chord": "Dm",
+    "start": 5.0,
+    "end": 7.5
+   },
+   {
+    "chord": "Dm",
+    "start": 7.5,
+    "end": 10.0
+   },
+   {
+    "chord": "Gm",
+    "start": 10.0,
+    "end": 12.5
+   },
+   {
+    "chord": "C",
+    "start": 12.5,
+    "end": 15.0
+   },
+   {
+    "chord": "F",
+    "start": 15.0,
+    "end": 17.5
+   },
+   {
+    "chord": "A",
+    "start": 17.5,
+    "end": 20.0
+   }
+  ]
+ },
+ {
+  "id": "07_flat_keys_Eb_guitar",
+  "bpm": 126,
+  "instrument": "guitar",
+  "bass": true,
+  "drums": true,
+  "duration_s": 12.429,
+  "chart": [
+   {
+    "chord": "Eb",
+    "start": 0.0,
+    "end": 0.9524
+   },
+   {
+    "chord": "Bb",
+    "start": 0.9524,
+    "end": 1.9048
+   },
+   {
+    "chord": "Cm",
+    "start": 1.9048,
+    "end": 2.8571
+   },
+   {
+    "chord": "Ab",
+    "start": 2.8571,
+    "end": 3.8095
+   },
+   {
+    "chord": "Eb",
+    "start": 3.8095,
+    "end": 4.7619
+   },
+   {
+    "chord": "Bb",
+    "start": 4.7619,
+    "end": 5.7143
+   },
+   {
+    "chord": "Cm",
+    "start": 5.7143,
+    "end": 6.6667
+   },
+   {
+    "chord": "Ab",
+    "start": 6.6667,
+    "end": 7.619
+   },
+   {
+    "chord": "Eb",
+    "start": 7.619,
+    "end": 8.5714
+   },
+   {
+    "chord": "Bb",
+    "start": 8.5714,
+    "end": 9.5238
+   },
+   {
+    "chord": "Cm",
+    "start": 9.5238,
+    "end": 10.4762
+   },
+   {
+    "chord": "Ab",
+    "start": 10.4762,
+    "end": 11.4286
+   }
+  ]
+ },
+ {
+  "id": "08_andalusian_Em_guitar",
+  "bpm": 104,
+  "instrument": "guitar",
+  "bass": true,
+  "drums": false,
+  "duration_s": 19.462,
+  "chart": [
+   {
+    "chord": "Em",
+    "start": 0.0,
+    "end": 2.3077
+   },
+   {
+    "chord": "D",
+    "start": 2.3077,
+    "end": 4.6154
+   },
+   {
+    "chord": "C",
+    "start": 4.6154,
+    "end": 6.9231
+   },
+   {
+    "chord": "B",
+    "start": 6.9231,
+    "end": 9.2308
+   },
+   {
+    "chord": "Em",
+    "start": 9.2308,
+    "end": 11.5385
+   },
+   {
+    "chord": "D",
+    "start": 11.5385,
+    "end": 13.8462
+   },
+   {
+    "chord": "C",
+    "start": 13.8462,
+    "end": 16.1538
+   },
+   {
+    "chord": "B",
+    "start": 16.1538,
+    "end": 18.4615
+   }
+  ]
+ },
+ {
+  "id": "09_sevenths_jazz_epiano",
+  "bpm": 92,
+  "instrument": "epiano",
+  "bass": true,
+  "drums": true,
+  "duration_s": 21.87,
+  "chart": [
+   {
+    "chord": "Dm7",
+    "start": 0.0,
+    "end": 2.6087
+   },
+   {
+    "chord": "G7",
+    "start": 2.6087,
+    "end": 5.2174
+   },
+   {
+    "chord": "Cmaj7",
+    "start": 5.2174,
+    "end": 7.8261
+   },
+   {
+    "chord": "A7",
+    "start": 7.8261,
+    "end": 10.4348
+   },
+   {
+    "chord": "Dm7",
+    "start": 10.4348,
+    "end": 13.0435
+   },
+   {
+    "chord": "G7",
+    "start": 13.0435,
+    "end": 15.6522
+   },
+   {
+    "chord": "Cmaj7",
+    "start": 15.6522,
+    "end": 18.2609
+   },
+   {
+    "chord": "A7",
+    "start": 18.2609,
+    "end": 20.8696
+   }
+  ]
+ },
+ {
+  "id": "10_sus_and_fast_changes_guitar",
+  "bpm": 116,
+  "instrument": "guitar",
+  "bass": true,
+  "drums": true,
+  "duration_s": 17.552,
+  "chart": [
+   {
+    "chord": "E",
+    "start": 0.0,
+    "end": 1.0345
+   },
+   {
+    "chord": "Esus4",
+    "start": 1.0345,
+    "end": 2.069
+   },
+   {
+    "chord": "E",
+    "start": 2.069,
+    "end": 3.1034
+   },
+   {
+    "chord": "A",
+    "start": 3.1034,
+    "end": 4.1379
+   },
+   {
+    "chord": "B",
+    "start": 4.1379,
+    "end": 5.1724
+   },
+   {
+    "chord": "C#m",
+    "start": 5.1724,
+    "end": 6.2069
+   },
+   {
+    "chord": "A",
+    "start": 6.2069,
+    "end": 7.2414
+   },
+   {
+    "chord": "B",
+    "start": 7.2414,
+    "end": 8.2759
+   },
+   {
+    "chord": "E",
+    "start": 8.2759,
+    "end": 9.3103
+   },
+   {
+    "chord": "Esus4",
+    "start": 9.3103,
+    "end": 10.3448
+   },
+   {
+    "chord": "E",
+    "start": 10.3448,
+    "end": 11.3793
+   },
+   {
+    "chord": "A",
+    "start": 11.3793,
+    "end": 12.4138
+   },
+   {
+    "chord": "B",
+    "start": 12.4138,
+    "end": 13.4483
+   },
+   {
+    "chord": "C#m",
+    "start": 13.4483,
+    "end": 14.4828
+   },
+   {
+    "chord": "A",
+    "start": 14.4828,
+    "end": 15.5172
+   },
+   {
+    "chord": "B",
+    "start": 15.5172,
+    "end": 16.5517
+   }
+  ]
+ }
+]

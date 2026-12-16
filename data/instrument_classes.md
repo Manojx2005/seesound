@@ -15,7 +15,7 @@ These are the 12 classes the vision model (YOLO nano, Phase 2) will learn to det
 | 5 | piano | Piano (`/m/05r5c`) | ~1.8k (1,374 / 100 / 313) | Piano | Grand and upright. Visually close to keyboard; if the two get confused a lot, merge them into one "keys" class. |
 | 6 | violin | Violin (`/m/07y_7`) | ~3.0k (2,828 / 36 / 101) | Violin, fiddle | Viola has no class of its own and will show up as violin. |
 | 7 | cello | Cello (`/m/01xqw`) | ~2.1k (2,004 / 38 / 86) | Cello | Can be confused with double bass, which has no Open Images class. |
-| 8 | saxophone | Saxophone (`/m/06ncr`) | ~1.4k (1,208 / 40 / 114) | Saxophone | |
+| 8 | saxophone | Saxophone (`/m/06ncr`) | ~1.4k (1,208 / 40 / 114) | Saxophone | Also matches `Wind instrument, woodwind instrument`. Common in jazz, funk and ska. |
 | 9 | trumpet | Trumpet (`/m/07gql`) | ~1.8k (1,546 / 65 / 172) | Trumpet | Also matches `Brass instrument`. |
 | 10 | trombone | Trombone (`/m/07c6l`) | ~1.1k (953 / 30 / 113) | Trombone | Also matches `Brass instrument`. |
 | 11 | accordion | Accordion (`/m/0mkg`) | ~1.1k (955 / 24 / 82) | Accordion | Common in folk and street music. |
