@@ -77,6 +77,21 @@ describe('summarize', () => {
     expect(summary.topFamily.name).toBe('Rock');
   });
 
+  // Rule from eval/reports/ambient_and_unclear.md: shown answers went from 66% to 75% right on 100 clips.
+  test('reports unclear when the top family is less than 1.5x the runner-up family', () => {
+    expect(summarize({ Music: 0.9, 'Rock music': 0.3, Jazz: 0.25 }).state).toBe('unclear');
+    expect(summarize({ Music: 0.9, 'Rock music': 0.3, Jazz: 0.19 }).state).toBe('music'); // leads by 1.58x
+  });
+
+  test('compares families, so two genres of one family do not make it unclear', () => {
+    expect(summarize({ Music: 0.9, 'Heavy metal': 0.3, 'Rock music': 0.29 }).state).toBe('music');
+  });
+
+  test('shows a low but clearly leading genre (cut-off lowered from 0.05 to 0.03)', () => {
+    expect(summarize({ Music: 0.9, Jazz: 0.035 }).state).toBe('music');
+    expect(summarize({ Music: 0.9, Jazz: 0.029 }).state).toBe('unclear');
+  });
+
   test('accepts custom thresholds', () => {
     const strict = { ...DEFAULT_THRESHOLDS, genre: 0.8 };
     expect(summarize({ Music: 0.95, Jazz: 0.7 }, strict).state).toBe('unclear');

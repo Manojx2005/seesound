@@ -47,7 +47,7 @@ describe('headlineCandidate', () => {
 });
 
 describe('"Hard to tell" only when nothing is known', () => {
-  const unclear = summarize({ Music: 0.9, Techno: 0.03, 'House music': 0.02 });
+  const unclear = summarize({ Music: 0.9, Techno: 0.02, 'House music': 0.015 });
 
   test('the quick model guess is shown, marked as not certain', () => {
     expect(unclear.state).toBe('unclear');

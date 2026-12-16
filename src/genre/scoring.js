@@ -2,8 +2,20 @@ import { FAMILIES, GENRE_LABELS, MUSIC_LABEL, familyOf } from './taxonomy.js';
 
 export const DEFAULT_THRESHOLDS = Object.freeze({
   music: 0.3, // below this "Music" probability we say no music is playing
-  genre: 0.05, // below this top-genre probability we call the genre unclear (the 4-bit GPU model scores lower)
+  // The genre is unclear when the top genre scores under `genre`, or the top family is less than
+  // `familyLead` times the runner-up. Chosen in eval/reports/ambient_and_unclear.md (100 clips): answers shown
+  // went from 66% to 75% right. A lead is a ratio, so it does not depend on the score scale (the 4-bit GPU
+  // model scores lower overall); how far the winner leads is a much better sign of a right answer than its score.
+  genre: 0.03,
+  familyLead: 1.5,
 });
+
+/** True when the top family does not lead the runner-up by the required factor. */
+function isCloseCall(families, familyLead) {
+  const [top, second] = families;
+  if (!top || !second || !(familyLead > 1)) return false;
+  return top.score < familyLead * second.score;
+}
 
 export const sigmoid = (x) => 1 / (1 + Math.exp(-x));
 
@@ -62,7 +74,7 @@ export function summarize(scores, thresholds = DEFAULT_THRESHOLDS) {
 
   let state = 'music';
   if (music < thresholds.music) state = 'no-music';
-  else if (!topGenre || topGenre.score < thresholds.genre) state = 'unclear';
+  else if (!topGenre || topGenre.score < thresholds.genre || isCloseCall(families, thresholds.familyLead)) state = 'unclear';
 
   return { state, music, genres, families, topGenre, topFamily: families[0] ?? null };
 }
