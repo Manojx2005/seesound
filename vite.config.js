@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { checklistPlugin } from './server/checklistPlugin.js';
 import { identifyPlugin } from './server/identifyPlugin.js';
 import { lyricaPlugin } from './server/lyricaPlugin.js';
+import { phoneModePlugin } from './server/phoneModePlugin.js';
 import { fileAnalysisPlugin } from './server/fileAnalysisPlugin.js';
 import { visionRuntimePlugin } from './server/visionRuntimePlugin.js';
 import { arIconsPlugin } from './scripts/lib/arIcons.js';
@@ -41,12 +42,14 @@ export default defineConfig(({ mode }) => {
   const isLan = mode === 'lan';
   const isPhone = isTunnel || isLan;
   return {
-    plugins: [react(), arIconsPlugin(), visionRuntimePlugin(), ...(isLan ? [basicSsl({ name: 'seesound-lan' })] : []), ...(isPhone ? [] : [checklistPlugin()]),
+    plugins: [phoneModePlugin(), react(), arIconsPlugin(), visionRuntimePlugin(), ...(isLan ? [basicSsl({ name: 'seesound-lan' })] : []), ...(isPhone ? [] : [checklistPlugin()]),
       lyricaPlugin(),
       identifyPlugin({ shazamKey: env.SHAZAM_RAPIDAPI_KEY ?? '', audiotagKey: env.AUDIOTAG_API_KEY ?? '', acoustidKey: env.ACOUSTID_CLIENT_KEY ?? '' }),
       fileAnalysisPlugin({ python: env.SEESOUND_ANALYSIS_PYTHON ?? (existsSync(analysisPython) ? analysisPython : '') })],
     server: {
       headers: ISOLATION_HEADERS,
+      // The AR page can open a Cloudflare quick tunnel to this server for phones (server/phoneModePlugin.js).
+      allowedHosts: ['.trycloudflare.com'],
       watch: { ignored: NOT_APP_CODE },
       // Pre-transform the entry pages while the server starts, so the first page load waits less.
       warmup: { clientFiles: PAGES },

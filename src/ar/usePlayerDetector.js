@@ -2,12 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { runPipeline } from '../vision/pipeline.js';
 import {
   AR_MODEL_ID, DETECT_EVERY_MS, DETECT_SIDE, SLOW_LIMIT, SLOW_MS,
-  canRunDetector, detectorDevice, holdPlayers, nextDetectDelay, performerBoxes,
+  canRunDetector, detectorDevice, holdPlayers, nextDetectDelay, performerBoxes, spotTargets,
 } from './playerMask.js';
 
 const HAVE_CURRENT_DATA = 2;
 const JPEG_QUALITY = 0.7;
-const IDLE = Object.freeze({ status: 'off', boxes: [], error: null });
+const IDLE = Object.freeze({ status: 'off', boxes: [], targets: [], error: null });
 
 const makeWorker = () => new Worker(new URL('../vision/detector.worker.js', import.meta.url), { type: 'module' });
 
@@ -23,16 +23,17 @@ export async function grabFrame(video, doc = globalThis.document) {
 }
 
 /**
- * Finds the band in the camera picture with the vision detector (people + instruments, audience set apart),
+ * Finds the band (people + instruments, audience set apart) and loudspeakers in the camera picture with the vision detector,
  * about every 1.5 s while `enabled`. Weak phones, slow detections and load errors fall back to status
  * 'unavailable' | 'slow' | 'error' with no boxes, and the crowd line takes over.
  * @param {{ current: HTMLVideoElement|null }} videoRef
  * @param {boolean} enabled
- * @returns {{ status: 'off'|'unavailable'|'loading'|'ready'|'slow'|'error', boxes: number[][], error: string|null }}
+ * @returns {{ status: 'off'|'unavailable'|'loading'|'ready'|'slow'|'error', boxes: number[][], targets: { box: number[], isSinger: boolean }[], error: string|null }}
+ *   boxes: areas the screen effects may cover (players); targets: what the stage light may aim at (players, loudspeakers)
  */
 export function usePlayerDetector(videoRef, enabled, { createWorker = makeWorker, nav = globalThis.navigator } = {}) {
   const [state, setState] = useState(IDLE);
-  const heldRef = useRef({ boxes: [], seenAt: 0 });
+  const heldRef = useRef({ boxes: [], targets: [], seenAt: 0 });
   // Read through a ref: a new createWorker or nav on each render must not restart the detector.
   const optionsRef = useRef({ createWorker, nav });
   optionsRef.current = { createWorker, nav };
@@ -44,14 +45,14 @@ export function usePlayerDetector(videoRef, enabled, { createWorker = makeWorker
       return undefined;
     }
     if (!canRunDetector(navigator)) {
-      setState({ status: 'unavailable', boxes: [], error: null });
+      setState({ status: 'unavailable', boxes: [], targets: [], error: null });
       return undefined;
     }
     let worker;
     try {
       worker = create();
     } catch (error) {
-      setState({ status: 'error', boxes: [], error: error.message });
+      setState({ status: 'error', boxes: [], targets: [], error: error.message });
       return undefined;
     }
     let timer = null;
@@ -62,8 +63,8 @@ export function usePlayerDetector(videoRef, enabled, { createWorker = makeWorker
       isStopped = true;
       clearTimeout(timer);
       worker.terminate();
-      heldRef.current = { boxes: [], seenAt: 0 };
-      setState({ status, boxes: [], error });
+      heldRef.current = { boxes: [], targets: [], seenAt: 0 };
+      setState({ status, boxes: [], targets: [], error });
     };
     const schedule = (delay) => {
       if (!isStopped) timer = setTimeout(sendFrame, delay);
@@ -81,7 +82,7 @@ export function usePlayerDetector(videoRef, enabled, { createWorker = makeWorker
     worker.onmessage = ({ data }) => {
       if (isStopped) return;
       if (data.type === 'ready') {
-        setState({ status: 'ready', boxes: [], error: null });
+        setState({ status: 'ready', boxes: [], targets: [], error: null });
         schedule(0);
       } else if (data.type === 'result') {
         slowCount = data.ms > SLOW_MS ? slowCount + 1 : 0;
@@ -90,8 +91,8 @@ export function usePlayerDetector(videoRef, enabled, { createWorker = makeWorker
           return;
         }
         const { stages } = runPipeline(data.raw, { width: data.width, height: data.height });
-        heldRef.current = holdPlayers(heldRef.current, performerBoxes(stages.performers), performance.now());
-        setState({ status: 'ready', boxes: heldRef.current.boxes, error: null });
+        heldRef.current = holdPlayers(heldRef.current, performerBoxes(stages.performers), performance.now(), spotTargets(stages.performers, stages.sources));
+        setState({ status: 'ready', boxes: heldRef.current.boxes, targets: heldRef.current.targets, error: null });
         schedule(nextDetectDelay(data.ms));
       } else if (data.type === 'error') {
         if (data.id === undefined) fail('error', data.message);
@@ -99,7 +100,7 @@ export function usePlayerDetector(videoRef, enabled, { createWorker = makeWorker
       }
     };
     worker.onerror = (event) => fail('error', event.message || 'the detector stopped');
-    setState({ status: 'loading', boxes: [], error: null });
+    setState({ status: 'loading', boxes: [], targets: [], error: null });
     worker.postMessage({ type: 'load', modelId: AR_MODEL_ID, device: detectorDevice(navigator) });
     return () => {
       isStopped = true;

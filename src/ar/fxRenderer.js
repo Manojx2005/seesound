@@ -97,7 +97,7 @@ float effectMask(vec2 s) {
     }
     return m;
   }
-  return 1.0 - smoothstep(uLine - 0.03, uLine + 0.03, s.y);
+  return 1.0 - smoothstep(uLine - 0.12, uLine + 0.03, s.y); // a soft fade, so the stage's edge never reads as a band
 }
 
 vec3 effects(vec2 s0) {

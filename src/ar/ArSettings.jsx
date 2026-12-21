@@ -1,0 +1,56 @@
+import { LangSwitch } from '../components/nav/AppHeader.jsx';
+import { t } from '../ui/i18n/index.js';
+import { TARGETS } from './screenFx.js';
+
+/**
+ * Everything that isn't the camera, one tap away: where the music comes from, effects on or off, beat flash, the
+ * staff and chord cards, the audience line, the camera, the colour chart and the language.
+ */
+export function ArSettings({
+  target, isEffectOn, isFlashOn, showScore, wakeLockError, isFlipDisabled, canFullscreen = true,
+  onTarget, onEffectOn, onFlash, onScore, onAdjustLine, onFlip, onChart, onClose,
+}) {
+  return (
+    <section className="ar-settings" aria-label={t('ar.settings')}>
+      <div className="ar-settings-head">
+        <h2 className="ar-settings-title">{t('ar.settings')}</h2>
+        <button type="button" className="ar-pill" onClick={onClose}>{t('ar.close')}</button>
+      </div>
+
+      <div className="ar-settings-row">
+        <span className="ar-settings-label">{t('ar.fx.target')}</span>
+        <div className="ar-segment" role="group" aria-label={t('ar.fx.target')}>
+          {TARGETS.map((id) => (
+            <button key={id} type="button" aria-pressed={target === id} onClick={() => onTarget(id)}>{t(`ar.fx.${id}`)}</button>
+          ))}
+        </div>
+      </div>
+
+      <label className="ar-settings-row ar-switch">
+        <span className="ar-settings-label">{t('ar.fx.label')}</span>
+        <input type="checkbox" checked={isEffectOn} onChange={(event) => onEffectOn(event.target.checked)} />
+      </label>
+      <label className="ar-settings-row ar-switch">
+        <span className="ar-settings-label">{t('ar.flash')}</span>
+        <input type="checkbox" checked={isFlashOn} onChange={(event) => onFlash(event.target.checked)} />
+      </label>
+      <label className="ar-settings-row ar-switch">
+        <span className="ar-settings-label">{t('ar.showScore')}</span>
+        <input type="checkbox" checked={showScore} onChange={(event) => onScore(event.target.checked)} />
+      </label>
+
+      <div className="ar-settings-actions">
+        {target === 'band' && <button type="button" className="ar-pill" onClick={onAdjustLine}>{t('ar.fx.adjustLine')}</button>}
+        <button type="button" className="ar-pill" onClick={onFlip} disabled={isFlipDisabled}>{t('ar.flip')}</button>
+        <button type="button" className="ar-pill" onClick={onChart}>{t('ar.colorChart')}</button>
+      </div>
+
+      <div className="ar-settings-foot">
+        <LangSwitch />
+        <a className="ar-settings-home" href={import.meta.env.BASE_URL}>{t('ar.home')}</a>
+      </div>
+      {!canFullscreen && <p className="ar-note">{t('ar.homeScreenHint')}</p>}
+      {wakeLockError && <p className="ar-note">{t('ar.wakeLockFailed')}</p>}
+    </section>
+  );
+}

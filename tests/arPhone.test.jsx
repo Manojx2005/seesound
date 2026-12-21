@@ -148,6 +148,7 @@ describe('ArView phone lifecycle', () => {
 
     listener.current = makeListener({ session: { status: 'listening', source: 'microphone', error: null } });
     render(<ArView />);
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
     await act(() => fireEvent.click(screen.getByRole('button', { name: 'Switch camera' })));
     expect(streams[0].track.stop).not.toHaveBeenCalled();
 
@@ -169,7 +170,6 @@ describe('ArView phone lifecycle', () => {
       session: { status: 'paused', source: 'microphone', error: null, blocked: true },
     });
     const { rerender } = render(<ArView />);
-    expect(screen.getByText(/Tap Resume to continue listening/i)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Resume' }));
     expect(listener.current.resume).toHaveBeenCalledTimes(1);
 
@@ -178,6 +178,8 @@ describe('ArView phone lifecycle', () => {
     });
     rerender(<ArView />);
     await act(async () => { await Promise.resolve(); });
-    expect(screen.getByText(/screen may dim or lock/i)).toBeTruthy();
+    expect(screen.queryByText(/screen may dim or lock/i)).toBeNull(); // not on the camera screen…
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    expect(screen.getByText(/screen may dim or lock/i)).toBeTruthy(); // …but in the settings
   });
 });

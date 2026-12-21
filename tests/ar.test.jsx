@@ -149,7 +149,9 @@ describe('ArView', () => {
         ...initialHarmony, chord, key, bpm: 120, beats: [{ id: 1, color: '#ff7f00', chord, key, bpm: 120, isChange: true }],
         changes: [{ id: 1, root: 7, quality: 'major', color: '#ff7f00', time: 0 }],
       },
+      isMusic: true,
     });
+    localStorage.setItem('seesound.ar.showScore', 'true'); // the staff and chord cards are a setting, off by default
     render(<ArView />);
     expect(document.querySelectorAll('.stage-beams polygon')).toHaveLength(4); // G, B, D and the key's beam
     expect([...document.querySelectorAll('.stage-lamps li')].map((li) => li.textContent)).toEqual(['G', 'B', 'D']);
@@ -159,8 +161,9 @@ describe('ArView', () => {
     expect(cards).toContain('V · tension, leads home (dominant)');
     expect(cards).toContain('C?'); // V usually resolves home
     expect([...document.querySelectorAll('.staff-label')].map((l) => l.textContent)).toEqual(['G', 'C?']);
-    expect(screen.getByRole('status').textContent).toContain('C major');
+    expect(screen.getByRole('status').textContent).toBe('G'); // one reading at a glance: the chord now
 
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
     fireEvent.click(screen.getByRole('button', { name: 'Colour chart' }));
     expect(screen.getByRole('table')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
@@ -176,12 +179,14 @@ describe('ArView', () => {
     listener.current = makeListener({
       session: { status: 'listening', source: 'microphone', error: null },
       harmony: { ...initialHarmony, chord, beats: [{ id: 3, chord, isChange: true, flashAt: performance.now() + 50 }], changes: [{ id: 1, root: 0, quality: 'major' }] },
+      isMusic: true,
     });
     render(<ArView />);
     expect(document.querySelector('.stage-floor')).toBeNull();
     await act(async () => { vi.advanceTimersByTime(60); });
     expect(document.querySelector('.stage-floor').style.getPropertyValue('--peak')).toBe('0.95');
-    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Beat flash' }));
     expect(document.querySelector('.stage-floor')).toBeNull();
     vi.useRealTimers();
   });
@@ -190,12 +195,17 @@ describe('ArView', () => {
     vi.useFakeTimers();
     const chord = { isClear: true, root: 0, quality: 'major', label: 'C' };
     const harmony = { ...initialHarmony, chord, changes: [{ id: 1, root: 0, quality: 'major' }] };
-    listener.current = makeListener({ session: { status: 'listening', source: 'microphone', error: null }, harmony });
+    listener.current = makeListener({ session: { status: 'listening', source: 'microphone', error: null }, harmony, isMusic: false });
     const { rerender } = render(<ArView />);
+    expect(document.querySelector('.ar-light').dataset.on).toBe('false'); // talk or a fan, however loud, is not music
+    expect(screen.getByRole('status').textContent).toBe('Waiting for music');
+
+    listener.current = makeListener({ session: { status: 'listening', source: 'microphone', error: null }, harmony, isMusic: true });
+    rerender(<ArView />);
     expect(document.querySelector('.ar-light').dataset.on).toBe('true');
     expect(document.querySelector('.fx-overlays').dataset.on).toBe('true');
 
-    listener.current = makeListener({ session: { status: 'silent', source: 'microphone', error: null }, harmony });
+    listener.current = makeListener({ session: { status: 'silent', source: 'microphone', error: null }, harmony, isMusic: false });
     rerender(<ArView />);
     expect(document.querySelector('.ar-light').dataset.on).toBe('true'); // a short pause keeps it lit
     act(() => { vi.advanceTimersByTime(1600); });
@@ -204,33 +214,53 @@ describe('ArView', () => {
     vi.useRealTimers();
   });
 
-  it('remembers the effect, keeps band effects above the crowd line, and covers the whole view for a speaker', () => {
+  it('keeps the camera screen to the design, with everything else in the settings', () => {
     listener.current = makeListener({ session: { status: 'listening', source: 'microphone', error: null } });
     render(<ArView />);
-    expect(screen.getByRole('slider', { name: 'Stage and audience line' })).toBeTruthy();
+    // On the camera screen: the status, the effect's name, the effect bar, the stop button. Nothing else.
+    expect(screen.queryByRole('slider')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Colour chart' })).toBeNull();
+    expect(document.querySelector('.ar-cards')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Dream' }));
     expect(screen.getByRole('button', { name: 'Dream' }).getAttribute('aria-pressed')).toBe('true');
     expect(localStorage.getItem('seesound.ar.effect')).toBe('dream');
-    fireEvent.keyDown(screen.getByRole('slider'), { key: 'ArrowUp' });
-    expect(Number(localStorage.getItem('seesound.ar.crowdLine'))).toBeCloseTo(0.68);
 
+    // The audience line is adjusted from the settings, then put away.
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Adjust the audience line' }));
+    expect(screen.queryByRole('region', { name: 'Settings' })).toBeNull();
+    fireEvent.keyDown(screen.getByRole('slider', { name: 'Stage and audience line' }), { key: 'ArrowUp' });
+    expect(Number(localStorage.getItem('seesound.ar.crowdLine'))).toBeCloseTo(0.68);
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(screen.queryByRole('slider')).toBeNull();
+
+    // Speaker: the whole view, and no audience line to adjust.
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
     fireEvent.click(screen.getByRole('button', { name: 'Speaker' }));
     expect(localStorage.getItem('seesound.ar.target')).toBe('speaker');
-    expect(screen.queryByRole('slider')).toBeNull(); // no crowd to keep clear
+    expect(screen.queryByRole('button', { name: 'Adjust the audience line' })).toBeNull();
     expect(document.querySelector('.screen-fx').dataset.mask).toBe('2');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Off' }));
+    // Effects off and back on brings back the last effect; the staff and cards can be shown.
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Screen effect' }));
     expect(document.querySelector('.screen-fx')).toBeNull();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Screen effect' }));
+    expect(localStorage.getItem('seesound.ar.effect')).toBe('dream');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Staff and chord cards' }));
+    expect(document.querySelector('.ar-cards')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('region', { name: 'Settings' })).toBeNull();
   });
 
   it('keeps the colours going and says why when the camera fails', async () => {
     mockCamera(vi.fn().mockRejectedValue(Object.assign(new Error('busy'), { name: 'NotReadableError' })));
     listener.current = makeListener({ session: { status: 'listening', source: 'microphone', error: null } });
     render(<ArView />);
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Switch camera' })));
     expect(screen.getByRole('alert').textContent).toContain('in use by another app');
     expect(document.querySelector('.stage-light')).toBeTruthy();
-    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Beat flash' }));
     expect(localStorage.getItem('seesound.beatFlash')).toBe('off');
   });
 });

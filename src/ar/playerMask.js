@@ -62,16 +62,28 @@ export function performerBoxes(performers = []) {
 }
 
 /**
+ * What the stage light may aim at: each performer (flagged when they hold the microphone) and each loudspeaker.
+ * @param {object[]} performers pipeline stages.performers
+ * @param {object[]} [sources] pipeline stages.sources (loudspeakers)
+ */
+export function spotTargets(performers = [], sources = []) {
+  return [
+    ...performers.map((p) => ({ box: p.person.box, isSinger: p.instrument?.cls === 'Microphone' })),
+    ...sources.map((s) => ({ box: s.box, isSinger: false })),
+  ].slice(0, MAX_PLAYERS);
+}
+
+/**
  * The players to mask now: new boxes when the detector saw someone; the last boxes, for up to HOLD_MS,
  * when it saw no one.
  * @param {{ boxes: number[][], seenAt: number }} held
  * @param {number[][]} boxes this detection's boxes
  * @param {number} now
  */
-export function holdPlayers(held, boxes, now) {
-  if (boxes.length > 0) return { boxes, seenAt: now };
-  if (held.boxes.length > 0 && now - held.seenAt <= HOLD_MS) return held;
-  return { boxes: [], seenAt: held.seenAt };
+export function holdPlayers(held, boxes, now, targets = []) {
+  if (boxes.length > 0 || targets.length > 0) return { boxes, targets, seenAt: now };
+  if ((held.boxes.length > 0 || held.targets?.length > 0) && now - held.seenAt <= HOLD_MS) return held;
+  return { boxes: [], targets: [], seenAt: held.seenAt };
 }
 
 /** How a video frame is cropped to cover the view: the share of the video shown on each axis. */

@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CrowdLine } from '../src/ar/CrowdLine.jsx';
-import { EffectPicker } from '../src/ar/EffectPicker.jsx';
+import { HudBottom, HudTop, StatusPill } from '../src/ar/ArHud.jsx';
 import { MASK, MAX_SIDE, bufferSize, createFxRenderer, rectArray } from '../src/ar/fxRenderer.js';
 import {
   AR_MODEL_ID, DETECT_EVERY_MS, HOLD_MS, MAX_PLAYERS, SLOW_MS,
@@ -51,10 +51,10 @@ describe('screen effect settings', () => {
     expect(pulseZoom(1)).toBeCloseTo(1.05);
   });
 
-  it('counts music as playing only when sound is heard and a chord is found', () => {
-    expect(isMusicPlaying('listening', { root: 0 })).toBe(true);
-    expect(isMusicPlaying('silent', { root: 0 })).toBe(false);
-    expect(isMusicPlaying('listening', null)).toBe(false);
+  it('counts music as playing only when sound is heard and judged to be music', () => {
+    expect(isMusicPlaying('listening', true)).toBe(true);
+    expect(isMusicPlaying('silent', true)).toBe(false);
+    expect(isMusicPlaying('listening', false)).toBe(false);
   });
 
   it('fades the effect strength toward its target and snaps when close', () => {
@@ -71,11 +71,12 @@ describe('screen effect settings', () => {
   });
 
   it('remembers the effect, the target and the crowd line, ignoring bad saved values', () => {
-    expect(readFxSettings()).toEqual({ effect: DEFAULT_EFFECT, target: DEFAULT_TARGET, crowdLine: DEFAULT_CROWD_LINE });
+    expect(readFxSettings()).toEqual({ effect: DEFAULT_EFFECT, target: DEFAULT_TARGET, crowdLine: DEFAULT_CROWD_LINE, showScore: false });
     saveFxSetting('effect', 'dream');
     saveFxSetting('target', 'speaker');
     saveFxSetting('crowdLine', 0.5);
-    expect(readFxSettings()).toEqual({ effect: 'dream', target: 'speaker', crowdLine: 0.5 });
+    saveFxSetting('showScore', true);
+    expect(readFxSettings()).toEqual({ effect: 'dream', target: 'speaker', crowdLine: 0.5, showScore: true });
     localStorage.setItem(STORAGE_KEYS.effect, 'sparkles');
     localStorage.setItem(STORAGE_KEYS.target, 'radio');
     expect(readFxSettings()).toMatchObject({ effect: DEFAULT_EFFECT, target: DEFAULT_TARGET });
@@ -118,10 +119,13 @@ describe('player mask', () => {
   });
 
   it('holds the last players briefly when a detection misses them', () => {
-    const seen = holdPlayers({ boxes: [], seenAt: 0 }, [[0, 0, 1, 1]], 1000);
-    expect(seen).toEqual({ boxes: [[0, 0, 1, 1]], seenAt: 1000 });
+    const seen = holdPlayers({ boxes: [], targets: [], seenAt: 0 }, [[0, 0, 1, 1]], 1000);
+    expect(seen).toEqual({ boxes: [[0, 0, 1, 1]], targets: [], seenAt: 1000 });
     expect(holdPlayers(seen, [], 1000 + HOLD_MS)).toBe(seen);
-    expect(holdPlayers(seen, [], 1001 + HOLD_MS)).toEqual({ boxes: [], seenAt: 1000 });
+    expect(holdPlayers(seen, [], 1001 + HOLD_MS)).toEqual({ boxes: [], targets: [], seenAt: 1000 });
+    // A loudspeaker alone (no players) still counts as something seen.
+    const speaker = [{ box: [0.1, 0.1, 0.2, 0.3], isSinger: false }];
+    expect(holdPlayers(seen, [], 5000, speaker)).toEqual({ boxes: [], targets: speaker, seenAt: 5000 });
   });
 
   it('maps video positions through the cover crop and finds the stage bottom', () => {
@@ -297,6 +301,7 @@ describe('usePlayerDetector', () => {
     worker.send({ type: 'result', id: 1, width: 480, height: 270, raw, ms: 200 });
     expect(result.current.status).toBe('ready');
     expect(result.current.boxes).toHaveLength(1);
+    expect(result.current.targets).toEqual([{ box: expect.any(Array), isSinger: false }]);
     worker.send({ type: 'error', id: 2, message: 'one bad frame' });
     expect(result.current.status).toBe('ready');
   });
@@ -307,7 +312,7 @@ describe('usePlayerDetector', () => {
     worker.send({ type: 'ready' });
     worker.send({ type: 'result', id: 1, width: 480, height: 270, raw: [], ms: SLOW_MS + 1 });
     worker.send({ type: 'result', id: 2, width: 480, height: 270, raw: [], ms: SLOW_MS + 1 });
-    expect(result.current).toEqual({ status: 'slow', boxes: [], error: null });
+    expect(result.current).toEqual({ status: 'slow', boxes: [], targets: [], error: null });
     expect(worker.terminate).toHaveBeenCalled();
     worker.send({ type: 'ready' }); // ignored once stopped
     expect(result.current.status).toBe('slow');
@@ -317,7 +322,7 @@ describe('usePlayerDetector', () => {
     const worker = fakeWorker();
     const { result, unmount } = renderHook(() => usePlayerDetector(video, true, { nav: STRONG, createWorker: () => worker }));
     worker.send({ type: 'error', message: 'offline' });
-    expect(result.current).toEqual({ status: 'error', boxes: [], error: 'offline' });
+    expect(result.current).toEqual({ status: 'error', boxes: [], targets: [], error: 'offline' });
     unmount();
 
     const crashing = fakeWorker();
@@ -360,11 +365,11 @@ describe('ScreenFx', () => {
     const { container, rerender } = render(<ScreenFx videoRef={ref} effect="prism" target="band" isMusicOn={false} beat={null} isMirrored={false} hasCamera={false} crowdLine={0.6} boxes={[]} />);
     const overlays = container.querySelector('.fx-overlays');
     expect(overlays.dataset.on).toBe('false');
-    expect(overlays.style.clipPath).toMatch(/inset\(0(px)? 0(px)? 40(\.0)?%/);
+    expect(overlays.style.getPropertyValue('--stage-bottom')).toBe('60.0%');
     expect(container.querySelectorAll('.fx-bokeh')).toHaveLength(BOKEH.length);
     expect(container.querySelectorAll('.fx-leak')).toHaveLength(2);
     rerender(<ScreenFx videoRef={ref} effect="prism" target="speaker" isMusicOn beat={{ flashAt: 10 }} isMirrored={false} hasCamera={false} crowdLine={0.6} boxes={[]} />);
-    expect(container.querySelector('.fx-overlays').style.clipPath).toMatch(/inset\(0(px)?( 0(px)?)*( 0(\.0)?%)?/);
+    expect(container.querySelector('.fx-overlays').style.getPropertyValue('--stage-bottom')).toBe('100.0%');
     expect(container.querySelector('.fx-overlays').dataset.on).toBe('true');
     expect(container.querySelector('.screen-fx').dataset.mask).toBe(String(MASK.all));
     rerender(<ScreenFx videoRef={ref} effect="glitch" target="band" isMusicOn beat={null} isMirrored={false} hasCamera={false} crowdLine={0.6} boxes={[]} />);
@@ -394,16 +399,41 @@ describe('ScreenFx', () => {
   });
 });
 
-describe('EffectPicker and CrowdLine', () => {
-  it('picks an effect and where the music comes from', () => {
+describe('HUD and CrowdLine', () => {
+  it('shows the four designed effects in one bar and a round stop button', () => {
     const onEffect = vi.fn();
-    const onTarget = vi.fn();
-    render(<EffectPicker effect="prism" target="band" onEffect={onEffect} onTarget={onTarget} />);
+    const onStop = vi.fn();
+    render(<HudBottom effect="prism" onEffect={onEffect} onStop={onStop} />);
+    const bar = screen.getByRole('group', { name: 'Screen effect' });
+    expect([...bar.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Prism', 'Glitch', 'Dream', 'Kaleido']);
     expect(screen.getByRole('button', { name: 'Prism' }).getAttribute('aria-pressed')).toBe('true');
     fireEvent.click(screen.getByRole('button', { name: 'Glitch' }));
     expect(onEffect).toHaveBeenCalledWith('glitch');
-    fireEvent.click(screen.getByRole('button', { name: 'Speaker' }));
-    expect(onTarget).toHaveBeenCalledWith('speaker');
+    fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+    expect(onStop).toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Resume' })).toBeNull();
+  });
+
+  it('reads one value at a glance: the chord while music plays, else why it is quiet', () => {
+    const chord = { root: 9, quality: 'minor' };
+    const { rerender } = render(<StatusPill chord={chord} isMusicOn fallback="Waiting for music" />);
+    expect(screen.getByRole('status').textContent).toBe('Am');
+    rerender(<StatusPill chord={null} isMusicOn fallback="Waiting for music" />);
+    expect(screen.getByRole('status').textContent).toBe('…');
+    rerender(<StatusPill chord={chord} isMusicOn={false} fallback="Waiting for music" />);
+    expect(screen.getByRole('status').textContent).toBe('Waiting for music');
+  });
+
+  it('offers full screen only where the browser allows it', () => {
+    const toggle = vi.fn();
+    const { rerender } = render(<HudTop chord={null} isMusicOn={false} fallback="" effect="dream" isSettingsOpen={false} onSettings={vi.fn()} fullscreen={{ isSupported: true, isOn: false, toggle }} />);
+    expect(screen.getByText('Dream')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Full screen' }));
+    expect(toggle).toHaveBeenCalled();
+    rerender(<HudTop chord={null} isMusicOn={false} fallback="" effect="dream" isSettingsOpen={false} onSettings={vi.fn()} fullscreen={{ isSupported: true, isOn: true, toggle }} />);
+    expect(screen.getByRole('button', { name: 'Leave full screen' })).toBeTruthy();
+    rerender(<HudTop chord={null} isMusicOn={false} fallback="" effect="dream" isSettingsOpen={false} onSettings={vi.fn()} fullscreen={{ isSupported: false, isOn: false, toggle }} />);
+    expect(screen.queryByRole('button', { name: /full screen/i })).toBeNull();
   });
 
   it('moves the crowd line by dragging and with the keyboard', () => {

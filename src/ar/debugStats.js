@@ -26,6 +26,13 @@ function formatWakeLock(wakeLock) {
   return wakeLock.error ? `${t('ar.debug.no')} (${wakeLock.error})` : t('ar.debug.no');
 }
 
+/** "Music · clear 0.92 / hold 0.61": the music detector's verdict and the shares it is based on. */
+function formatMusic(stats) {
+  if (stats.isMusic === undefined) return DASH;
+  const shares = stats.musicShares ? ` · ${stats.musicShares.clear.toFixed(2)} / ${stats.musicShares.hold.toFixed(2)}` : '';
+  return `${t(stats.isMusic ? 'ar.debug.music.yes' : 'ar.debug.music.no')}${shares}`;
+}
+
 function formatPlayers(players) {
   if (!players || players.status === 'off') return DASH;
   const status = t(`ar.debug.players.${players.status}`);
@@ -44,6 +51,7 @@ export function debugRows({ fps = null, stats = {}, harmony = {}, lightMs = null
     { id: 'lead', labelKey: 'ar.debug.lead', value: fmtMs(stats.leadMs, 0) },
     { id: 'cpu', labelKey: 'ar.debug.cpu', value: stats.chunks > 0 ? fmtMs(stats.processMs, 2) : DASH },
     { id: 'source', labelKey: 'ar.debug.source', value: formatSource(stats.source) },
+    { id: 'music', labelKey: 'ar.debug.music', value: formatMusic(stats) },
     { id: 'isolated', labelKey: 'ar.debug.isolated', value: isolated ? t('ar.debug.yes') : t('ar.debug.no') },
     { id: 'wakeLock', labelKey: 'ar.debug.wakeLock', value: formatWakeLock(wakeLock) },
   ];

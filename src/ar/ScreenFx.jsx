@@ -80,7 +80,7 @@ function FxOverlays({ effect, isMusicOn, bottom }) {
   const leaks = leakColors(effect);
   const hasSparkle = Boolean(leaks);
   return (
-    <div className="fx-overlays" data-on={isMusicOn} aria-hidden="true" style={{ clipPath: `inset(0 0 ${((1 - bottom) * 100).toFixed(1)}% 0)` }}>
+    <div className="fx-overlays" data-on={isMusicOn} aria-hidden="true" style={{ '--stage-bottom': `${(bottom * 100).toFixed(1)}%` }}>
       {leaks && (
         <>
           <span className="fx-leak is-a" style={{ '--c': leaks[0] }} />

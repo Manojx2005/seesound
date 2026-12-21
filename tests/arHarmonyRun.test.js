@@ -48,7 +48,38 @@ describe('createHarmonyRun', () => {
     expect(st.levelDb).toBeGreaterThan(-60);
 
     run.reset();
-    expect(run.stats()).toEqual({ levelDb: -Infinity, processMs: 0, melodyMs: 0, chunks: 0, leadMs: null });
+    expect(run.stats()).toEqual({ levelDb: -Infinity, processMs: 0, melodyMs: 0, chunks: 0, leadMs: null, isMusic: false, musicShares: { clear: 0, hold: 0 } });
+  });
+
+  it('judges a held chord to be music, and passes its chords and beats on', () => {
+    const run = createHarmonyRun({ sampleRate: 48000 });
+    const audio = makeBeatAudio(48000, 6);
+    const types = new Set();
+    let last = null;
+    for (let i = 0; i < audio.length; i += 2048) {
+      last = run.push(audio.subarray(i, i + 2048));
+      last.events.forEach((e) => types.add(e.type));
+    }
+    expect(last.isMusic).toBe(true);
+    expect(types.has('chord')).toBe(true);
+    expect(run.stats().musicShares.clear).toBeGreaterThan(0.5);
+  });
+
+  it('drops the chords and beats of background noise, so noise never moves the cards or flashes the light', () => {
+    const run = createHarmonyRun({ sampleRate: 48000 });
+    let seed = 3;
+    const random = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 2 ** 31 - 1; };
+    const types = new Set();
+    let last = null;
+    for (let c = 0; c < 140; c += 1) { // about 6 s of loud noise with claps
+      const chunk = Float32Array.from({ length: 2048 }, (_, i) => 0.1 * random() + (c % 12 === 0 && i < 400 ? 0.8 * random() : 0));
+      last = run.push(chunk);
+      last.events.forEach((e) => types.add(e.type));
+    }
+    expect(last.isSilent).toBe(false);
+    expect(last.isMusic).toBe(false);
+    expect(types.has('chord')).toBe(false);
+    expect(types.has('beat')).toBe(false);
   });
 
   it('reports silence after 1 s of quiet audio and clears it on sound', () => {

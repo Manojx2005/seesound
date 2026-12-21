@@ -2,6 +2,8 @@
 // Pure: the effect table, what the shader is told each frame, overlay positions, and the saved settings.
 
 export const EFFECTS = Object.freeze(['off', 'prism', 'glitch', 'dream', 'kaleido']);
+/** The four effects of the design, shown in the bar on the camera screen ('off' lives in the settings). */
+export const EFFECT_MODES = Object.freeze(EFFECTS.filter((id) => id !== 'off'));
 export const DEFAULT_EFFECT = 'prism';
 
 /** Where the effects go: on the band players, or the whole view (music from a speaker, e.g. a presentation). */
@@ -77,9 +79,9 @@ export function beatPulse(now, beatAt) {
 /** How much the picture is zoomed for a pulse value. */
 export const pulseZoom = (pulse) => 1 + PULSE_ZOOM * pulse;
 
-/** Music counts as playing when the listener hears sound (not silence) and has found a chord. */
-export function isMusicPlaying(status, chord) {
-  return status === 'listening' && Boolean(chord);
+/** Music counts as playing when the listener hears sound (not silence) that its music detector judges to be music. */
+export function isMusicPlaying(status, isMusic) {
+  return status === 'listening' && Boolean(isMusic);
 }
 
 /**
@@ -101,7 +103,10 @@ export const clampCrowdLine = (value) => {
 };
 
 // ── Saved between visits ──
-export const STORAGE_KEYS = Object.freeze({ effect: 'seesound.ar.effect', target: 'seesound.ar.target', crowdLine: 'seesound.ar.crowdLine' });
+export const STORAGE_KEYS = Object.freeze({
+  effect: 'seesound.ar.effect', target: 'seesound.ar.target', crowdLine: 'seesound.ar.crowdLine',
+  showScore: 'seesound.ar.showScore', // the staff and the chord cards: off by default, so the camera stays clear
+});
 
 function readKey(key, storage) {
   try { return storage?.getItem(key) ?? null; } catch { return null; }
@@ -119,6 +124,7 @@ export function readFxSettings(storage = globalThis.localStorage) {
     effect: isEffect(effect) ? effect : DEFAULT_EFFECT,
     target: isTarget(target) ? target : DEFAULT_TARGET,
     crowdLine: line === null ? DEFAULT_CROWD_LINE : clampCrowdLine(Number(line)),
+    showScore: readKey(STORAGE_KEYS.showScore, storage) === 'true',
   };
 }
 
