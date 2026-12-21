@@ -16,6 +16,10 @@
     { "name": "Trombone", "family": "brass", "weight": 1, "prompts": ["a photo of a trombone"] },
     { "name": "Microphone", "family": "vocals", "weight": 0.6, "prompts": ["a photo of a microphone"] }
   ],
+  "_soundSources": "Things the music comes out of that are not instruments (the AR view aims its stage light at them). Kept apart from instruments so nobody is assigned a speaker, and out of the shared vocabularies so the Python bench is unchanged.",
+  "soundSources": [
+    { "name": "Loudspeaker", "vocabularies": { "objects365": ["Speaker"] } }
+  ],
   "vocabularies": {
     "coco": { "person": "Person" },
     "objects365": {

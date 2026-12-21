@@ -1,17 +1,27 @@
 import { useEffect, useState } from 'react';
 import { beamsFor, hazeFor, rightBeamFor } from '../visual/stageLight.js';
+import { aimBeams, beamOnto, hazeOnBeams, singerTarget } from './spotTargets.js';
 
 const FLOOR_PEAK = Object.freeze({ change: 0.95, beat: 0.55 }); // a chord change lights the floor brighter
+
+const MELODY_LAMP = 86;
+const FIXED_MELODY_BEAM = '86,4 66,86 96,86';
 
 /**
  * The chord's notes as coloured stage light over the camera: one beam per note (named at its lamp),
  * a melody-coloured (or key-coloured fallback) beam on the right, fog in the beams' colours, and a warm floor pool on every beat.
- * @param {{ chord: object|null, musicalKey: object|null, melody?: object|null, beat: object|null, isFlashOn?: boolean, onPulse?: Function|null }} props
+ * targets: what the detector found to light (players, loudspeakers, in view %). null = no detector: the beams keep
+ * their fixed stage positions. [] = nothing there: no beams, since lighting empty background shows nothing.
+ * @param {{ chord: object|null, musicalKey: object|null, melody?: object|null, beat: object|null, isFlashOn?: boolean,
+ *   onPulse?: Function|null, targets?: object[]|null, showLabels?: boolean }} props showLabels: the note names at the lamps
  */
-export function StageLight({ chord, musicalKey, melody = null, beat, isFlashOn = true, onPulse = null }) {
-  const beams = beamsFor(chord);
-  const haze = hazeFor(beams);
+export function StageLight({ chord, musicalKey, melody = null, beat, isFlashOn = true, onPulse = null, targets = null, showLabels = true }) {
+  const lamps = beamsFor(chord);
+  const beams = targets ? aimBeams(lamps, targets) : lamps;
+  const haze = targets ? hazeOnBeams(beams) : hazeFor(beams);
   const rightBeam = rightBeamFor(melody, musicalKey);
+  const singer = targets ? singerTarget(targets) : null;
+  const rightPoints = targets ? (singer ? beamOnto(MELODY_LAMP, singer).points : null) : FIXED_MELODY_BEAM;
   return (
     <div className="stage-light" aria-hidden="true">
       <svg className="stage-beams" viewBox="0 0 100 100" preserveAspectRatio="none">
@@ -36,15 +46,17 @@ export function StageLight({ chord, musicalKey, melody = null, beat, isFlashOn =
             <polygon points={beam.points} fill={`url(#beam-${i})`} />
           </g>
         ))}
-        {rightBeam && <g className="stage-beam" style={{ animationDelay: '-2.5s' }}><polygon points="86,4 66,86 96,86" fill="url(#beam-key)" /></g>}
+        {rightBeam && rightPoints && <g className="stage-beam" style={{ animationDelay: '-2.5s' }}><polygon points={rightPoints} fill="url(#beam-key)" /></g>}
       </svg>
       {haze.map((cloud, i) => (
         <span key={i} className="stage-haze" style={{ '--c': cloud.color, left: `${cloud.x}%`, top: `${cloud.y}%`, animationDelay: `${cloud.delay}s` }} />
       ))}
-      <ol className="stage-lamps">
-        {beams.map((beam) => <li key={beam.name} style={{ left: `${beam.lamp}%`, color: beam.color }}>{beam.letter + beam.accidental}</li>)}
-        {rightBeam?.label && <li key="melody" className="is-melody" style={{ left: '81%', color: rightBeam.color }}>{rightBeam.label}</li>}
-      </ol>
+{showLabels && (
+        <ol className="stage-lamps">
+          {lamps.map((beam) => <li key={beam.name} style={{ left: `${beam.lamp}%`, color: beam.color }}>{beam.letter + beam.accidental}</li>)}
+          {rightBeam?.label && <li key="melody" className="is-melody" style={{ left: '81%', color: rightBeam.color }}>{rightBeam.label}</li>}
+        </ol>
+      )}
       {isFlashOn && <FloorPulse beat={beat} onPulse={onPulse} />}
     </div>
   );

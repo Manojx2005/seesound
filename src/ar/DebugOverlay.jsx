@@ -6,7 +6,7 @@ import { useFrameRate } from './useFrameRate.js';
 const POLL_MS = 500;
 
 /** Compact diagnostic overlay enabled via ar.html?debug for phone field reports. */
-export function DebugOverlay({ getStats, harmony, lightMs, wakeLock, melody }) {
+export function DebugOverlay({ getStats, harmony, lightMs, wakeLock, melody, players }) {
   const fps = useFrameRate(true);
   const [stats, setStats] = useState(() => getStats());
 
@@ -24,6 +24,7 @@ export function DebugOverlay({ getStats, harmony, lightMs, wakeLock, melody }) {
     wakeLock,
     isolated: Boolean(globalThis.crossOriginIsolated),
     melody,
+    players,
   });
 
   return (

@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { checklistPlugin } from './server/checklistPlugin.js';
 import { identifyPlugin } from './server/identifyPlugin.js';
 import { lyricaPlugin } from './server/lyricaPlugin.js';
+import { phoneModePlugin } from './server/phoneModePlugin.js';
 import { fileAnalysisPlugin } from './server/fileAnalysisPlugin.js';
 import { visionRuntimePlugin } from './server/visionRuntimePlugin.js';
 import { arIconsPlugin } from './scripts/lib/arIcons.js';
@@ -16,6 +17,13 @@ import { arIconsPlugin } from './scripts/lib/arIcons.js';
 // iPhone Safari ignores COEP: credentialless (so crossOriginIsolated is false there); the AR page no longer uses
 // SharedArrayBuffer or ML workers, so it works on Safari without cross-origin isolation.
 export const TUNNEL_PORT = 5173;
+
+// The app's own pages. The dependency scanner starts from these only, instead of globbing the whole project.
+const PAGES = ['index.html', 'sound-lab.html', 'ar.html', 'vision-lab.html'];
+
+// Folders the page never imports from. data/ alone holds ~54k files, and the project sits in OneDrive, so
+// walking or watching them makes startup and dependency scanning very slow.
+const NOT_APP_CODE = ['**/data/**', '**/eval/**', '**/testImages/**', '**/coverage/**', '**/dist/**', '**/docs/**', '**/runs/**', '**/.venv/**'];
 
 const ISOLATION_HEADERS = {
   'Cross-Origin-Opener-Policy': 'same-origin',
@@ -34,21 +42,31 @@ export default defineConfig(({ mode }) => {
   const isLan = mode === 'lan';
   const isPhone = isTunnel || isLan;
   return {
-    plugins: [react(), arIconsPlugin(), visionRuntimePlugin(), ...(isLan ? [basicSsl({ name: 'seesound-lan' })] : []), ...(isPhone ? [] : [checklistPlugin()]),
+    plugins: [phoneModePlugin(), react(), arIconsPlugin(), visionRuntimePlugin(), ...(isLan ? [basicSsl({ name: 'seesound-lan' })] : []), ...(isPhone ? [] : [checklistPlugin()]),
       lyricaPlugin(),
       identifyPlugin({ shazamKey: env.SHAZAM_RAPIDAPI_KEY ?? '', audiotagKey: env.AUDIOTAG_API_KEY ?? '', acoustidKey: env.ACOUSTID_CLIENT_KEY ?? '' }),
       fileAnalysisPlugin({ python: env.SEESOUND_ANALYSIS_PYTHON ?? (existsSync(analysisPython) ? analysisPython : '') })],
     server: {
       headers: ISOLATION_HEADERS,
+      // The AR page can open a Cloudflare quick tunnel to this server for phones (server/phoneModePlugin.js).
+      allowedHosts: ['.trycloudflare.com'],
+      watch: { ignored: NOT_APP_CODE },
+      // Pre-transform the entry pages while the server starts, so the first page load waits less.
+      warmup: { clientFiles: PAGES },
       // The tunnel serves https on port 443 under *.trycloudflare.com; hot reload has to reconnect that way too.
       ...(isTunnel ? { port: TUNNEL_PORT, strictPort: true, allowedHosts: ['.trycloudflare.com'], hmr: { clientPort: 443 } } : {}),
       ...(isLan ? { host: true, port: TUNNEL_PORT, strictPort: true } : {}),
     },
     preview: { headers: ISOLATION_HEADERS },
     // Pages: the app, the sound review lab, the AR camera and the vision test lab.
-    build: { rollupOptions: { input: ['index.html', 'sound-lab.html', 'ar.html', 'vision-lab.html'] } },
+    build: { rollupOptions: { input: PAGES } },
     worker: { format: 'es', plugins: () => [visionRuntimePlugin()] },
-    optimizeDeps: { exclude: ['@huggingface/transformers', 'onnxruntime-web/wasm'] },
+    optimizeDeps: {
+      entries: PAGES,
+      // Pre-bundle these up front so Vite does not discover them mid-load and reload the page to re-optimize.
+      include: ['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime'],
+      exclude: ['@huggingface/transformers', 'onnxruntime-web/wasm'],
+    },
     test: {
       environment: 'node',
       include: ['tests/**/*.test.{js,jsx}'],

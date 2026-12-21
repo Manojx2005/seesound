@@ -4,6 +4,7 @@
 //
 //   raw detections ─► normalize ─► score filter ─► NMS ─► assign instruments + drop audience ─► place ─► SceneFrame
 import { assignWithAudience } from './audience.js';
+import { isSoundSource } from './classes.js';
 import { filterByScore, nms, normalizeDetections } from './postprocess.js';
 import { placePerformers } from './position.js';
 
@@ -68,10 +69,12 @@ export function runPipeline(raw, size, config = DEFAULT_CONFIG, t = 0) {
   const { detections: normalized, dropped } = normalizeDetections(raw, size);
   const scored = filterByScore(normalized, config);
   const deduped = nms(scored, config.nmsIou);
-  const { performers, audience, unassigned } = assignWithAudience(deduped, config);
+  // Loudspeakers are sound sources, not instruments: kept out of the assignment so nobody "holds" one.
+  const sources = deduped.filter((d) => isSoundSource(d.cls));
+  const { performers, audience, unassigned } = assignWithAudience(deduped.filter((d) => !isSoundSource(d.cls)), config);
   const placed = placePerformers(performers);
   return {
-    stages: { normalized, dropped, scored, deduped, performers: placed, audience, unassigned },
+    stages: { normalized, dropped, scored, deduped, performers: placed, audience, unassigned, sources },
     sceneFrame: toSceneFrame(placed, t),
   };
 }

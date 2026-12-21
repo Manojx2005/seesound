@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef } from 'react';
-import { lockPortrait } from './phone.js';
 import { useCamera } from './useCamera.js';
 import { useHarmonyListener } from './useHarmonyListener.js';
 import { useWakeLock } from './useWakeLock.js';
@@ -10,7 +9,7 @@ const LIVE = new Set(['listening', 'silent']);
 
 /**
  * Coordinates the AR session lifecycle on a phone: camera, lightweight audio listener,
- * Screen Wake Lock, portrait orientation lock, and pausing/resuming when the page is hidden.
+ * Screen Wake Lock, and pausing/resuming when the page is hidden.
  */
 export function useArSession({ doc = globalThis.document } = {}) {
   const camera = useCamera();
@@ -31,7 +30,6 @@ export function useArSession({ doc = globalThis.document } = {}) {
     if (mode === 'demo') listener.startDemo();
     else listener.startMicrophone();
     camera.start(camera.facing);
-    lockPortrait();
   }, [listener, camera]);
 
   const end = useCallback(() => {

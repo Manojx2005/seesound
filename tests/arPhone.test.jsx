@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { initialHarmony } from '../src/harmony/state.js';
 import { FACING } from '../src/ar/camera.js';
-import { isDebug, isMelodyOff, lockPortrait } from '../src/ar/phone.js';
+import { isDebug, isMelodyOff } from '../src/ar/phone.js';
 import { useCamera } from '../src/ar/useCamera.js';
 import { useWakeLock } from '../src/ar/useWakeLock.js';
 
@@ -64,14 +64,13 @@ afterEach(() => {
 });
 
 describe('phone helpers', () => {
-  it('locks portrait when supported and resolves unsupported cleanly otherwise', async () => {
-    const okScreen = { orientation: { lock: vi.fn(() => Promise.resolve()) } };
-    expect(await lockPortrait(okScreen)).toBe('locked');
-    expect(okScreen.orientation.lock).toHaveBeenCalledWith('portrait');
-
-    const failScreen = { orientation: { lock: vi.fn(() => Promise.reject(new Error('not fullscreen'))) } };
-    expect(await lockPortrait(failScreen)).toBe('unsupported');
-    expect(await lockPortrait({})).toBe('unsupported');
+  it('leaves the orientation free, so the view follows the phone into landscape', async () => {
+    const lock = vi.fn(() => Promise.resolve());
+    Object.defineProperty(window.screen, 'orientation', { configurable: true, value: { lock } });
+    render(<ArView />);
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Start camera and microphone' })));
+    expect(lock).not.toHaveBeenCalled();
+    delete window.screen.orientation;
   });
 
   it('parses debug and melody URL flags', () => {
@@ -149,6 +148,7 @@ describe('ArView phone lifecycle', () => {
 
     listener.current = makeListener({ session: { status: 'listening', source: 'microphone', error: null } });
     render(<ArView />);
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
     await act(() => fireEvent.click(screen.getByRole('button', { name: 'Switch camera' })));
     expect(streams[0].track.stop).not.toHaveBeenCalled();
 
@@ -170,7 +170,6 @@ describe('ArView phone lifecycle', () => {
       session: { status: 'paused', source: 'microphone', error: null, blocked: true },
     });
     const { rerender } = render(<ArView />);
-    expect(screen.getByText(/Tap Resume to continue listening/i)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Resume' }));
     expect(listener.current.resume).toHaveBeenCalledTimes(1);
 
@@ -179,6 +178,8 @@ describe('ArView phone lifecycle', () => {
     });
     rerender(<ArView />);
     await act(async () => { await Promise.resolve(); });
-    expect(screen.getByText(/screen may dim or lock/i)).toBeTruthy();
+    expect(screen.queryByText(/screen may dim or lock/i)).toBeNull(); // not on the camera screen…
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    expect(screen.getByText(/screen may dim or lock/i)).toBeTruthy(); // …but in the settings
   });
 });

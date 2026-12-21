@@ -68,6 +68,7 @@ export function useHarmonyListener() {
   const [session, setSession] = useState({ status: 'idle', source: null, error: null });
   const [harmony, setHarmony] = useState(initialHarmony);
   const [melody, setMelody] = useState(null);
+  const [isMusic, setIsMusic] = useState(false);
   const live = useRef({
     context: null, engine: null, enginePromise: null, run: null,
     active: false, source: null, pausedSource: null, runId: 0,
@@ -76,7 +77,8 @@ export function useHarmonyListener() {
   const handleChunk = useCallback((chunk, quality) => {
     const state = live.current;
     if (!state.active || !state.run) return;
-    const { events, isSilent, melody: next } = state.run.push(chunk, quality);
+    const { events, isSilent, isMusic: heardMusic, melody: next } = state.run.push(chunk, quality);
+    setIsMusic((prev) => (prev === heardMusic ? prev : heardMusic));
     if (events.length > 0) setHarmony((prev) => applyHarmonyEvents(prev, events));
     setMelody((prev) => (prev?.midi === next?.midi ? prev : next));
     const status = isSilent ? 'silent' : 'listening';
@@ -98,6 +100,7 @@ export function useHarmonyListener() {
       if (!options.keepHarmony) {
         setHarmony(initialHarmony);
         setMelody(null);
+    setIsMusic(false);
       }
       await connect(engine, runId);
       if (runId !== state.runId) {
@@ -180,6 +183,7 @@ export function useHarmonyListener() {
     state.runId += 1;
     state.engine?.stop();
     setMelody(null);
+    setIsMusic(false);
     setSession((prev) => ({ ...prev, status: 'stopped' }));
   }, []);
 
@@ -197,5 +201,5 @@ export function useHarmonyListener() {
     state.context?.close?.();
   }, []);
 
-  return { session, harmony, melody, startMicrophone, stop, startDemo, pause, resume, getStats };
+  return { session, harmony, melody, isMusic, startMicrophone, stop, startDemo, pause, resume, getStats };
 }

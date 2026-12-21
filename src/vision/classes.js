@@ -30,6 +30,14 @@ export const ALL_PROMPTS = Object.freeze([PERSON_CLASS, ...INSTRUMENT_CLASSES].f
 /** Fixed-class model vocabularies: their label → our class. */
 export const VOCABULARIES = Object.freeze(Object.fromEntries(Object.entries(DATA.vocabularies).map(([k, v]) => [k, Object.freeze({ ...v })])));
 
+/** Things the music comes out of that are not instruments (loudspeakers): never assigned to a person. */
+export const SOUND_SOURCE_NAMES = Object.freeze((DATA.soundSources ?? []).map((c) => c.name));
+const SOURCE_SET = new Set(SOUND_SOURCE_NAMES);
+const SOURCE_VOCABULARIES = new Map(Object.keys(DATA.vocabularies).map((vocabulary) => [vocabulary, new Map(
+  (DATA.soundSources ?? []).flatMap((c) => (c.vocabularies?.[vocabulary] ?? []).map((label) => [label, c.name])),
+)]));
+export const isSoundSource = (name) => SOURCE_SET.has(name);
+
 const PROMPT_TO_CLASS = new Map([PERSON_CLASS, ...INSTRUMENT_CLASSES].flatMap((c) => c.prompts.map((p) => [p, c.name])));
 const CLASS_NAMES = new Set(ALL_CLASS_NAMES);
 const WEIGHTS = new Map(INSTRUMENT_CLASSES.map((c) => [c.name, c.weight]));
@@ -43,9 +51,9 @@ const FAMILIES = new Map(INSTRUMENT_CLASSES.map((c) => [c.name, c.family]));
  * @param {string} [vocabulary] a key of VOCABULARIES, for fixed-class models
  */
 export function classOf(label, vocabulary) {
-  if (vocabulary) return VOCABULARIES[vocabulary]?.[label] ?? null;
+  if (vocabulary) return VOCABULARIES[vocabulary]?.[label] ?? SOURCE_VOCABULARIES.get(vocabulary)?.get(label) ?? null;
   if (PROMPT_TO_CLASS.has(label)) return PROMPT_TO_CLASS.get(label);
-  return CLASS_NAMES.has(label) ? label : null;
+  return CLASS_NAMES.has(label) || SOURCE_SET.has(label) ? label : null;
 }
 
 export const isInstrument = (name) => WEIGHTS.has(name);
