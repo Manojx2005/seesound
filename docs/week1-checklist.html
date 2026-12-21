@@ -1,3 +1,4 @@
+<meta charset="utf-8">
 <title>Chromesthesia Week 1 Checklist</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -177,6 +178,24 @@ const TASKS = {
         desc: 'Settle the points marked [UI/UX] in <code>data/survey_draft.md</code> with the UI/UX teammate and send it to the ML lead. Don’t post it anywhere yet. Post a 5-line summary of the week in team chat.',
         done: 'survey v1 is with the ML lead and the summary is posted before the Friday sync.' },
     ],
+    addedLabel: 'New · added Mon 21 December (some taken over from the ML lead)',
+    added: [
+      { id: 'dx1', day: 'Tue', title: 'Test the AR view on real phones',
+        desc: 'Three AR updates were merged today: effects only while music plays, a design-style camera screen, and music playing on the phone itself. Run <code>npm run dev</code> on a computer, open the app, click <b>ARカメラ</b> and scan the QR code with your phone (it opens a Cloudflare tunnel by itself). On an Android phone, and an iPhone if you can borrow one: (1) play a song in Spotify or YouTube Music and tap 「この端末で流れている音楽で試す」: effects should start within a few seconds, with no spotlights; (2) 「この端末の曲を選んで再生」 with an MP3, also with the volume at 0; (3) on the computer, 「このパソコンの音を聴く」 with a YouTube tab shared with tab audio; (4) talk next to the phone with the music paused, then a fan or a TV talk show: nothing should react; (5) the full-screen button, landscape, and all four effects.',
+        done: '<code>eval/reports/ar_device_test.md</code> has a table (phone model, browser, test, works yes/no, seconds until the effects started, notes), and every failure has a screenshot or screen recording on the shared drive.' },
+      { id: 'dx2', day: 'Tue', title: 'Music or noise: check on real sound',
+        desc: 'The AR view only reacts when it judges the sound to be music. <code>eval/music_gate.mjs</code> got 24 of 24 clips right, but those were synthetic speech, noise and music. Collect 30 real clips of 30–60 s: 15 that are not music (Japanese and English talk, a café, a crowd between songs, applause, an aircon or fan, street noise, a TV talk show) and 15 that are (your phone-gig clips, someone singing alone, a quiet acoustic guitar, EDM, a song through a phone speaker). Name them <code>music_…</code> or <code>noise_…</code> and run <code>node eval/music_gate.mjs &lt;folder&gt;</code> (needs ffmpeg).',
+        done: '<code>eval/reports/music_gate.md</code> has the output table and lists every clip judged wrong, and <code>data/music_gate_testset/manifest.csv</code> lists file, source, licence and what each clip is. Audio stays on the shared drive.' },
+      { id: 'dx3', day: 'Wed', title: 'Tune the detector for the AR camera',
+        desc: 'The AR camera finds the band with D-FINE S (<code>onnx-community/dfine_s_obj365-ONNX</code>), but the pipeline thresholds were tuned for OWL-ViT, whose scores are much lower. On your held-out frames (<code>data/vision_testset/labels.test.json</code>), run the model once with <code>npm run eval:vision -- --model onnx-community/dfine_s_obj365-ONNX --raw-out &lt;file&gt;</code>, then try settings without re-running it: <code>--raw-in &lt;file&gt; --set personThreshold=… --set instrumentThreshold=…</code>. Try 0.2–0.6 for people and 0.1–0.5 for instruments.',
+        done: '<code>eval/vision/&lt;date&gt;-dfine/report.md</code> names the best pair, with “performer fully right” and audience removed next to OWL-ViT’s numbers, so the ML lead can set them in the AR view.' },
+      { id: 'dx4', day: 'Thu', title: 'Spotlight and band-mask check on video',
+        desc: 'In the AR view the spotlights now aim at detected players and loudspeakers, and in Band mode the screen effects cover only the band. Play 5 concert videos and 3 talk or presentation videos with a visible speaker full-screen on a monitor, and point the AR camera at them (phone, Band mode; Speaker mode for the talks). Take 3 screenshots a few seconds apart for each.',
+        done: '<code>eval/reports/spotlights.md</code> notes for each video whether the beams land on people or speakers, whether any beam lights empty background, and whether effects spill onto the audience. Screenshots stay on the shared drive.' },
+      { id: 'dx5', day: 'Mon 28', title: 'Build the new chord training sets and train',
+        desc: 'Taken over from the ML lead. <code>scripts/chord-model/</code> now drops duplicate songs and reads ChoCo performers. Ask the ML lead for the annotation folders <code>isophonics</code>, <code>uspop2002</code>, <code>rwc-pop</code> and <code>robbie-williams</code> (annotations only, on the shared drive) and put them in <code>data/progressions/raw/</code>. Then build the sets as <code>scripts/chord-model/README.md</code> shows, for example <code>node scripts/chord-model/build-set.mjs &lt;out&gt;/train data/progressions/raw/rwc-pop</code> and <code>… data/progressions/raw/robbie-williams --artist "Robbie Williams"</code>, and train with <code>python scripts/chord-model/train.py &lt;out&gt;/train &lt;out&gt;/train-bb</code>. The log names every duplicate it drops. The recordings come from YouTube and stay outside git.',
+        done: '<code>eval/reports/chord_retrain.md</code> lists songs kept per set, duplicates dropped and the validation accuracy, and <code>model.json</code> is with the ML lead, who checks it on the 27 held-out songs before anything ships.' },
+    ],
   },
   ux: {
     name: 'UI/UX teammate',
@@ -217,7 +236,7 @@ const TASKS = {
   },
 };
 
-const ALL = Object.values(TASKS).flatMap((t) => [...t.today, ...t.week, ...(t.next ?? [])]);
+const ALL = Object.values(TASKS).flatMap((t) => [...t.today, ...t.week, ...(t.next ?? []), ...(t.added ?? [])]);
 const API = '/api/checklist';
 const NAME_KEY = 'seesound.checklist.name';
 const LOCAL_KEY = 'seesound.checklist.progress';
@@ -242,7 +261,8 @@ function columnHtml(key) {
     <div class="finish"><strong>By the end of today</strong><ol>${t.finish.map((f) => `<li>${f}</li>`).join('')}</ol></div>
     <h3>Today, in order</h3><ul class="list">${t.today.map((x) => itemHtml(x, false)).join('')}</ul>
     <h3>Rest of the week</h3><ul class="list">${t.week.map((x) => itemHtml(x, true)).join('')}</ul>
-    ${t.next ? `<h3>${t.nextLabel}</h3><ul class="list">${t.next.map((x) => itemHtml(x, true)).join('')}</ul>` : ''}`;
+    ${t.next ? `<h3>${t.nextLabel}</h3><ul class="list">${t.next.map((x) => itemHtml(x, true)).join('')}</ul>` : ''}
+    ${t.added ? `<h3>${t.addedLabel}</h3><ul class="list">${t.added.map((x) => itemHtml(x, true)).join('')}</ul>` : ''}`;
 }
 
 const timeFmt = (iso) => (iso ? new Date(iso).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : '');
