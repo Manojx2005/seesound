@@ -20,6 +20,8 @@ const TEMPLATES = PITCH_NAMES.flatMap((_, root) => Object.entries(CHORD_QUALITIE
   root, quality: name, pcs: intervals.map((pc) => (pc + root) % 12), norm: Math.sqrt(intervals.length),
 })));
 const EMPTY_CHORD = TEMPLATES.length;
+/** The chord templates in observation order ({ root, quality, pcs }); index TEMPLATES.length is "no chord". */
+export const CHORD_TEMPLATES = TEMPLATES;
 const TRANSITION_PENALTY = .16; // into or out of "no chord"
 
 const costCache = new WeakMap();
@@ -133,11 +135,50 @@ export function smoothChord(history, model = DEFAULT_CHORD_MODEL) {
       return score + best;
     });
   }
-  const index = bestState(scores);
+  return chordFromState(bestState(scores), scores, history.at(-1), history.at(-2));
+}
+
+/**
+ * The chord for every observation of a whole recording at once (offline Viterbi). Each frame's chord is chosen
+ * knowing the frames after it too, so a chord is only changed when later evidence agrees: no flicker on a
+ * passing note. changeScale multiplies the learned change costs (higher holds chords longer).
+ * Returns one chord (smoothChord's shape) or null per observation.
+ */
+export function chordPath(observations, model = DEFAULT_CHORD_MODEL, { changeScale = 1 } = {}) {
+  const frames = observations.length;
+  if (!frames) return [];
+  const costs = changeCosts(model);
+  const n = EMPTY_CHORD + 1;
+  const back = new Uint16Array(frames * n);
+  let scores = Float64Array.from(observations[0].scores);
+  for (let t = 1; t < frames; t += 1) {
+    const next = new Float64Array(n);
+    const observed = observations[t].scores;
+    for (let to = 0; to < n; to += 1) {
+      let best = scores[to];
+      let from = to;
+      const row = to * n;
+      for (let k = 0; k < n; k += 1) {
+        const value = scores[k] - changeScale * costs[row + k];
+        if (value > best) { best = value; from = k; }
+      }
+      next[to] = observed[to] + best;
+      back[t * n + to] = from;
+    }
+    scores = next;
+  }
+  const states = new Array(frames);
+  states[frames - 1] = bestState(scores);
+  for (let t = frames - 1; t > 0; t -= 1) states[t - 1] = back[t * n + states[t]];
+  return states.map((index, t) => chordFromState(index, observations[t].scores, observations[t], observations[t - 1]));
+}
+
+/** A chord result for template `index`; `scores` decide how clear it is against its challengers. */
+function chordFromState(index, scores, observation, previousObservation) {
   if (index === EMPTY_CHORD) return null;
   const { root, quality: name } = TEMPLATES[index];
-  const { scores: latest, bass: observed } = history.at(-1);
-  const previous = history.at(-2)?.bass;
+  const { scores: latest, bass: observed } = observation;
+  const previous = previousObservation?.bass;
   const reliableBass = observed?.confidence >= .55
     && (!previous || previous.pc === observed.pc || observed.confidence >= .85);
   const bass = reliableBass ? observed.pc : null;

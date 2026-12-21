@@ -10,6 +10,8 @@ import { Lyrics, SongCard, SongControls } from './components/SongCard.jsx';
 import { Stage } from './components/Stage.jsx';
 import { SoundInspector } from './components/inspector/SoundInspector.jsx';
 import { SoundSummary } from './components/inspector/SoundSummary.jsx';
+import { DemoSongButton } from './components/DemoSong.jsx';
+import { LiveStage } from './visual/LiveStage.jsx';
 import { FileAnalysis } from './components/inspector/FileAnalysis.jsx';
 import { AppHeader } from './components/nav/AppHeader.jsx';
 import { useHashTab } from './components/nav/useHashTab.js';
@@ -119,10 +121,14 @@ export default function App() {
 
       {tab === 'listen' && (
         <main className="layout" id="view-listen" role="tabpanel" aria-labelledby="tab-listen">
-          <Stage model={model} session={session} shown={display?.headline ?? null}>
-            {match && <SongCard match={match} />}
-            {match && <Lyrics match={match} lyrics={songId.lyrics} color={display?.headline?.color} />}
-          </Stage>
+          <div className="experience-hero" data-show-mode>
+            <Stage model={model} session={session} shown={display?.headline ?? null}>
+              {!isActive && <DemoSongButton isReady={model.status !== 'error'} onFile={(file) => { lens.stopReference(); startFile(file); }} />}
+              {match && <SongCard match={match} />}
+              {match && <Lyrics match={match} lyrics={songId.lyrics} color={display?.headline?.color} />}
+            </Stage>
+            <LiveStage harmony={harmony} level={level} isListening={isListening} />
+          </div>
           <div className="panel-stack">
             <section className="panel" aria-label={t('meter.input')}>
               <Meters level={level} gainDb={display?.gainDb ?? 0} isBoosted={display?.isBoosted ?? false} music={display?.music} />

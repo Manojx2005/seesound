@@ -8,6 +8,7 @@ coverage/
 testImages/
 *.wav
 *.mp3
+!public/demo/demo-song.mp3
 *.flac
 *.ogg
 *.m4a

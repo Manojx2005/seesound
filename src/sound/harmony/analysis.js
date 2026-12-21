@@ -5,7 +5,9 @@ import { chordTension, harmonyChangeRate, intervalReadings, spectralConsonance }
 import { psychoacousticRoughness } from '../extractors/timbreExtra.js';
 import { DEFAULT_KEY_PROFILE, tonalKey } from './key.js';
 import { DEFAULT_CHORD_MODEL } from './prior.js';
-import { ACTIVE_SIZE, bassEstimate, harmonicPeaks, MIN_SIZE, pitchEvidence, SIZE } from './spectrum.js';
+import { ACTIVE_SIZE, bassEstimate, harmonicPeaks, MIN_SIZE, pitchEvidence, semitoneSpectrum, SIZE, windowSpectrum } from './spectrum.js';
+import { createChordModel, MODEL_MIX, modelObservation } from './chordModel.js';
+import CHORD_MODEL from './chordModel.json' with { type: 'json' };
 
 const plain = (_, fn) => fn();
 // Late-reverb estimate: a slow average of recent chroma, partly subtracted so the previous chord's tail does not
@@ -44,7 +46,9 @@ export function supportedChroma(chroma, notes) {
   return chroma.map((value, pc) => confirmed.has(pc) ? value * 1.12 : value);
 }
 
-export function createHarmonyAnalysis(sampleRate, { keyProfile = DEFAULT_KEY_PROFILE, measure = plain, chordModel = DEFAULT_CHORD_MODEL } = {}) {
+export function createHarmonyAnalysis(sampleRate, { keyProfile = DEFAULT_KEY_PROFILE, measure = plain, chordModel = DEFAULT_CHORD_MODEL, learned = CHORD_MODEL, mix = MODEL_MIX } = {}) {
+  // The trained chord model (chordModel.js, scripts/chord-model); learned: null scores chords with the rules alone.
+  const model = learned ? createChordModel(learned) : null;
   const factor = Math.max(1, Math.round(sampleRate / 12000));
   const rate = sampleRate / factor;
   const hop = Math.round(rate / 10);
@@ -84,7 +88,10 @@ export function createHarmonyAnalysis(sampleRate, { keyProfile = DEFAULT_KEY_PRO
   }
 
   function analyse(time, tuning, notes) {
-    const peaks = measure('harmony spectrum', () => harmonicPeaks(ring.latest(Math.min(ring.size, ACTIVE_SIZE)), rate));
+    const audio = ring.latest(Math.min(ring.size, ACTIVE_SIZE));
+    const spectrum = measure('harmony spectrum', () => windowSpectrum(audio));
+    const peaks = measure('harmony peaks', () => harmonicPeaks(audio, rate, spectrum));
+    const pitchSpectrum = semitoneSpectrum(spectrum, rate, tuning);
     const evidence = measure('harmony chroma', () => pitchEvidence(peaks, tuning));
     const bass = measure('pitch.bass', () => bassEstimate(evidence));
     silence = peaks.length ? 0 : silence + 1;
@@ -106,13 +113,17 @@ export function createHarmonyAnalysis(sampleRate, { keyProfile = DEFAULT_KEY_PRO
       // A bass that is still sounding is scored as usual; one remembered after it faded anchors harder (chord.js).
       const isRemembered = !(bass && bass.midi < BASS_ANCHOR_MIDI) && heldBass?.confidence >= HELD_BASS_MIN;
       const chordBass = isRemembered ? { ...heldBass, isHeld: true } : bass;
-      windowScores = [...windowScores.slice(-6), chordCandidates(chordChroma, chordBass, tonality.key, bass, chordModel)];
+      const rules = chordCandidates(chordChroma, chordBass, tonality.key, bass, chordModel);
+      const observation = model ? modelObservation(model.push(pitchSpectrum), rules, mix) : rules;
+      windowScores = [...windowScores.slice(-6), observation];
       const result = smoothChord(windowScores, chordModel);
       return result?.isClear ? result : null;
     });
     const changeRate = measure('harmony.changeRate', () => countChange(chord, time));
     return {
       time, chord, bass, changeRate, ...tonality, keyChroma: accumulated,
+      candidates: windowScores.at(-1) ?? null, // this frame's chord scores, for whole-file smoothing (chordPath)
+      pitchSpectrum, // the chord model's input (semitoneSpectrum)
       intervals: measure('harmony.intervals', () => intervalReadings(evidence.notes)),
       consonance: measure('harmony.consonance', () => spectralConsonance(peaks)),
       roughness: peaks.length ? psychoacousticRoughness({ peaks, power: 1 }) : null,

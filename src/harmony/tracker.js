@@ -96,7 +96,7 @@ const mean = (values) => values.reduce((a, b) => a + b, 0) / (values.length || 1
 const TARGET_LEVEL = fromDbfs(DEFAULT_LOUDNESS.targetDbfs);
 const MAX_GAIN = fromDbfs(DEFAULT_LOUDNESS.maxGainDb);
 
-export function createHarmonyTracker({ sampleRate, config = TRACKER, measure = (_, task) => task() }) {
+export function createHarmonyTracker({ sampleRate, config = TRACKER, measure = (_, task) => task(), learned, mix }) {
   const factor = Math.max(1, Math.round(sampleRate / config.targetRate));
   const rate = sampleRate / factor;
   const frameRate = rate / config.hop;
@@ -120,7 +120,7 @@ export function createHarmonyTracker({ sampleRate, config = TRACKER, measure = (
   const fresh = () => ({
     decimateSum: 0, decimateCount: 0, sinceHop: 0, frame: 0,
     previousLog: null, envelope: [], level: null,
-    keyChroma: new Float64Array(12), chord: null, analysis: createHarmonyAnalysis(sampleRate),
+    keyChroma: new Float64Array(12), chord: null, analysis: createHarmonyAnalysis(sampleRate, { ...(learned !== undefined ? { learned } : {}), ...(mix ? { mix } : {}) }),
     key: null, beat: null, lastEmitted: null, strengthQueue: [], energy: [], hopEnergy: 0,
   });
   s = fresh();
@@ -207,7 +207,7 @@ export function createHarmonyTracker({ sampleRate, config = TRACKER, measure = (
     const events = [];
     for (const frame of s.analysis.push(chunk)) {
       s.chord = trackerChord(frame.chord, { prevChord: s.chord, key: s.key });
-      events.push({ type: 'chord', time: frame.time, chord: s.chord });
+      events.push({ type: 'chord', time: frame.time, chord: s.chord, candidates: frame.candidates ?? null, key: s.key });
     }
     for (let i = 0; i < chunk.length; i += 1) {
       s.decimateSum += Number.isFinite(chunk[i]) ? chunk[i] : 0;
