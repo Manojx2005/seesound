@@ -51,6 +51,101 @@ What changed against the findings above:
   room 0.676 → 0.685, crowd 0.686 → 0.695, phone 0.720 → 0.725, cheap phone 0.755 (unchanged; its mic already cuts the deep bass).
 - **First-pass next-chord guesses are still the weak spot** (about 40%): the corpus guess after G in C major is still C, not Am.
 
+## Real instruments (re-run on main, 2026-12-21)
+
+The same scripts on `main` at `30eb8f8` (the trained chord model and whole-song smoothing), run on 7 recordings of a **real acoustic guitar
+played by a person** instead of synthesised clips. Nobody on the team had recordings yet, so these are openly licensed recordings
+with exact chord annotations, not our own phone recordings (see “Where the audio comes from”). Each clip was scored as recorded
+and again after `eval/phone_sim.sh`. The chord model was not trained on GuitarSet or on these vocals, so none of these clips were seen in training.
+The “before” column is the first run of these clips on 2026-12-17, on `Turuu` before the model (template rules, with the deep-bass fix).
+
+| | Synthetic, studio | Synthetic, phone sim | Real guitar, before | **Real guitar, main** | **Real guitar + phone sim, main** |
+|---|---|---|---|---|---|
+| Clips | 10 | 10 | 7 (2 with vocals) | 7 (2 with vocals) | 7 (2 with vocals) |
+| **File mode**: chords right | 95/96 (99%) | 95/96 (99%) | 69/80 (86%) | **71/80 (89%)** | 70/80 (88%) |
+| **File mode**: time correct | 95% | 96% | 77% | **84%** | 84% |
+| **File mode**: “next” card right | 84/86 (98%) | 84/86 (98%) | 44/73 (60%) | **56/73 (77%)** | 55/73 (75%) |
+| **Live mode**: chords found | 94/96 (98%) | 94/96 (98%) | 72/80 (90%) | **72/80 (90%)** | 72/80 (90%) |
+| **Live mode**: “now” card right (per confirmed change) | 94/95 (99%) | 94/95 (99%) | 79/119 (66%) | **72/99 (73%)** | 74/105 (70%) |
+| **Live mode**: next-chord guess right | 46/74 (62%) | 48/74 (65%) | 24/88 (27%) | **25/77 (32%)** | 28/82 (34%) |
+| … from the song's own pattern | 34/37 (92%) | 34/37 (92%) | 17/41 (41%) | 17/39 (44%) | 18/42 (43%) |
+| … from corpus / theory | 12/37 (32%) | 14/37 (38%) | 7/47 (15%) | 8/38 (21%) | 10/40 (25%) |
+| Live delay (median of clip medians) | 0.5 s | 0.5 s | 0.9 s | **0.55 s** | 0.56 s |
+
+### Findings
+
+1. **On real guitar the gap to synthetic is now about 10 points on chords, more on extended chords.** File mode 99% → 89%, live mode
+   98% → 90%. On the four clips with plain triads and dominant sevenths (blues in A, canon in C, minor ii-V-i in F minor, rock in B♭)
+   both modes got every chord, 49/49.
+2. **The model and whole-song smoothing mostly fixed what was wrong with real guitar on 12-17.** Extra live chords fell from 119 changes
+   for 80 chords to 99, so the “now” card went from 66% to 73% right. The slow E blues, which had flickered between E and C♯m
+   (19 changes for 6 chords), now shows 8 changes. In file mode the time on the right chord rose from 77% to 84% and the “next” card
+   from 60% to 77%. Live chords now appear after about 0.55 s (was 0.9 s).
+3. **The next-chord guess is still the weak spot on real playing**: 32% right (synthetic 62%). Even pattern guesses, 92% on synthetic
+   loops, are right only 44% of the time, because the loop the tab learns still contains the extra chords (99 changes for 80 chords).
+4. **Seventh and extended chords are still the hard case, and Fmaj7 got worse.** The jazz clip (Cmaj7, Am7, Em7, Fmaj7, G9) has 10/15
+   chords right and 54% of the time correct (was 11/15, 58%). **Fmaj7 is now shown as Am in all 4 places** (was 3 of 4) and Em7 as G.
+   Both are the triad on the 3rd of the chord (A–C–E inside F–A–C–E). The model counts sevenths as their triad, so it was not taught
+   that a 7th chord's upper triad is not the chord. The bossa nova clip (real07: sus2, 6th and 9th voicings) is next worst at 58% of the
+   time; its Em9 is shown as D or G.
+5. **Vocals still make almost no difference.** The two clips with a singer score the same as the same guitar takes without the voice
+   (file 12/16 vs 12/16, live 13/16 vs 13/16, “now” 13/22 vs 13/23). Caveat: the voice was recorded separately and mixed in (below).
+6. **The phone simulation still barely changes anything** (file 71 → 70/80, live 72/80 both). It cannot tell us what a real cheap phone
+   does; only real phone recordings can.
+7. **Synthetic side effect:** on main, clip 06 (drumless organ, Em A Dm Gm C F A) dropped in file mode from 7/7 chords and 95% of the time
+   to 6/7 and 76%, and clip 10 live found 12/14 chords (was 13/14). Live mode still finds 7/7 on clip 06, and the fast B♭ clip 07 rose to
+   12/12 in both modes (was 11/12 and 10/12).
+
+### Per clip on main (as recorded → phone sim)
+
+| Clip | Matches chart | Real chords | File: chords right | File: time | Live: found | Live: “now” right | Live: guess right |
+|---|---|---|---|---|---|---|---|
+| real01_blues_A_rock | 04 (12-bar blues in A) | A D A E Dsus2 A | 5/5 → 5/5 | 94% → 95% | 5/5 → 5/5 | 5/6 → 5/6 | 2/3 → 2/3 |
+| real02_canon_C_singer | 05 (canon) | C G Am Em F C F G, twice | 16/16 → 16/16 | 92% → 92% | 16/16 → 16/16 | 16/18 → 17/20 | 6/17 → 6/18 |
+| real03_minor_ii-V-i_Fm | 06 (minor ii-V-i) | B♭m E♭7 A♭ D♭ Gø C7 Fm, twice | 12/12 → 12/12 | 90% → 90% | 12/12 → 12/12 | 12/17 → 12/17 | 6/12 → 7/12 |
+| real04_flat_key_Bb_rock | 07 (flat key) | B♭ F Gm Dm E♭ B♭ E♭ F, twice | 16/16 → 16/16 | 88% → 87% | 16/16 → 16/16 | 16/17 → 16/19 | 5/15 → 5/17 |
+| real05_sevenths_C_jazz | 09 (7th chords) | Cmaj7 Gmaj7 Am7 Em7 Fmaj7 C Fmaj7 G9, then a variation | 10/15 → 9/15 | 54% → 52% | 10/15 → 10/15 | 10/19 → 10/19 | 2/17 → 2/17 |
+| real06_blues_E_vocals 🎤 | 04 (12-bar blues) | E A E B7 A E | 6/6 → 6/6 | 95% → 92% | 6/6 → 6/6 | 6/8 → 7/9 | 3/6 → 4/7 |
+| real07_canon_G_vocals 🎤 | 05 (canon) | Gmaj7 D6 Em9 Bm9 Csus2 G … | 6/10 → 6/10 | 58% → 60% | 7/10 → 7/10 | 7/14 → 7/15 | 1/7 → 2/8 |
+| *control: real06 without vocal* | | | 6/6 → 6/6 | 97% → 99% | 6/6 → 6/6 | 6/6 → 6/6 | 2/4 → 2/4 |
+| *control: real07 without vocal* | | | 6/10 → 7/10 | 61% → 61% | 7/10 → 7/10 | 7/17 → 7/21 | 4/9 → 5/14 |
+
+sus2, m7b5 (Gø) and power chords are in the answer key but not scored (`expectedTriad` returns no triad for sus, dim, m7b5 and 5
+chords), so some clips have fewer scored chords than chords.
+
+### Where the audio comes from
+
+- **Guitar**: [GuitarSet](https://zenodo.org/records/3371780) (Xi et al., ISMIR 2018, CC BY 4.0), via the
+  [Hugging Face copy](https://huggingface.co/datasets/jhartquist/guitarset). Player 00, “comp” (accompaniment) takes, acoustic guitar, the mono
+  microphone track (not the pickup). Chord timings are GuitarSet's own performed-chord annotations, so the answer key is exact and
+  was not written by us. GuitarSet's three progressions are a 12-bar blues, a Pachelbel-style canon and a minor ii-V-i (Autumn Leaves), so its takes
+  match our charts 04, 05 and 06 directly; the rock take in B♭ stands in for chart 07 (flat key) and the jazz take for chart 09 (7th chords).
+  Keys and tempos differ from our charts (e.g. canon in C at 98 BPM instead of D at 80).
+- **Vocals** (mixed in at the same loudness as the guitar): Freesound
+  [“Male Vocal - Verse Section” by robgrace](https://freesound.org/people/robgrace/sounds/259195/) (CC BY 4.0, a verse in E, over the
+  E blues) and [“AstromanBoomba03Mushino” by mushino](https://freesound.org/people/mushino/sounds/380635/) (CC BY 4.0, vocals in G,
+  over the G canon). Same key as the guitar, but not sung to it, so the melody does not follow the chords the way a real singer's would.
+- **No piano and no real phone.** GuitarSet is guitar only and was recorded with a studio microphone; the phone column is the
+  simulation. Freesound has real phone recordings of guitar (e.g. iPhone strumming), but without a chord key we could trust:
+  one labelled “C Am F G” sounds several semitones higher (probably a capo), and in one labelled “G-D-C” our check found no C. They were left out.
+- Audio is not in git: `C:\Users\Turuu\manoj\chord_testset_audio\real\`, `real_phone_sim\`, and the no-vocal controls in
+  `real_no_vocals\` and `real_no_vocals_phone_sim\`. Results JSON of this run: `chord_testset_audio\main_2026-12-21\`.
+  Rebuild script: `build_real.py` in the project files (`chord_eval/real_audio/`).
+- The answer key is `data/chord_testset/real_charts.json` (same format as `charts.json`, plus `source`, `matches_chart`, `vocals`, `mix`
+  and GuitarSet's original `label` per chord).
+
+### Next
+
+- Teach the model that a 7th chord's upper triad is not the chord (Fmaj7 ≠ Am, Em7 ≠ G), e.g. with GuitarSet's other players as training
+  data, keeping player 00 held out for this check.
+- Our own recordings of 5 charts on a cheap phone, two with someone singing, are still the real test. How to record them (in Mongolian):
+  [`docs/chord-recording-guide.mn.md`](../../docs/chord-recording-guide.mn.md). They drop into the same command:
+
+```
+node eval/chord_eval.mjs data/chord_testset/charts.json <own phone dir>
+node eval/chord_eval.mjs data/chord_testset/real_charts.json <audio dir>/real <audio dir>/real_phone_sim
+```
+
 ## Test clips
 
 Synthesized by `make_clips.py` (Karplus–Strong guitar strums, electric piano, organ, plus bass and simple drums where noted). Synthesis means the right answer is exact for every beat. Real recordings will be harder; see “Limits”. Each clip was also run through `eval/phone_sim.sh` (150 Hz low cut, phone AGC, clipping, 64 kbit/s AAC).
@@ -159,7 +254,7 @@ Live (now → predicted next): B → guess E, corpus ✗ (was C#m); A → guess 
 
 ## Limits
 
-- Synthesized instruments have cleaner harmonics than real guitars and pianos and no vocals, so these numbers are an upper bound. A next step is to record a few of the same progressions on a real guitar or piano (the charts in `data/chord_testset/charts.json` can be reused).
+- Synthesized instruments have cleaner harmonics than real guitars and pianos and no vocals, so these numbers are an upper bound. See “Real instruments” above for real guitar; real piano and real phone recordings are still missing.
 - 10 clips, about 3 minutes in all. Treat percentages as rough.
 
 ## Reproduce
@@ -170,3 +265,88 @@ for f in <audio dir>/studio/*.wav; do eval/phone_sim.sh "$f" <audio dir>/phone_s
 node eval/chord_eval.mjs data/chord_testset/charts.json <audio dir>/studio <audio dir>/phone_sim --json results.json
 python eval/chord_report.py results.json eval/reports/chords.md
 ```
+
+## Real recordings against chord sheets (2026-12-16)
+
+_27 J-pop studio recordings, each checked against its chord sheet from U-FRET (the most-viewed songs there). The
+sheets have no timings, so `eval/real_chords_batch.mjs` lines the app's file-mode chart up with the sheet like two
+texts and tries all 12 transpositions (capo sheets). Beginner "簡単コード" sheets are left out. The songs and sheets
+stay on the tester's machine, never in git._
+
+| | Before | After whole-file smoothing |
+|---|---|---|
+| **Chord score** (harmonic mean of the two below) | 74.6% | **76.8%** |
+| Time matched: share of shown time on the sheet's chord | 69.1% | 75.8% |
+| Sheet found: share of sheet chords the app showed | 81.7% | 78.9% |
+| Root right, share of shown time | 71.7% | 78.5% |
+
+**What was wrong.** Wrong major/minor accounted for only 2.5% of shown time, and wrong roots for about 5%. The rest
+of the loss was time that matched nothing on the sheet (22.8%): mostly blips of 0.5–2 s, a wrong chord shown
+between two right ones because the live smoother only looks 0.7 s back.
+
+**The change.** A file is known before it plays, so the Learn tab now picks each frame's chord knowing the frames
+after it as well: one Viterbi pass over the whole song (`chordPath`, `src/sound/harmony/chord.js`) with the learned
+chord-change costs ×4 (`OFFLINE.changeScale`, `src/learn/chart.js`). Live listening is unchanged. 22 of the 27 songs
+improved (up to +9.5 points), five fell slightly (worst: クリスマス・イブ −4.4, whose fast passing chords are now
+held a little long). It adds about 0.9 s to the analysis of a 4–5 minute song.
+
+**Tried and rejected.** One chord per beat (Viterbi over beats) scored 34–74%: the beat tracker's grid drifts and
+doubles on these songs, so snapping chords to it cuts them in the wrong places. Raising the minimum chord length
+past 0.35 s removed more real chords than blips.
+
+**Limits of the check.** U-FRET's embedded video is a promo or a guitar lesson, not the song, so the recordings were
+found by search (official audio where there was one); four are uploads by fans. A sheet transposed by one amount for
+the whole song cannot follow a key change in the last chorus, which J-pop often has, so those sections count as
+misses even when the app is right.
+
+| Song | Before | After | Time matched | Sheet found |
+|---|---|---|---|---|
+| 空も飛べるはず / スピッツ | 87.1% | 88.2% | 80.7% | 97.3% |
+| クリスマスソング / back number | 82.3% | 88.1% | 83.9% | 92.6% |
+| ヒロイン / back number | 81.7% | 86.7% | 88.9% | 84.7% |
+| 家族について / カネコアヤノ | 75.0% | 82.6% | 73.4% | 94.6% |
+| マリーゴールド / あいみょん | 84.3% | 82.5% | 75.5% | 91.1% |
+| チェックのワンピース / back number | 79.7% | 82.2% | 80.7% | 83.8% |
+| 高嶺の花子さん / back number | 80.5% | 81.2% | 81.4% | 81.0% |
+| 水平線 / back number | 80.4% | 81.2% | 79.3% | 83.1% |
+| チェリー / スピッツ | 76.6% | 80.9% | 79.7% | 82.0% |
+| 恋人ごっこ / マカロニえんぴつ | 70.7% | 80.2% | 82.8% | 77.7% |
+| 3月9日 / レミオロメン | 76.2% | 80.0% | 78.1% | 81.9% |
+| 君はロックを聴かない / あいみょん | 79.4% | 79.8% | 72.5% | 88.7% |
+| いつか / Saucy Dog | 74.9% | 78.8% | 69.2% | 91.5% |
+| 白い恋人達 / 桑田佳祐 | 80.8% | 78.7% | 82.1% | 75.6% |
+| さよならエレジー / 菅田将暉 | 78.2% | 77.9% | 82.3% | 73.9% |
+| Lemon / 米津玄師 | 76.4% | 76.8% | 78.6% | 75.1% |
+| 歌うたいのバラッド / 斉藤和義 | 73.4% | 75.0% | 74.7% | 75.2% |
+| クリスマス・イブ / 山下達郎 | 79.2% | 74.7% | 77.7% | 71.9% |
+| 風になる / つじあやの | 74.1% | 74.0% | 62.3% | 91.0% |
+| シンデレラボーイ / Saucy Dog | 70.5% | 73.9% | 75.3% | 72.6% |
+| 花束 / back number | 72.4% | 72.9% | 78.0% | 68.5% |
+| 猫 / DISH// | 72.0% | 72.8% | 67.2% | 79.5% |
+| ドライフラワー / 優里 | 71.0% | 71.6% | 66.5% | 77.6% |
+| 小さな恋のうた / MONGOL800 | 65.9% | 70.2% | 68.3% | 72.2% |
+| 丸の内サディスティック / 椎名林檎 | 63.6% | 67.0% | 74.4% | 61.0% |
+| Pretender / Official髭男dism | 61.5% | 62.1% | 67.6% | 57.5% |
+| 結び / Ayumu Imazu | 47.9% | 54.6% | 64.7% | 47.2% |
+
+## Trained chord model (2026-12-16)
+
+The hand-written chord templates are replaced, as the main evidence, by a small trained network
+(`src/sound/harmony/chordModel.js`, `scripts/chord-model/README.md`): the last 1.2 s of a semitone spectrum →
+37 classes (12 roots × major/minor/dim, no chord). It only looks back, so the live tracker (AR lens, Listen) and the
+Learn tab's file charts use the same model. Trained on about 470 recordings with chord labels: Isophonics and
+USPOP2002 (expert, timed) and Japanese pop from U-FRET sheets aligned to the audio. The 27 songs below were never
+trained on. Same check as above (`eval/real_chords_batch.mjs`); "phone" runs every song through `eval/phone_sim.sh`.
+
+| Condition | Rules | Model |
+|---|---|---|
+| Live chord stream (what the AR lens shows) | 74.6% | **87.9%** |
+| Live, phone-mic simulation | 76.0% | **87.6%** |
+| File chart (Learn tab) | 76.8% | **88.1%** |
+| File chart, phone-mic simulation | 75.8% | **87.8%** |
+
+How it grew with training data (file mode): 62 songs 84.4% · 207 songs 86.5% · 322 songs 87.6% · 420 songs 88.1%.
+The gains are slowing; trained listeners agree on chords about 90% of the time, so little headroom is left on this
+check. The score counts which chords are shown in order, not how late: live chords still appear about half a second
+after they start. The template scores keep a 0.3 share (`MODEL_MIX.ruleBlend`): it costs nothing on these songs and
+keeps clean synthetic tones and low-register voicings right (tests/harmonyHeld, tests/learnFingerpicking).

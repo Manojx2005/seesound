@@ -15,3 +15,12 @@ for f in <out dir>/*.wav; do eval/phone_sim.sh "$f" <phone dir>/$(basename "$f")
 ```
 
 Needs Python with numpy. The random strum noise can differ slightly between numpy versions; the chords and timing do not.
+
+## Real-instrument clips (`real_charts.json`)
+
+Seven takes of a real acoustic guitar from [GuitarSet](https://zenodo.org/records/3371780) (CC BY 4.0) that match charts 04, 05, 06, 07
+and 09, two of them with a separately recorded singer (Freesound, CC BY 4.0) mixed in. `real_charts.json` is their answer key, taken from
+GuitarSet's own chord annotations (`label` keeps the original). Audio: `C:\Users\Turuu\manoj\chord_testset_audio\real\` and
+`real_phone_sim\`; details and results in `eval/reports/chords.md` (“Real instruments”).
+
+To record our own phone versions of 5 charts (two with vocals), see [`docs/chord-recording-guide.mn.md`](../../docs/chord-recording-guide.mn.md).
