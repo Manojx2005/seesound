@@ -26,8 +26,14 @@ function formatWakeLock(wakeLock) {
   return wakeLock.error ? `${t('ar.debug.no')} (${wakeLock.error})` : t('ar.debug.no');
 }
 
+function formatPlayers(players) {
+  if (!players || players.status === 'off') return DASH;
+  const status = t(`ar.debug.players.${players.status}`);
+  return players.status === 'ready' ? `${players.boxes.length} · ${status}` : status;
+}
+
 /** Builds ordered diagnostic rows for DebugOverlay. */
-export function debugRows({ fps = null, stats = {}, harmony = {}, lightMs = null, wakeLock = null, isolated = false, melody } = {}) {
+export function debugRows({ fps = null, stats = {}, harmony = {}, lightMs = null, wakeLock = null, isolated = false, melody, players } = {}) {
   const rows = [
     { id: 'fps', labelKey: 'ar.debug.fps', value: Number.isFinite(fps) ? `${fps} fps` : DASH },
     { id: 'level', labelKey: 'ar.debug.level', value: fmtDb(stats.levelDb) },
@@ -41,6 +47,7 @@ export function debugRows({ fps = null, stats = {}, harmony = {}, lightMs = null
     { id: 'isolated', labelKey: 'ar.debug.isolated', value: isolated ? t('ar.debug.yes') : t('ar.debug.no') },
     { id: 'wakeLock', labelKey: 'ar.debug.wakeLock', value: formatWakeLock(wakeLock) },
   ];
+  if (players !== undefined) rows.push({ id: 'players', labelKey: 'ar.debug.players', value: formatPlayers(players) });
   if (melody !== undefined) {
     rows.splice(3, 0, { id: 'melody', labelKey: 'ar.debug.melody', value: melody?.name ?? DASH });
   }

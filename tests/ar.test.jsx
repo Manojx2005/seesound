@@ -186,6 +186,43 @@ describe('ArView', () => {
     vi.useRealTimers();
   });
 
+  it('turns the light and effects on only while music plays, fading out after a short silence', () => {
+    vi.useFakeTimers();
+    const chord = { isClear: true, root: 0, quality: 'major', label: 'C' };
+    const harmony = { ...initialHarmony, chord, changes: [{ id: 1, root: 0, quality: 'major' }] };
+    listener.current = makeListener({ session: { status: 'listening', source: 'microphone', error: null }, harmony });
+    const { rerender } = render(<ArView />);
+    expect(document.querySelector('.ar-light').dataset.on).toBe('true');
+    expect(document.querySelector('.fx-overlays').dataset.on).toBe('true');
+
+    listener.current = makeListener({ session: { status: 'silent', source: 'microphone', error: null }, harmony });
+    rerender(<ArView />);
+    expect(document.querySelector('.ar-light').dataset.on).toBe('true'); // a short pause keeps it lit
+    act(() => { vi.advanceTimersByTime(1600); });
+    expect(document.querySelector('.ar-light').dataset.on).toBe('false');
+    expect(document.querySelector('.fx-overlays').dataset.on).toBe('false');
+    vi.useRealTimers();
+  });
+
+  it('remembers the effect, keeps band effects above the crowd line, and covers the whole view for a speaker', () => {
+    listener.current = makeListener({ session: { status: 'listening', source: 'microphone', error: null } });
+    render(<ArView />);
+    expect(screen.getByRole('slider', { name: 'Stage and audience line' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Dream' }));
+    expect(screen.getByRole('button', { name: 'Dream' }).getAttribute('aria-pressed')).toBe('true');
+    expect(localStorage.getItem('seesound.ar.effect')).toBe('dream');
+    fireEvent.keyDown(screen.getByRole('slider'), { key: 'ArrowUp' });
+    expect(Number(localStorage.getItem('seesound.ar.crowdLine'))).toBeCloseTo(0.68);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Speaker' }));
+    expect(localStorage.getItem('seesound.ar.target')).toBe('speaker');
+    expect(screen.queryByRole('slider')).toBeNull(); // no crowd to keep clear
+    expect(document.querySelector('.screen-fx').dataset.mask).toBe('2');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Off' }));
+    expect(document.querySelector('.screen-fx')).toBeNull();
+  });
+
   it('keeps the colours going and says why when the camera fails', async () => {
     mockCamera(vi.fn().mockRejectedValue(Object.assign(new Error('busy'), { name: 'NotReadableError' })));
     listener.current = makeListener({ session: { status: 'listening', source: 'microphone', error: null } });

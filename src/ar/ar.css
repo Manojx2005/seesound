@@ -287,3 +287,196 @@
   .ar-top .ar-pill { padding: 0 11px; font-size: 14px; }
   .ar-top .lang-switch button { padding: 0 9px; }
 }
+
+/* ── Screen effects (design: "Effects on the screen") ──
+   The camera picture is redrawn through the effect in a WebGL canvas, only where the band is and only while music
+   plays. Leaks, lamp streaks and sparkles sit above the stage's bottom edge. Portrait: the picker is a row at the
+   bottom. Landscape: a column on the right edge. Tablets get the same layouts with roomier margins. */
+.fx-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  pointer-events: none;
+}
+.fx-canvas.is-on { opacity: 1; }
+.screen-fx { position: absolute; inset: 0; pointer-events: none; }
+.fx-overlays {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  contain: strict;
+  opacity: 0;
+  transition: opacity 600ms var(--ease);
+}
+.fx-overlays[data-on="true"] { opacity: 1; }
+.ar-light { transition: opacity 600ms var(--ease); }
+.ar-light[data-on="false"] { opacity: 0; }
+
+.fx-leak {
+  position: absolute;
+  width: 98vmin;
+  height: 98vmin;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--c), transparent 65%);
+  mix-blend-mode: screen;
+  animation: fx-leak 7s ease-in-out infinite;
+}
+.fx-leak.is-a { left: -36vmin; top: -20vmin; }
+.fx-leak.is-b { right: -38vmin; top: 30%; animation-delay: -3.5s; }
+@keyframes fx-leak {
+  0%, 100% { transform: translate(0, 0) scale(1); opacity: 0.55; }
+  50% { transform: translate(7vmin, 10vmin) scale(1.25); opacity: 0.85; }
+}
+.fx-streak {
+  position: absolute;
+  width: 66vmin;
+  height: 3px;
+  margin-left: -33vmin;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, var(--c), #fff, var(--c), transparent);
+  box-shadow: 0 0 10px var(--c);
+  mix-blend-mode: screen;
+  animation: fx-streak 1.35s ease-in-out infinite;
+}
+@keyframes fx-streak {
+  0%, 100% { opacity: 0.5; transform: scaleX(0.8); }
+  50% { opacity: 1; transform: scaleX(1.15); }
+}
+.fx-bokeh {
+  position: absolute;
+  border-radius: 50%;
+  border: 1.5px solid var(--c);
+  background: color-mix(in srgb, var(--c) 20%, transparent);
+  mix-blend-mode: screen;
+  animation: fx-twinkle 1.8s ease-in-out infinite;
+}
+@keyframes fx-twinkle {
+  0%, 100% { transform: scale(0.2); opacity: 0; }
+  50% { transform: scale(1); opacity: 1; }
+}
+
+/* The picker: effects, then Band / Speaker */
+/* The picker and the controls share one bottom stack, so the picker always clears the controls, whatever their height. */
+.ar-bottom {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  z-index: 2;
+  pointer-events: none;
+}
+.ar-bottom > .ar-sheet-bottom { position: relative; pointer-events: auto; }
+.fx-picker {
+  margin: 0 max(16px, env(safe-area-inset-right)) 12px max(16px, env(safe-area-inset-left));
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: flex-start;
+  gap: 8px;
+  z-index: 2;
+  pointer-events: none;
+}
+.fx-group {
+  display: flex;
+  gap: 4px;
+  max-width: 100%;
+  padding: 4px;
+  overflow: auto;
+  scrollbar-width: none;
+  border-radius: 26px;
+  border: 1px solid rgba(243, 234, 217, 0.14);
+  background: rgba(10, 8, 6, 0.55);
+  backdrop-filter: blur(12px);
+  pointer-events: auto;
+}
+.fx-option {
+  flex: none;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 22px;
+  background: transparent;
+  color: var(--ar-ink);
+  font: 600 13px var(--font-sans);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 160ms var(--ease), color 160ms var(--ease);
+}
+.fx-option:hover { background: rgba(243, 234, 217, 0.12); }
+.fx-option:active { transform: scale(0.96); }
+.fx-option[aria-pressed="true"] { background: var(--ar-ink); color: #0a0806; }
+.fx-option:focus-visible { outline: 2px solid var(--ar-ink); outline-offset: 2px; }
+
+/* The stage / audience line */
+.crowd-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 0;
+  border-top: 1px dashed rgba(243, 234, 217, 0.55);
+  z-index: 2;
+  pointer-events: none;
+}
+.crowd-line-handle {
+  position: absolute;
+  right: max(16px, env(safe-area-inset-right));
+  top: 0;
+  transform: translateY(-50%);
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  padding: 0 14px;
+  border-radius: 22px;
+  border: 1px solid rgba(243, 234, 217, 0.3);
+  background: rgba(10, 8, 6, 0.6);
+  backdrop-filter: blur(8px);
+  color: var(--ar-ink);
+  font: 500 13px var(--font-sans);
+  white-space: nowrap;
+  cursor: ns-resize;
+  touch-action: none;
+  user-select: none;
+  pointer-events: auto;
+}
+.crowd-line-handle:focus-visible { outline: 2px solid var(--ar-ink); outline-offset: 3px; }
+
+/* Tablet portrait: the design's roomier margins */
+@media (orientation: portrait) and (min-width: 700px) {
+  .fx-picker { margin: 0 32px 20px; align-items: center; }
+  .fx-option { padding: 0 16px; font-size: 14px; }
+  .crowd-line-handle { right: 32px; }
+}
+
+/* Landscape, phone and tablet: the picker becomes a column on the right edge, the staff makes room for it */
+@media (orientation: landscape) {
+  .fx-picker {
+    align-self: flex-end; /* the right edge, still stacked just above the controls */
+    margin: 0 max(16px, env(safe-area-inset-right)) 12px 0;
+    flex-direction: row-reverse;
+    align-items: flex-end;
+  }
+  .fx-group { flex-direction: column; max-height: calc(100vh - 132px); }
+  .staff-strip { width: calc(100% - 260px); }
+  .crowd-line-handle { right: auto; left: max(16px, env(safe-area-inset-left)); }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  .fx-picker { margin-bottom: 8px; gap: 6px; }
+  .fx-group { gap: 2px; padding: 3px; }
+  .staff-strip {
+    top: calc(max(8px, env(safe-area-inset-top)) + 136px);
+    left: max(16px, env(safe-area-inset-left));
+    right: auto;
+    width: min(46vw, 420px);
+    height: 100px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fx-leak, .fx-streak, .fx-bokeh { animation: none; }
+  .fx-bokeh { opacity: 0.6; transform: none; }
+  .fx-overlays, .ar-light, .fx-option { transition: none; }
+}

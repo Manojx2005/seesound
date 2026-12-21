@@ -74,13 +74,23 @@ describe('arStatusLine', () => {
 });
 
 describe('AR bundle isolation guard', () => {
-  it('contains no useGenreListener, Worker or SharedArrayBuffer references in src/ar/', () => {
+  // The one worker allowed: the player detector, started only in Band mode on phones that can afford it.
+  const DETECTOR_HOOK = 'usePlayerDetector.js';
+
+  it('contains no useGenreListener or SharedArrayBuffer, and no Worker outside the player detector, in src/ar/', () => {
     const arDir = join(process.cwd(), 'src', 'ar');
     const files = readdirSync(arDir).filter((name) => /\.(js|jsx)$/.test(name));
     expect(files.length).toBeGreaterThan(0);
     for (const file of files) {
       const text = readFileSync(join(arDir, file), 'utf8');
-      expect(text, file).not.toMatch(/\buseGenreListener\b|\bnew\s+Worker\b|\bSharedArrayBuffer\b/);
+      expect(text, file).not.toMatch(/\buseGenreListener\b|\bSharedArrayBuffer\b/);
+      if (file !== DETECTOR_HOOK) expect(text, file).not.toMatch(/\bnew\s+Worker\b/);
     }
+  });
+
+  it('only ever starts the vision detector worker', () => {
+    const text = readFileSync(join(process.cwd(), 'src', 'ar', DETECTOR_HOOK), 'utf8');
+    const workers = [...text.matchAll(/new\s+Worker\(new URL\('([^']+)'/g)].map((m) => m[1]);
+    expect(workers).toEqual(['../vision/detector.worker.js']);
   });
 });

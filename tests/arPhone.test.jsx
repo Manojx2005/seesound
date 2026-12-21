@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { initialHarmony } from '../src/harmony/state.js';
 import { FACING } from '../src/ar/camera.js';
-import { isDebug, isMelodyOff, lockPortrait } from '../src/ar/phone.js';
+import { isDebug, isMelodyOff } from '../src/ar/phone.js';
 import { useCamera } from '../src/ar/useCamera.js';
 import { useWakeLock } from '../src/ar/useWakeLock.js';
 
@@ -64,14 +64,13 @@ afterEach(() => {
 });
 
 describe('phone helpers', () => {
-  it('locks portrait when supported and resolves unsupported cleanly otherwise', async () => {
-    const okScreen = { orientation: { lock: vi.fn(() => Promise.resolve()) } };
-    expect(await lockPortrait(okScreen)).toBe('locked');
-    expect(okScreen.orientation.lock).toHaveBeenCalledWith('portrait');
-
-    const failScreen = { orientation: { lock: vi.fn(() => Promise.reject(new Error('not fullscreen'))) } };
-    expect(await lockPortrait(failScreen)).toBe('unsupported');
-    expect(await lockPortrait({})).toBe('unsupported');
+  it('leaves the orientation free, so the view follows the phone into landscape', async () => {
+    const lock = vi.fn(() => Promise.resolve());
+    Object.defineProperty(window.screen, 'orientation', { configurable: true, value: { lock } });
+    render(<ArView />);
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Start camera and microphone' })));
+    expect(lock).not.toHaveBeenCalled();
+    delete window.screen.orientation;
   });
 
   it('parses debug and melody URL flags', () => {
