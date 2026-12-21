@@ -2,11 +2,12 @@ import { t } from '../ui/i18n/index.js';
 import { SongPicker } from './SongPicker.jsx';
 
 /**
- * Initial AR overlay before camera and audio start: listen with the microphone (a band, a speaker in the room), play a
+ * Initial AR overlay before camera and audio start: listen with the microphone (a band, a speaker in the room), try it
+ * with music already playing on this device (Spotify, YouTube Music: heard through the microphone, no stage light), play a
  * song from this device, listen to this computer's own sound, or the demo. Effects start by themselves once music is
  * heard. phone: on a computer, the QR code panel for opening it on a phone.
  */
-export function StartScreen({ errorKey, audioError, onStart, onDemo, onSong = null, onComputer = null, phone = null }) {
+export function StartScreen({ errorKey, audioError, onStart, onDemo, onSong = null, onComputer = null, onDevice = null, phone = null }) {
   return (
     <section className={`ar-intro${phone ? ' has-phone' : ''}`}>
       <div className="ar-intro-main">
@@ -16,6 +17,7 @@ export function StartScreen({ errorKey, audioError, onStart, onDemo, onSong = nu
         {audioError && <p className="ar-error" role="alert">{audioError}</p>}
         <div className="ar-intro-actions">
           <button type="button" className="ar-primary" onClick={onStart}>{t('ar.start')}</button>
+          {onDevice && <button type="button" className="ar-secondary" onClick={onDevice}>{t('ar.device.try')}</button>}
           {onSong && <SongPicker label={t('ar.song.play')} onSong={onSong} />}
           {onComputer && <button type="button" className="ar-secondary" onClick={onComputer}>{t('ar.computer.listen')}</button>}
           {onDemo && <button type="button" className="ar-secondary" onClick={onDemo}>{t('ar.demo')}</button>}

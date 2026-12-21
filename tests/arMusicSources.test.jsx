@@ -183,3 +183,26 @@ describe('start screen', () => {
 
 // createAudioEngine stays the real one unless a test swaps it in.
 it('keeps the real audio engine by default', () => { expect(typeof createAudioEngine).toBe('function'); });
+
+describe('music playing on this device (Spotify, YouTube Music)', () => {
+  it('counts a song or this computer\'s sound as the device, and gives the device no stage light', async () => {
+    const { effectiveTarget, hasStageLight, TARGETS } = await import('../src/ar/screenFx.js');
+    const { maskFor } = await import('../src/ar/ScreenFx.jsx');
+    const { MASK } = await import('../src/ar/fxRenderer.js');
+    expect(TARGETS).toEqual(['band', 'speaker', 'device']);
+    expect(effectiveTarget('band', 'song')).toBe('device');
+    expect(effectiveTarget('band', 'computer')).toBe('device');
+    expect(effectiveTarget('band', 'microphone')).toBe('band');
+    expect(hasStageLight('device')).toBe(false);
+    expect(hasStageLight('speaker')).toBe(true);
+    expect(maskFor('device', [[0, 0, 1, 1]])).toBe(MASK.all);
+  });
+
+  it('offers to try it with the music already playing', () => {
+    const onDevice = vi.fn();
+    render(<StartScreen onStart={vi.fn()} onDemo={vi.fn()} onDevice={onDevice} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Try with music playing on this device' }));
+    expect(onDevice).toHaveBeenCalled();
+    expect(screen.getByText(/Spotify or YouTube Music/)).toBeTruthy();
+  });
+});

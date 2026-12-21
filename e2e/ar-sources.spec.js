@@ -23,3 +23,13 @@ test('a song played on this device starts the effects by itself once its music i
   await expect(status).not.toHaveText('Waiting for music');
   await expect(page.locator('.fx-overlays')).toHaveAttribute('data-on', 'true');
 });
+
+test('music already playing on this device: effects over the whole view, no spotlights', async ({ page }) => {
+  await page.goto('/ar.html');
+  await page.getByRole('button', { name: 'Try with music playing on this device' }).click();
+  await expect.poll(async () => page.evaluate(() => document.querySelector('.fx-canvas')?.classList.contains('is-on') ?? false),
+    { timeout: 20_000, intervals: [250] }).toBe(true);
+  await expect(page.locator('.screen-fx')).toHaveAttribute('data-mask', '2');
+  await expect(page.locator('.stage-light')).toHaveCount(0);
+  await page.screenshot({ path: 'testImages/ar-renders/e2e-device-music.png' });
+});
