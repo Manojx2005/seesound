@@ -1,5 +1,7 @@
 // Build chord-model training songs from timed chord annotations (Isophonics, USPOP2002 JAMS) and their recordings.
-//   node scripts/chord-model/build-set.mjs <out dir> <jams dir | McGill-Billboard dir> [--limit n]
+//   node scripts/chord-model/build-set.mjs <out dir> <jams dir | McGill-Billboard dir> [--limit n] [--artist hint]
+// --artist: searched with every title whose annotation names no artist (e.g. "Robbie Williams", "Schubert Winterreise").
+// A meta.csv beside the JAMS files (ChoCo: id,title,...,performer,...) gives each song's performer instead.
 // For each annotation: find the recording on YouTube (its length must be within MAX_LENGTH_GAP of the annotated one,
 // so it is the same version), download the audio, and write <out>/<set>_<n>/{audio.*, labels.json, features.f32}.
 // The recordings belong to their owners: keep <out dir> outside git.
@@ -38,9 +40,34 @@ function download(dir, id) {
   return null;
 }
 
+/** One CSV line as fields: commas inside "quoted" fields stay (a title like "Love, Love, Love"), "" is a quote. */
+export function csvFields(line) {
+  const fields = [];
+  let field = '';
+  let quoted = false;
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i];
+    if (quoted && ch === '"' && line[i + 1] === '"') { field += '"'; i += 1; }
+    else if (ch === '"') quoted = !quoted;
+    else if (ch === ',' && !quoted) { fields.push(field); field = ''; }
+    else field += ch;
+  }
+  fields.push(field);
+  return fields;
+}
+
+/** ChoCo's meta.csv as { id: performer }; empty when there is none. */
+function performers(dir) {
+  const path = join(dir, 'meta.csv');
+  if (!existsSync(path)) return {};
+  const [head, ...rows] = readFileSync(path, 'utf8').trim().split(/\r?\n/).map(csvFields);
+  const id = head.indexOf('id');
+  const who = head.indexOf('performer');
+  return id < 0 || who < 0 ? {} : Object.fromEntries(rows.map((row) => [row[id], row[who]]));
+}
+
 /** The annotated songs in a folder: JAMS files (Isophonics, USPOP2002) or McGill Billboard's numbered folders. */
-function listSongs(dir) {
-  const set = basename(dir);
+function listSongs(dir, artistHint = '') {
   const billboard = readdirSync(dir).filter((name) => existsSync(join(dir, name, 'salami_chords.txt')));
   if (billboard.length) {
     return billboard.map((name) => ({ key: `billboard_${name}`, read: () => {
@@ -48,16 +75,19 @@ function listSongs(dir) {
       return { meta: { title: song.title, artist: song.artist, release: '', duration: song.duration }, segments: song.segments };
     } }));
   }
-  return readdirSync(dir).filter((f) => f.endsWith('.jams')).map((file) => ({ key: `${set}_${file.replace(/\D/g, '')}`, read: () => {
+  const byId = performers(dir);
+  return readdirSync(dir).filter((f) => f.endsWith('.jams')).map((file) => ({ key: file.replace(/\.jams$/, ''), read: () => {
     const jams = JSON.parse(readFileSync(join(dir, file), 'utf8').replace(/:\s*NaN/g, ': null'));
-    return { meta: jams.file_metadata, segments: jamsSegments(jams) };
+    const meta = jams.file_metadata;
+    const artist = meta.artist || byId[file.replace(/\.jams$/, '')] || artistHint;
+    return { meta: { ...meta, artist }, segments: jamsSegments(jams) };
   } }));
 }
 
 async function main() {
-  const { values, positionals } = parseArgs({ allowPositionals: true, options: { limit: { type: 'string' } } });
+  const { values, positionals } = parseArgs({ allowPositionals: true, options: { limit: { type: 'string' }, artist: { type: 'string' } } });
   const [outDir, jamsDir] = positionals;
-  const songs = listSongs(jamsDir).slice(0, Number(values.limit ?? Infinity));
+  const songs = listSongs(jamsDir, values.artist).slice(0, Number(values.limit ?? Infinity));
   let kept = 0;
   for (const { key, read } of songs) {
     const dir = join(outDir, key);
