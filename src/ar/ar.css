@@ -514,3 +514,11 @@
   .fx-bokeh { opacity: 0.6; transform: none; }
   .fx-overlays, .ar-light, .hud-effect { transition: none; }
 }
+
+/* Song picker: a label that looks like a button around a file input that stays focusable (only visually hidden). */
+.visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.song-picker { position: relative; display: grid; place-items: center; cursor: pointer; }
+.song-picker:focus-within { outline: 2px solid var(--ar-ink); outline-offset: 3px; }
+.ar-segment .ar-segment-file { min-height: 40px; padding: 0 16px; border-radius: 20px; color: var(--ar-ink); font: 600 14px var(--font-sans); }
+.ar-segment .ar-segment-file.is-on { background: var(--ar-ink); color: #0a0806; }
+.ar-settings-sources { flex-wrap: wrap; padding: 6px 0; }

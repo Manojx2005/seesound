@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
+import { keepsListeningWhenHidden } from './musicSources.js';
 import { useCamera } from './useCamera.js';
 import { useHarmonyListener } from './useHarmonyListener.js';
 import { useWakeLock } from './useWakeLock.js';
@@ -15,8 +16,8 @@ export function useArSession({ doc = globalThis.document } = {}) {
   const camera = useCamera();
   const listener = useHarmonyListener();
   const hiddenPauseRef = useRef({ audio: false, camera: false });
-  const statusRef = useRef({ audio: listener.session.status, camera: camera.status });
-  statusRef.current = { audio: listener.session.status, camera: camera.status };
+  const statusRef = useRef({ audio: listener.session.status, camera: camera.status, source: listener.session.source });
+  statusRef.current = { audio: listener.session.status, camera: camera.status, source: listener.session.source };
 
   const isListening = LIVE.has(listener.session.status);
   const isActive = ACTIVE.has(listener.session.status)
@@ -24,13 +25,26 @@ export function useArSession({ doc = globalThis.document } = {}) {
   const isRunning = RUNNING_AUDIO.has(listener.session.status) || camera.status === 'on';
   const wakeLock = useWakeLock(isRunning, { doc });
 
-  const begin = useCallback((mode = 'microphone') => {
+  /** Starts listening to one source: 'microphone' | 'demo' | 'song' (with the file) | 'computer'. */
+  const listenTo = useCallback((mode, file = null) => {
+    if (mode === 'demo') return listener.startDemo();
+    if (mode === 'song') return listener.startSong(file);
+    if (mode === 'computer') return listener.startComputerAudio();
+    return listener.startMicrophone();
+  }, [listener]);
+
+  const begin = useCallback((mode = 'microphone', file = null) => {
     hiddenPauseRef.current = { audio: false, camera: false };
     // Start audio first while the tap still counts as a user gesture (required on iOS Safari).
-    if (mode === 'demo') listener.startDemo();
-    else listener.startMicrophone();
+    listenTo(mode, file);
     camera.start(camera.facing);
-  }, [listener, camera]);
+  }, [listenTo, camera]);
+
+  /** Changes what the AR view listens to, keeping the camera running. */
+  const switchSource = useCallback((mode, file = null) => {
+    hiddenPauseRef.current = { ...hiddenPauseRef.current, audio: false };
+    return listenTo(mode, file);
+  }, [listenTo]);
 
   const end = useCallback(() => {
     hiddenPauseRef.current = { audio: false, camera: false };
@@ -49,7 +63,8 @@ export function useArSession({ doc = globalThis.document } = {}) {
     function onVisibility() {
       const current = statusRef.current;
       if (doc.visibilityState === 'hidden') {
-        if (RUNNING_AUDIO.has(current.audio)) {
+        // This computer's sound plays on while the person looks at another tab: keep listening to it.
+        if (RUNNING_AUDIO.has(current.audio) && !keepsListeningWhenHidden(current.source)) {
           hiddenPauseRef.current.audio = true;
           listener.pause();
         }
@@ -72,5 +87,5 @@ export function useArSession({ doc = globalThis.document } = {}) {
     return () => doc.removeEventListener('visibilitychange', onVisibility);
   }, [doc, listener, camera]);
 
-  return { camera, listener, wakeLock, isActive, isListening, begin, end, resumeFromTap };
+  return { camera, listener, wakeLock, isActive, isListening, begin, switchSource, end, resumeFromTap };
 }

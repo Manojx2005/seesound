@@ -1,13 +1,16 @@
 import { LangSwitch } from '../components/nav/AppHeader.jsx';
 import { t } from '../ui/i18n/index.js';
 import { TARGETS } from './screenFx.js';
+import { SongPicker } from './SongPicker.jsx';
 
 /**
- * Everything that isn't the camera, one tap away: where the music comes from, effects on or off, beat flash, the
+ * Everything that isn't the camera, one tap away: what to listen to (microphone, a song, this computer's sound), where
+ * the music comes from, effects on or off, beat flash, the
  * staff and chord cards, the audience line, the camera, the colour chart and the language.
  */
 export function ArSettings({
   target, isEffectOn, isFlashOn, showScore, wakeLockError, isFlipDisabled, canFullscreen = true,
+  source = 'microphone', canComputer = false, onMicrophone, onSong, onComputer,
   onTarget, onEffectOn, onFlash, onScore, onAdjustLine, onFlip, onChart, onClose,
 }) {
   return (
@@ -15,6 +18,15 @@ export function ArSettings({
       <div className="ar-settings-head">
         <h2 className="ar-settings-title">{t('ar.settings')}</h2>
         <button type="button" className="ar-pill" onClick={onClose}>{t('ar.close')}</button>
+      </div>
+
+      <div className="ar-settings-row ar-settings-sources">
+        <span className="ar-settings-label">{t('ar.source.label')}</span>
+        <div className="ar-segment" role="group" aria-label={t('ar.source.label')}>
+          <button type="button" aria-pressed={source === 'microphone'} onClick={onMicrophone}>{t('ar.source.microphone')}</button>
+          <SongPicker label={t('ar.source.song')} className={`ar-segment-file${source === 'song' ? ' is-on' : ''}`} onSong={onSong} />
+          {canComputer && <button type="button" aria-pressed={source === 'computer'} onClick={onComputer}>{t('ar.source.computer')}</button>}
+        </div>
       </div>
 
       <div className="ar-settings-row">

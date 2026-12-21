@@ -14,11 +14,8 @@ function formatChord(chord) {
   return `${shortName(chord)} (${pct})${suffix}`;
 }
 
-function formatSource(source) {
-  if (source === 'microphone') return t('ar.source.microphone');
-  if (source === 'demo') return t('ar.source.demo');
-  return DASH;
-}
+const SOURCE_KEYS = Object.freeze({ microphone: 'ar.source.microphone', demo: 'ar.source.demo', song: 'ar.source.song', computer: 'ar.source.computer' });
+const formatSource = (source) => (SOURCE_KEYS[source] ? t(SOURCE_KEYS[source]) : DASH);
 
 function formatWakeLock(wakeLock) {
   if (!wakeLock?.supported) return DASH;
