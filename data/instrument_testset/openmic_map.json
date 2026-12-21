@@ -1,0 +1,18 @@
+{
+  "source": "OpenMIC-2018 (https://zenodo.org/records/1432913), CC BY 4.0",
+  "families": {
+    "voice": ["voice"],
+    "guitar": ["guitar"],
+    "bass": ["bass"],
+    "drums": ["drums", "cymbals"],
+    "percussion": [],
+    "piano": ["piano"],
+    "synth": ["synthesizer", "organ"],
+    "strings": ["violin", "cello"],
+    "brass": ["trumpet", "trombone"],
+    "woodwind": ["flute", "clarinet", "saxophone"],
+    "plucked": ["banjo", "mandolin", "ukulele"],
+    "mallets": ["mallet_percussion"],
+    "reed": ["accordion"]
+  }
+}
