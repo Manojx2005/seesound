@@ -252,6 +252,31 @@ describe('ArView', () => {
     expect(screen.queryByRole('region', { name: 'Settings' })).toBeNull();
   });
 
+  it('plays the effects over the whole view with no spotlights for music on this device', () => {
+    const chord = { isClear: true, root: 0, quality: 'major', label: 'C' };
+    localStorage.setItem('seesound.ar.target', 'device');
+    listener.current = makeListener({
+      session: { status: 'listening', source: 'microphone', error: null }, isMusic: true,
+      harmony: { ...initialHarmony, chord, changes: [{ id: 1, root: 0, quality: 'major' }] },
+    });
+    render(<ArView />);
+    expect(document.querySelector('.stage-light')).toBeNull();
+    expect(document.querySelector('.screen-fx').dataset.mask).toBe('2');
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    expect(screen.getByRole('button', { name: 'This device' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.queryByRole('button', { name: 'Adjust the audience line' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Band' }));
+    expect(document.querySelector('.stage-light')).toBeTruthy(); // a band gets its spotlights back
+  });
+
+  it('starts listening in device mode from the start screen', async () => {
+    mockCamera(vi.fn().mockResolvedValue(fakeStream()));
+    render(<ArView />);
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Try with music playing on this device' })));
+    expect(listener.current.startMicrophone).toHaveBeenCalled();
+    expect(localStorage.getItem('seesound.ar.target')).toBe('device');
+  });
+
   it('keeps the colours going and says why when the camera fails', async () => {
     mockCamera(vi.fn().mockRejectedValue(Object.assign(new Error('busy'), { name: 'NotReadableError' })));
     listener.current = makeListener({ session: { status: 'listening', source: 'microphone', error: null } });

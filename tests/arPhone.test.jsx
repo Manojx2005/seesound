@@ -161,6 +161,15 @@ describe('ArView phone lifecycle', () => {
     expect(getUserMedia).toHaveBeenCalledTimes(2);
   });
 
+  it('keeps listening to this computer\'s sound while the person looks at another tab', async () => {
+    listener.current = makeListener({ session: { status: 'listening', source: 'computer', error: null } });
+    render(<ArView />);
+    await act(async () => { setVisibility('hidden'); });
+    expect(listener.current.pause).not.toHaveBeenCalled();
+    await act(async () => { setVisibility('visible'); });
+    expect(listener.current.resume).not.toHaveBeenCalled();
+  });
+
   it('shows a Resume button when audio resume is blocked and a note when wake lock fails', async () => {
     Object.defineProperty(navigator, 'wakeLock', {
       configurable: true,

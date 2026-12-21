@@ -19,9 +19,9 @@ export function useReducedMotion() {
   return isReduced;
 }
 
-/** What the effects cover: the whole view for a speaker, else the detected players, else the stage above the crowd line. */
+/** What the effects cover: the whole view for a speaker or this device, else the detected players, else the stage above the crowd line. */
 export function maskFor(target, boxes) {
-  if (target === 'speaker') return MASK.all;
+  if (target === 'speaker' || target === 'device') return MASK.all;
   return boxes.length > 0 ? MASK.players : MASK.stage;
 }
 

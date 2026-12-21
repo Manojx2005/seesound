@@ -6,9 +6,24 @@ export const EFFECTS = Object.freeze(['off', 'prism', 'glitch', 'dream', 'kaleid
 export const EFFECT_MODES = Object.freeze(EFFECTS.filter((id) => id !== 'off'));
 export const DEFAULT_EFFECT = 'prism';
 
-/** Where the effects go: on the band players, or the whole view (music from a speaker, e.g. a presentation). */
-export const TARGETS = Object.freeze(['band', 'speaker']);
+/**
+ * Where the music comes from, and so where the effects go:
+ *   band:    the players (stage light aimed at them)
+ *   speaker: a speaker in the room, e.g. a presentation (effects over the whole view)
+ *   device:  this phone or computer itself, e.g. Spotify or YouTube Music playing on it (effects over the whole view,
+ *            no stage light: there is no stage to light)
+ */
+export const TARGETS = Object.freeze(['band', 'speaker', 'device']);
 export const DEFAULT_TARGET = 'band';
+
+/** Sources whose music comes out of this device itself: they count as the 'device' target whatever is chosen. */
+const DEVICE_SOURCES = new Set(['song', 'computer']);
+
+/** The target in effect: a song or this computer's sound is always music from the device. */
+export const effectiveTarget = (target, source) => (DEVICE_SOURCES.has(source) ? 'device' : target);
+
+/** The stage light (beams, haze, floor) belongs to a band or a room; music from the device gets none. */
+export const hasStageLight = (target) => target !== 'device';
 
 /** One beat of the design's demo (89 bpm). Used for the zoom pulse when a beat arrives. */
 export const PULSE_MS = 675;

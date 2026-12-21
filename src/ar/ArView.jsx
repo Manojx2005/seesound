@@ -15,7 +15,8 @@ import { isDebug } from './phone.js';
 import { isTouchDevice } from './phoneAddress.js';
 import { PhoneQr } from './PhoneQr.jsx';
 import { ScreenFx } from './ScreenFx.jsx';
-import { DEFAULT_EFFECT, isMusicPlaying, readFxSettings, saveFxSetting } from './screenFx.js';
+import { DEFAULT_EFFECT, effectiveTarget, hasStageLight, isMusicPlaying, readFxSettings, saveFxSetting } from './screenFx.js';
+import { canShareComputerAudio } from './musicSources.js';
 import { StaffStrip } from './StaffStrip.jsx';
 import { StageLight } from './StageLight.jsx';
 import { StartScreen } from './StartScreen.jsx';
@@ -62,7 +63,7 @@ function useSpotTargets(players, videoRef, isMirrored) {
  */
 export default function ArView() {
   useLang();
-  const { camera, listener, wakeLock, isActive, isListening, begin, end, resumeFromTap } = useArSession();
+  const { camera, listener, wakeLock, isActive, isListening, begin, switchSource, end, resumeFromTap } = useArSession();
   const { session, harmony } = listener;
   const [isFlashOn, setFlash] = useBeatFlashSetting();
   const [isChartOpen, setChartOpen] = useState(false);
@@ -70,6 +71,8 @@ export default function ArView() {
   const [isAdjustingLine, setAdjustingLine] = useState(false);
   const lastEffectRef = useRef(DEFAULT_EFFECT); // what "effects on" brings back
   const fullscreen = useFullscreen();
+  const isTouch = isTouchDevice();
+  const canComputer = canShareComputerAudio(globalThis.navigator, isTouch);
   const [lightMs, setLightMs] = useState(null);
   const latenciesRef = useRef([]);
   const debug = isDebug();
@@ -82,9 +85,13 @@ export default function ArView() {
   const isMusicOn = useMusicGate(isMusicPlaying(session.status, listener.isMusic));
   const [fx, setFx] = useFxSettings();
   const hasCamera = camera.status === 'on';
-  const isBand = fx.target === 'band' && fx.effect !== 'off';
-  // The detector runs whenever the camera is on: it finds the band for the effects and aims the stage light.
-  const players = usePlayerDetector(camera.videoRef, isActive && hasCamera);
+  // Music from this device (Spotify on the phone, a song, the computer's sound): effects over the whole view, no
+  // stage light and no player detection.
+  const target = effectiveTarget(fx.target, session.source);
+  const showLight = hasStageLight(target);
+  const isBand = target === 'band' && fx.effect !== 'off';
+  // The detector runs while the camera is on and there is a stage: it finds the band for the effects and aims the light.
+  const players = usePlayerDetector(camera.videoRef, isActive && hasCamera && showLight);
   // The audience line only shows while it is being adjusted (from the settings).
   const showCrowdLine = isActive && isBand && isAdjustingLine;
   if (fx.effect !== 'off') lastEffectRef.current = fx.effect;
@@ -105,10 +112,10 @@ export default function ArView() {
     <div className={`ar-root${camera.status === 'on' ? ' has-camera' : ''}`}>
       <video ref={camera.videoRef} className={`ar-video${camera.facing === FACING.front ? ' is-mirrored' : ''}`} playsInline muted autoPlay aria-hidden="true" />
       {isActive && (
-        <ScreenFx videoRef={camera.videoRef} effect={fx.effect} target={fx.target} isMusicOn={isMusicOn} beat={beat}
+        <ScreenFx videoRef={camera.videoRef} effect={fx.effect} target={target} isMusicOn={isMusicOn} beat={beat}
           isMirrored={camera.facing === FACING.front} hasCamera={hasCamera} crowdLine={fx.crowdLine} boxes={players.boxes} />
       )}
-      {isListening && (
+      {isListening && showLight && (
         <div className="ar-light" data-on={isMusicOn}>
           <StageLight chord={now} musicalKey={musicalKey} melody={melody} beat={beat} isFlashOn={isFlashOn} onPulse={debug ? onPulse : null} targets={spotTargets} showLabels={fx.showScore} />
         </div>
@@ -121,13 +128,16 @@ export default function ArView() {
       )}
       {!isActive && (
         <StartScreen errorKey={camera.errorKey} audioError={session.status === 'error' ? session.error : null} onStart={() => begin('microphone')} onDemo={() => begin('demo')}
-          phone={isTouchDevice() ? null : <PhoneQr />} />
+          onSong={(file) => begin('song', file)} onComputer={canComputer ? () => begin('computer') : null}
+          onDevice={() => { setFx('target', 'device'); begin('microphone'); }}
+          phone={isTouch ? null : <PhoneQr />} />
       )}
       {isActive && (
         <>
           <HudTop chord={now} isMusicOn={isMusicOn} fallback={fallback} effect={fx.effect} isSettingsOpen={isSettingsOpen}
             onSettings={() => setSettingsOpen((open) => !open)} fullscreen={fullscreen} />
           {camera.errorKey && <p className="ar-error ar-toast" role="alert">{t(camera.errorKey)}</p>}
+          {!camera.errorKey && session.status === 'error' && <p className="ar-error ar-toast" role="alert">{session.error}</p>}
           {fx.showScore && (
             <>
               <ChordCards now={now} next={next} musicalKey={musicalKey} />
@@ -146,6 +156,8 @@ export default function ArView() {
           {isSettingsOpen && (
             <ArSettings target={fx.target} isEffectOn={fx.effect !== 'off'} isFlashOn={isFlashOn} showScore={fx.showScore}
               wakeLockError={wakeLock.error} isFlipDisabled={camera.status === 'starting'} canFullscreen={fullscreen.isSupported}
+              source={session.source} canComputer={canComputer} onMicrophone={() => switchSource('microphone')}
+              onSong={(file) => switchSource('song', file)} onComputer={() => switchSource('computer')}
               onTarget={(value) => setFx('target', value)} onEffectOn={(on) => setFx('effect', on ? lastEffectRef.current : 'off')}
               onFlash={setFlash} onScore={(on) => setFx('showScore', on)} onAdjustLine={adjustLine} onFlip={camera.flip}
               onChart={openChart} onClose={() => setSettingsOpen(false)} />

@@ -4,6 +4,7 @@ import { applyHarmonyEvents, initialHarmony } from '../harmony/state.js';
 import { t } from '../ui/i18n/index.js';
 import { renderDemo } from './demoSong.js';
 import { createHarmonyRun } from './harmonyRun.js';
+import { isAudioFile, shareComputerAudio, sourceError } from './musicSources.js';
 import { isMelodyOff } from './phone.js';
 
 const EMPTY_STATS = Object.freeze({ levelDb: -Infinity, processMs: 0, melodyMs: 0, chunks: 0, leadMs: null });
@@ -16,6 +17,7 @@ function demoSamplesFor(sampleRate) {
 }
 
 function audioErrorMessage(error) {
+  if (error?.name === 'SourceError') return t(error.key);
   if (error?.name === 'NotAllowedError') return t('error.micBlocked');
   if (error?.name === 'NotSupportedError') return t('ar.audioUnsupported');
   return t('error.startAudio', { message: error?.message ?? String(error) });
@@ -72,6 +74,7 @@ export function useHarmonyListener() {
   const live = useRef({
     context: null, engine: null, enginePromise: null, run: null,
     active: false, source: null, pausedSource: null, runId: 0,
+    song: null, // { file, element, time }: the chosen song, so a pause can carry on where it stopped
   });
 
   const handleChunk = useCallback((chunk, quality) => {
@@ -100,7 +103,7 @@ export function useHarmonyListener() {
       if (!options.keepHarmony) {
         setHarmony(initialHarmony);
         setMelody(null);
-    setIsMusic(false);
+        setIsMusic(false);
       }
       await connect(engine, runId);
       if (runId !== state.runId) {
@@ -121,6 +124,14 @@ export function useHarmonyListener() {
 
   const connectFor = useCallback((source) => {
     if (source === 'microphone') return (engine) => engine.useMicrophone(null);
+    if (source === 'song') {
+      return async (engine) => {
+        const song = live.current.song;
+        const element = await engine.useFile(song.file);
+        if (song.time > 0) element.currentTime = song.time;
+        live.current.song = { ...song, element };
+      };
+    }
     if (source === 'demo') {
       return (engine, runId) => {
         const samples = demoSamplesFor(engine.sampleRate);
@@ -144,6 +155,45 @@ export function useHarmonyListener() {
   const startMicrophone = useCallback(() => start(connectFor('microphone'), 'microphone'), [start, connectFor]);
   const startDemo = useCallback(() => start(connectFor('demo'), 'demo'), [start, connectFor]);
 
+  /** Plays a music file chosen on this phone or computer, and listens to it exactly (no microphone). */
+  const startSong = useCallback((file) => {
+    if (!isAudioFile(file)) {
+      setSession({ status: 'error', source: 'song', error: audioErrorMessage(sourceError('ar.song.notAudio')) });
+      return Promise.resolve(false);
+    }
+    live.current.song = { file, element: null, time: 0 };
+    return start(connectFor('song'), 'song');
+  }, [start, connectFor]);
+
+  /**
+   * Listens to this computer's own sound (a tab or the whole system), shared through the browser. The share picker
+   * opens first, inside the click. Pressing the browser's "Stop sharing" ends listening.
+   */
+  const startComputerAudio = useCallback(async () => {
+    const state = live.current;
+    setSession({ status: 'starting', source: 'computer', error: null });
+    let stream;
+    try {
+      unlockAudio(state); // in the click, so the audio context may start
+      stream = await shareComputerAudio();
+    } catch (error) {
+      setSession({ status: 'error', source: 'computer', error: audioErrorMessage(error) });
+      return false;
+    }
+    const [track] = stream.getAudioTracks();
+    return start((engine) => {
+      track.addEventListener?.('ended', () => {
+        if (live.current.source !== 'computer') return;
+        live.current.active = false;
+        live.current.runId += 1;
+        live.current.engine?.stop();
+        setIsMusic(false);
+        setSession((prev) => ({ ...prev, status: 'stopped' }));
+      });
+      return engine.useStream(stream);
+    }, 'computer');
+  }, [start]);
+
   const pause = useCallback(() => {
     const state = live.current;
     if (!state.active && !state.source) return;
@@ -151,6 +201,7 @@ export function useHarmonyListener() {
     state.active = false;
     state.pausedSource = source;
     state.runId += 1;
+    if (source === 'song' && state.song?.element) state.song = { ...state.song, time: state.song.element.currentTime };
     state.engine?.stop();
     state.context?.suspend?.().catch(() => {});
     setSession({ status: 'paused', source, error: null });
@@ -201,5 +252,5 @@ export function useHarmonyListener() {
     state.context?.close?.();
   }, []);
 
-  return { session, harmony, melody, isMusic, startMicrophone, stop, startDemo, pause, resume, getStats };
+  return { session, harmony, melody, isMusic, startMicrophone, startSong, startComputerAudio, stop, startDemo, pause, resume, getStats };
 }
