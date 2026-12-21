@@ -79,3 +79,13 @@ Every error also gets a **cause**, which says which stage to fix:
 | `audience` | A performer removed as audience, or a labelled audience member kept as a performer | `src/vision/audience.js`, `audienceLine`, `belowStage` |
 | `position` | Right person, wrong column | `src/vision/position.js` |
 | `unknown` | No `instrumentBox` in the label, so the cause can't be traced | Add the box |
+
+## Fine-tune / held-out split
+
+`split.json` splits the 300 labelled concert frames **by source video**, so no video is in both parts: 181 frames from 6 videos for fine-tuning, 119 frames from 4 videos held out for testing. `labels.finetune.json` and `labels.test.json` hold the labels of each part (`labels.json` has all 300). Score only on the held-out part:
+
+```bash
+npm run eval:vision -- --labels data/vision_testset/labels.test.json --images /path/to/shared-drive/vision_testset_images --out eval/vision/<date>-heldout
+```
+
+Labelling conventions used: players whose instrument is hidden or not in the class list (upright bass, tuba, euphonium, clarinet, mallets, congas, a conductor) are labelled with `instrument: null`; crew are not labelled; in crowd shots every clearly visible audience member is boxed under `audience`.

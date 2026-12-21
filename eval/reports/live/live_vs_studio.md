@@ -1,3 +1,5 @@
-- Studio set, same 7 families: top-1 64%, top-3 91% (70 clips, median top family score 0.158, 13% under the 0.05 'unclear' line).
+- Studio set, same 8 families: top-1 62%, top-3 91% (80 clips, median top family score 0.161, 12% under the 0.05 'unclear' line).
 - live: top-1 60%, top-3 70% (10 clips, median top family score 0.057, 50% under the 0.05 'unclear' line, median crowd score 0.17, 0 under the 0.3 Music threshold).
+- phone-gig: top-1 50%, top-3 70% (10 clips, median top family score 0.032, 60% under the 0.05 'unclear' line, median crowd score 0.00, 1 under the 0.3 Music threshold).
 - phone-sim: top-1 50%, top-3 80% (10 clips, median top family score 0.022, 70% under the 0.05 'unclear' line, median crowd score 0.14, 0 under the 0.3 Music threshold).
+- Is `eval/phone_sim.sh` a fair stand-in for a real phone? Roughly, not faithfully: on the same model it gives the same top-1 (50%) and a similar share of 'unclear' clips (70% vs 60%), but the real phone clips have less treble (0.3% vs 3.4% of energy above 4 kHz) and about twice the loudness range (11.4 vs 5.3 dB, first 8 s), so the sim's AGC compresses too hard and keeps too much high end. Caveat: the 10 phone-gig clips are found Freesound recordings (mostly street, festival and church, median crowd score 0.00), not the same songs as phone-sim, so this is only indicative.

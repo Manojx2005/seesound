@@ -19,13 +19,14 @@ const MIC_CHUNK = 128; // the capture worklet's render quantum
 const NAMES = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
 const SHORT = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
 
-/** Chart symbol → the triad the tab is expected to show (it knows only major/minor). sus chords have none. */
+/** Chart symbol → the triad the tab is expected to show (scored as major/minor only). sus, dim, m7b5 and 5 chords have none. */
 export function expectedTriad(symbol) {
   const m = /^([A-G](?:#|b)?)(.*)$/.exec(symbol);
   const alias = { Db: 'C#', 'D#': 'Eb', Gb: 'F#', 'G#': 'Ab', 'A#': 'Bb' };
   const root = NAMES.indexOf(alias[m[1]] ?? m[1]);
   const rest = m[2];
-  if (rest.startsWith('sus')) return null;
+  // No major/minor triad to expect: sus chords, diminished / half-diminished (m7b5) and power chords (5).
+  if (rest.startsWith('sus') || /^(dim|°|ø|m7b5)/.test(rest) || rest === '5') return null;
   const quality = rest.startsWith('m') && !rest.startsWith('maj') ? 'minor' : 'major';
   return { root, quality };
 }

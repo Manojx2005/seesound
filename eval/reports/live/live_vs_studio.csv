@@ -6,6 +6,12 @@ live,pop,Pop,2,0.500,0.500,10,0.200,1.000
 live,rock,Rock,2,1.000,1.000,10,0.800,0.900
 live,urban,Hip hop & R&B,2,0.500,1.000,10,0.800,1.000
 live,world,World,1,0.000,0.000,10,0.500,0.700
+phone-gig,electronic,Electronic,1,1.000,1.000,10,0.700,1.000
+phone-gig,folk,Country & Folk,1,0.000,1.000,10,0.600,0.800
+phone-gig,jazz,Jazz & Blues,2,0.500,1.000,10,0.900,1.000
+phone-gig,rock,Rock,1,0.000,0.000,10,0.800,0.900
+phone-gig,vocal,Vocal & Spiritual,2,0.500,0.500,10,0.500,0.900
+phone-gig,world,World,3,0.667,0.667,10,0.500,0.700
 phone-sim,electronic,Electronic,1,1.000,1.000,10,0.700,1.000
 phone-sim,folk,Country & Folk,1,0.000,0.000,10,0.600,0.800
 phone-sim,jazz,Jazz & Blues,1,1.000,1.000,10,0.900,1.000
