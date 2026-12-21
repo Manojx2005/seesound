@@ -34,11 +34,28 @@ SEED = 7
 TRIADS = {0: (0, 4, 7), 1: (0, 3, 7), 2: (0, 3, 6)}
 
 
+DUPLICATE_LENGTH_GAP = 3.0  # seconds: the same title this close in length is the same recording
+
+
+def is_duplicate(song: dict, seen_recordings: set, seen_titles: dict) -> bool:
+    """True for the same recording, or the same title at nearly the same length, as a song seen before (and records
+    this one otherwise). Different performances of one piece (Winterreise singers) differ in length and stay."""
+    title = "".join(ch for ch in song["title"].lower() if ch.isalnum())
+    length = len(song["feats"]) * float(song["times"][1] - song["times"][0])
+    if song["recording"] in seen_recordings or any(abs(length - l) < DUPLICATE_LENGTH_GAP for l in seen_titles.get(title, [])):
+        return True
+    if song["recording"]:
+        seen_recordings.add(song["recording"])
+    seen_titles.setdefault(title, []).append(length)
+    return False
+
+
 def load_song(folder: Path):
     meta = json.loads((folder / "labels.json").read_text(encoding="utf8"))
     feats = np.fromfile(folder / "features.f32", dtype=np.float32).reshape(-1, WIDTH)
     times = meta["firstTime"] + meta["hop"] * np.arange(len(feats))
-    song = {"name": folder.name, "title": meta.get("title", folder.name), "feats": feats, "times": times}
+    song = {"name": folder.name, "title": meta.get("title", folder.name), "feats": feats, "times": times,
+            "recording": (meta.get("recording") or {}).get("id")}
     if "segments" in meta:
         song["segs"] = np.array(meta["segments"], dtype=np.float64).reshape(-1, 3)
     else:
@@ -141,7 +158,7 @@ MODEL_OUTSIDE_SCORE = 0.15  # with a trained model's probabilities: a right chor
 
 def load_model(path):
     doc = json.loads(Path(path).read_text(encoding="utf8"))
-    model = ChordNet()
+    model = ChordNet(hidden=len(doc["layers"][1]["b"]), window=doc["window"])
     names = ["frame", "body.1", "body.3", "body.5"]
     model.load_state_dict({f"{n}.{k}": torch.tensor(np.array(layer[short], dtype=np.float32))
                            for n, layer in zip(names, doc["layers"]) for k, short in (("weight", "w"), ("bias", "b"))})
@@ -153,7 +170,7 @@ def sheet_labels(song, align_model=None):
     With align_model (an earlier trained model), its probabilities score the alignment instead of note templates."""
     if align_model is not None:
         with torch.no_grad():
-            fit = torch.softmax(align_model(torch.from_numpy(windows(song["feats"]))), 1).numpy()[:, :36]
+            fit = torch.softmax(align_model(torch.from_numpy(windows(song["feats"], align_model.window))), 1).numpy()[:, :36]
         outside = MODEL_OUTSIDE_SCORE
     else:
         fit = chroma(song["feats"]) @ TEMPLATES.T
@@ -215,21 +232,22 @@ def phone_like(x):
 
 
 class ChordNet(nn.Module):
-    def __init__(self, hidden=160):
+    def __init__(self, hidden: int = 160, window: int = WINDOW):
         super().__init__()
+        self.window = window
         self.frame = nn.Linear(WIDTH, 48)  # shared per frame
-        self.body = nn.Sequential(nn.ReLU(), nn.Linear(48 * WINDOW, hidden), nn.ReLU(), nn.Linear(hidden, hidden), nn.ReLU(), nn.Linear(hidden, CLASSES))
+        self.body = nn.Sequential(nn.ReLU(), nn.Linear(48 * window, hidden), nn.ReLU(), nn.Linear(hidden, hidden), nn.ReLU(), nn.Linear(hidden, CLASSES))
 
     def forward(self, x):  # x: batch x WINDOW x WIDTH
         h = self.frame(x).flatten(1)
         return self.body(h)
 
 
-def windows(feats):
-    """batch-ready view: frame i -> frames i-WINDOW+1..i (padded with silence at the start)."""
-    pad = np.zeros((WINDOW - 1, WIDTH), dtype=np.float32)
+def windows(feats, window: int = WINDOW):
+    """batch-ready view: frame i -> frames i-window+1..i (padded with silence at the start)."""
+    pad = np.zeros((window - 1, WIDTH), dtype=np.float32)
     padded = np.concatenate([pad, feats])
-    idx = np.arange(len(feats))[:, None] + np.arange(WINDOW)[None, :]
+    idx = np.arange(len(feats))[:, None] + np.arange(window)[None, :]
     return padded[idx]
 
 
@@ -238,7 +256,7 @@ def frame_accuracy(model, songs):
     right = total = 0
     with torch.no_grad():
         for s in songs:
-            x = torch.from_numpy(windows(s["feats"]))
+            x = torch.from_numpy(windows(s["feats"], model.window))
             pred = model(x).argmax(1).numpy()
             mask = s["labels"] >= 0
             right += int((pred[mask] == s["labels"][mask]).sum())
@@ -256,7 +274,7 @@ def export(model, path):
         {"w": r(sd["body.3.weight"]), "b": r(sd["body.3.bias"])},
         {"w": r(sd["body.5.weight"]), "b": r(sd["body.5.bias"])},
     ]
-    doc = {"version": 1, "window": WINDOW, "width": WIDTH, "classes": CLASSES, "layers": layers,
+    doc = {"version": 1, "window": model.window, "width": WIDTH, "classes": CLASSES, "layers": layers,
            "note": "SeeSound chord model: scripts/chord-model/train.py. Classes: root*3+(major,minor,dim), 36 = no chord."}
     Path(path).write_text(json.dumps(doc, separators=(",", ":")), encoding="utf8")
 
@@ -268,6 +286,8 @@ def main():
     ap.add_argument("--epochs", type=int, default=12)
     ap.add_argument("--val", type=float, default=0.1)
     ap.add_argument("--align-model", help="an earlier model.json to line untimed sheets up with (pseudo-labels)")
+    ap.add_argument("--hidden", type=int, default=160, help="width of the two hidden layers")
+    ap.add_argument("--window", type=int, default=WINDOW, help="frames of past context (10 a second)")
     ap.add_argument("--fraction", type=float, default=1.0, help="train on this share of the training songs (learning curve)")
     args = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")  # song titles are Japanese, German, ...
@@ -275,9 +295,14 @@ def main():
 
     songs = []
     align_model = load_model(args.align_model) if args.align_model else None
-    folders = sorted(f for d in args.train_dirs for f in Path(d).iterdir() if (f / "features.f32").exists())
+    # folders in the order the dirs were given, so a song in two sets is kept from the first one
+    folders = [f for d in args.train_dirs for f in sorted(Path(d).iterdir()) if (f / "features.f32").exists()]
+    seen_recordings, seen_titles = set(), {}
     for folder in folders:
         s = load_song(folder)
+        if is_duplicate(s, seen_recordings, seen_titles):
+            print(f"dup   {s['title']}")
+            continue
         if "sheet" in s:
             labels, margin = sheet_labels(s, align_model)
             if labels is None:
@@ -300,13 +325,19 @@ def main():
     train = train[:max(1, round(len(train) * args.fraction))]
     print(f"{len(train)} training songs, {len(val)} validation songs")
 
-    X = torch.from_numpy(np.concatenate([windows(s["feats"]) for s in train]))
-    Y = torch.from_numpy(np.concatenate([s["labels"] for s in train]))
-    keep = Y >= 0
-    X, Y = X[keep], Y[keep]
+    # Every song's frames once, each preceded by window-1 silent frames; a batch cuts its windows out of this.
+    pad = np.zeros((args.window - 1, WIDTH), dtype=np.float32)
+    frames = torch.from_numpy(np.concatenate([part for s in train for part in (pad, s["feats"])]))
+    starts, offset = [], 0
+    for s in train:
+        starts.append(offset + np.flatnonzero(s["labels"] >= 0))  # window start = frame index in padded song
+        offset += len(s["feats"]) + args.window - 1
+    starts = torch.from_numpy(np.concatenate(starts))
+    Y = torch.from_numpy(np.concatenate([s["labels"][s["labels"] >= 0] for s in train]))
+    span = torch.arange(args.window)
     print(f"{len(Y)} labelled frames")
 
-    model = ChordNet()
+    model = ChordNet(hidden=args.hidden, window=args.window)
     opt = torch.optim.AdamW(model.parameters(), lr=2e-3, weight_decay=1e-4)
     steps = args.epochs * math.ceil(len(Y) / 512)
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=3e-3, total_steps=steps)
@@ -317,7 +348,7 @@ def main():
         total = 0.0
         for i in range(0, len(Y), 512):
             b = perm[i:i + 512]
-            x, y = X[b], Y[b]
+            x, y = frames[starts[b, None] + span], Y[b]
             x, y = transpose(x, y, random.randint(-5, 6))
             x = phone_like(x)
             loss = lossf(model(x), y)
