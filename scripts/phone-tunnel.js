@@ -8,6 +8,7 @@ import { networkInterfaces } from 'node:os';
 import { dirname, join } from 'node:path';
 import { pickLanAddress, phoneUrls } from './lib/lanAddress.js';
 import { lanBanner, qrText } from './lib/phoneHelp.js';
+import { clearPhoneUrl, phoneRecord, writePhoneUrl } from './lib/phoneUrlFile.js';
 import { cloudflaredCommand, createTunnelWatcher } from './lib/tunnelUrl.js';
 
 const PORT = 5173; // must match TUNNEL_PORT in vite.config.js
@@ -31,8 +32,18 @@ function track(child) {
   return child;
 }
 
+/** Tell the dev server (and so the page's AR camera QR code) which address the phone can open. */
+function sharePhoneUrl(kind, appUrl) {
+  try {
+    writePhoneUrl(phoneRecord(kind, appUrl));
+  } catch (error) {
+    console.error(`  Could not save the phone address for the QR code: ${error.message}`);
+  }
+}
+
 function stopAll() {
   stopping = true;
+  clearPhoneUrl();
   for (const child of children) child.kill();
 }
 
@@ -52,6 +63,7 @@ function startLan() {
     if (!printed && /ready in/i.test(String(chunk))) {
       printed = true;
       console.log(lanBanner({ ar: urls.ar, app: urls.app, qr: qrText(urls.ar), host }));
+      sharePhoneUrl('lan', urls.app);
     }
   });
 }
@@ -65,6 +77,7 @@ function startTunnel() {
   const watcher = createTunnelWatcher({
     onUrl(url) {
       clearTimeout(timer);
+      sharePhoneUrl('tunnel', url);
       console.log(`\n  Phone (https, via Cloudflare):\n    App:        ${url}/\n    AR camera:  ${url}/ar.html\n\n  The tunnel can take ~10 s to answer the first time. Ctrl+C stops it.\n`);
     },
     onFail(reason) {
@@ -100,6 +113,7 @@ function startTunnel() {
   });
 }
 
+process.on('exit', () => clearPhoneUrl());
 process.on('SIGINT', stopAll);
 process.on('SIGTERM', stopAll);
 

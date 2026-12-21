@@ -1,16 +1,4 @@
-// Phone-specific AR helpers: portrait lock and URL debug/feature flags. Pure/safe.
-
-/** Attempts to lock screen orientation to portrait; resolves to 'locked' or 'unsupported' without throwing. */
-export async function lockPortrait(scr = globalThis.screen) {
-  const lock = scr?.orientation?.lock;
-  if (typeof lock !== 'function') return 'unsupported';
-  try {
-    await lock.call(scr.orientation, 'portrait');
-    return 'locked';
-  } catch {
-    return 'unsupported';
-  }
-}
+// Phone-specific AR helpers: URL debug/feature flags. Pure/safe. (The view follows the phone's orientation: no lock.)
 
 /** True when ?debug is present in the URL query string. */
 export function isDebug(search = globalThis.location?.search ?? '') {

@@ -89,6 +89,22 @@ export async function createAudioEngine({ onChunk, context }) {
     return element;
   }
 
+  /**
+   * A stream that is already audible elsewhere, such as this computer's own sound shared with getDisplayMedia.
+   * Analysed only, never played again (the person already hears it). Stopping ends the share.
+   */
+  async function useStream(stream) {
+    stop();
+    await ctx.resume();
+    const source = ctx.createMediaStreamSource(stream);
+    source.connect(capture);
+    teardown = () => {
+      source.disconnect();
+      stream.getTracks().forEach((track) => track.stop());
+    };
+    return stream.getAudioTracks()[0]?.label ?? '';
+  }
+
   /** Generated PCM reference. It takes the same capture route as real sources. */
   async function useBuffer(samples, isCurrent, onEnded) {
     stop();
@@ -113,5 +129,5 @@ export async function createAudioEngine({ onChunk, context }) {
     };
   }
 
-  return { sampleRate: ctx.sampleRate, context: ctx, useMicrophone, useFile, useBuffer, stop, close: () => ctx.close() };
+  return { sampleRate: ctx.sampleRate, context: ctx, useMicrophone, useFile, useStream, useBuffer, stop, close: () => ctx.close() };
 }

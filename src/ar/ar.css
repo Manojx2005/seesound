@@ -9,6 +9,13 @@
   position: fixed;
   inset: 0;
   isolation: isolate;
+  /* The HUD's frame, from the design: 18 px sides and 20 px top on a phone, roomier on a tablet. */
+  --hud-side: max(18px, env(safe-area-inset-left), env(safe-area-inset-right));
+  --hud-top: max(20px, env(safe-area-inset-top));
+  --hud-bottom: max(28px, env(safe-area-inset-bottom));
+  --hud-glass: rgba(0, 0, 0, 0.45);
+  --font-display: 'Unbounded', var(--font-sans);
+  --font-mono: 'JetBrains Mono', ui-monospace, var(--font-sans);
   color: var(--ar-ink);
   background: #0a0806;
 }
@@ -61,22 +68,6 @@
 }
 @keyframes stage-floor { from { opacity: var(--peak, 0.6); } to { opacity: 0; } }
 
-/* ── Top bar ── */
-.ar-top {
-  position: absolute;
-  top: calc(max(12px, env(safe-area-inset-top)) + 22px);
-  left: max(16px, env(safe-area-inset-left));
-  right: max(16px, env(safe-area-inset-right));
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 10px;
-  z-index: 3;
-}
-.ar-brand { font: 26px/1 var(--font-serif); color: var(--ar-ink); text-decoration: none; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.7); }
-.ar-status { margin: 0; font-size: 12px; color: #d9ccb5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.8); }
-.ar-top-tools { display: flex; align-items: center; gap: 8px; }
-
 .ar-pill {
   min-height: 44px;
   padding: 0 14px;
@@ -90,13 +81,12 @@
 }
 .ar-pill.is-solid { background: var(--ar-ink); color: #0a0806; border-color: var(--ar-ink); }
 .ar-pill:focus-visible, .ar-primary:focus-visible { outline: 2px solid var(--ar-ink); outline-offset: 3px; }
-
 /* ── Now / Next ── */
 .ar-cards {
   position: absolute;
-  top: calc(max(12px, env(safe-area-inset-top)) + 78px);
-  left: max(16px, env(safe-area-inset-left));
-  right: max(16px, env(safe-area-inset-right));
+  top: calc(var(--hud-top) + 60px);
+  left: var(--hud-side);
+  right: var(--hud-side);
   display: grid;
   grid-template-columns: 1.35fr 1fr;
   gap: 8px;
@@ -124,7 +114,7 @@
 /* ── The staff of light ── */
 .staff-strip {
   position: absolute;
-  top: calc(max(12px, env(safe-area-inset-top)) + 160px);
+  top: calc(var(--hud-top) + 142px);
   left: 0;
   width: 100%;
   height: min(30vw, 150px);
@@ -140,27 +130,7 @@
 .staff-ghost { opacity: 0.85; }
 .staff-label { font: 15px var(--font-serif); fill: var(--ar-ink); paint-order: stroke; stroke: rgba(0, 0, 0, 0.6); stroke-width: 3px; }
 .staff-accidental { font: 12px var(--font-sans); fill: var(--ar-ink); }
-
-/* ── Bottom: legend and controls ── */
-.ar-sheet-bottom {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  padding: 12px max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
-  border-radius: 22px 22px 0 0;
-  background: rgba(12, 10, 8, 0.9);
-  border-top: 1px solid rgba(243, 234, 217, 0.1);
-  display: grid;
-  gap: 10px;
-  z-index: 2;
-}
-.ar-legend { margin: 0; height: 18px; font-size: 12px; line-height: 18px; color: #cdbfa8; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ar-note { margin: 0; font-size: 12px; line-height: 1.35; color: var(--ar-mute); text-align: center; }
-.ar-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; height: 48px; }
-.ar-toggle { display: flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
-.ar-toggle input { width: 18px; height: 18px; accent-color: var(--ar-ink); }
-
 /* ── Start screen, errors, colour chart ── */
 .ar-intro {
   position: absolute;
@@ -195,7 +165,7 @@
 .ar-debug {
   position: absolute;
   left: max(12px, env(safe-area-inset-left));
-  bottom: calc(max(16px, env(safe-area-inset-bottom)) + 148px);
+  bottom: calc(var(--hud-bottom) + 160px);
   padding: 8px 10px;
   border-radius: 10px;
   background: rgba(10, 8, 6, 0.72);
@@ -212,9 +182,9 @@
 .ar-error { color: #ffb4a8; }
 .ar-toast {
   position: absolute;
-  top: calc(max(12px, env(safe-area-inset-top)) + 160px);
-  left: max(16px, env(safe-area-inset-left));
-  right: max(16px, env(safe-area-inset-right));
+  top: calc(var(--hud-top) + 60px);
+  left: var(--hud-side);
+  right: var(--hud-side);
   margin: 0;
   padding: 10px 14px;
   border-radius: 12px;
@@ -223,7 +193,7 @@
 }
 .ar-sheet {
   position: absolute;
-  top: calc(max(12px, env(safe-area-inset-top)) + 78px);
+  top: calc(var(--hud-top) + 56px);
   left: max(12px, env(safe-area-inset-left));
   right: max(12px, env(safe-area-inset-right));
   bottom: max(12px, env(safe-area-inset-bottom));
@@ -236,54 +206,319 @@
   z-index: 4;
 }
 .ar-sheet-close { position: sticky; top: 0; float: right; z-index: 1; }
-
-@media (orientation: landscape) and (max-height: 540px) {
-  .ar-top { top: calc(max(8px, env(safe-area-inset-top)) + 4px); }
-  .ar-cards {
-    top: calc(max(8px, env(safe-area-inset-top)) + 56px);
-    right: auto;
-    width: min(46vw, 420px);
-  }
-  .staff-strip {
-    top: calc(max(8px, env(safe-area-inset-top)) + 52px);
-    left: auto;
-    right: max(16px, env(safe-area-inset-right));
-    width: 48vw;
-    height: 110px;
-  }
-  .ar-sheet-bottom {
-    padding: 8px max(16px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
-    gap: 6px;
-  }
-  .ar-legend { display: none; }
-  .ar-actions { height: 44px; }
-  .ar-intro { max-height: calc(100% - 24px); overflow-y: auto; }
-  .ar-debug {
-    bottom: calc(max(8px, env(safe-area-inset-bottom)) + 88px);
-    left: max(12px, env(safe-area-inset-left));
-    max-width: min(46vw, 420px);
-    font-size: 10px;
-  }
-  .ar-debug dl { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 14px; }
-  .stage-floor { bottom: 22%; }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .ar-video, .ar-swatch { transition: none; }
   .stage-beam, .stage-haze { animation: none; }
   .stage-haze { opacity: 0.4; }
   .stage-floor { display: none; }
 }
-
-/* Narrow phones: keep the top bar on one line (brand, chart button, language switch). */
-.ar-pill, .ar-top .lang-switch button { white-space: nowrap; }
-.ar-top .lang-switch { display: flex; flex-shrink: 0; border-radius: 22px; overflow: hidden; border: 1px solid rgba(243, 234, 217, 0.2); background: rgba(10, 8, 6, 0.55); backdrop-filter: blur(8px); }
-.ar-top .lang-switch button { min-height: 44px; padding: 0 12px; border: 0; background: transparent; color: #d9ccb5; font: inherit; font-size: 14px; }
-.ar-top .lang-switch button[aria-pressed="true"] { background: rgba(243, 234, 217, 0.16); color: var(--ar-ink); }
-@media (max-width: 430px) {
-  .ar-brand { font-size: 21px; }
-  .ar-top { gap: 6px; }
-  .ar-top-tools { gap: 6px; }
-  .ar-top .ar-pill { padding: 0 11px; font-size: 14px; }
-  .ar-top .lang-switch button { padding: 0 9px; }
+/* ── Screen effects (design: "Effects on the screen") ──
+   The camera picture is redrawn through the effect in a WebGL canvas, only where the band is and only while music
+   plays. Leaks, lamp streaks and sparkles sit above the stage's bottom edge. Portrait: the picker is a row at the
+   bottom. Landscape: a column on the right edge. Tablets get the same layouts with roomier margins. */
+.fx-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  pointer-events: none;
 }
+.fx-canvas.is-on { opacity: 1; }
+.screen-fx { position: absolute; inset: 0; pointer-events: none; }
+.fx-overlays {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  contain: strict;
+  opacity: 0;
+  transition: opacity 600ms var(--ease);
+}
+.fx-overlays[data-on="true"] { opacity: 1; }
+/* Leaks and sparkles fade out toward the stage's bottom edge instead of stopping at a hard line. */
+.fx-overlays {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(var(--stage-bottom, 100%) - 12%), transparent var(--stage-bottom, 100%));
+  mask-image: linear-gradient(to bottom, #000 calc(var(--stage-bottom, 100%) - 12%), transparent var(--stage-bottom, 100%));
+}
+.ar-light { transition: opacity 600ms var(--ease); }
+.ar-light[data-on="false"] { opacity: 0; }
+
+.fx-leak {
+  position: absolute;
+  width: 98vmin;
+  height: 98vmin;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--c), transparent 65%);
+  mix-blend-mode: screen;
+  animation: fx-leak 7s ease-in-out infinite;
+}
+.fx-leak.is-a { left: -36vmin; top: -20vmin; }
+.fx-leak.is-b { right: -38vmin; top: 30%; animation-delay: -3.5s; }
+@keyframes fx-leak {
+  0%, 100% { transform: translate(0, 0) scale(1); opacity: 0.55; }
+  50% { transform: translate(7vmin, 10vmin) scale(1.25); opacity: 0.85; }
+}
+.fx-streak {
+  position: absolute;
+  width: 66vmin;
+  height: 3px;
+  margin-left: -33vmin;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, var(--c), #fff, var(--c), transparent);
+  box-shadow: 0 0 10px var(--c);
+  mix-blend-mode: screen;
+  animation: fx-streak 1.35s ease-in-out infinite;
+}
+@keyframes fx-streak {
+  0%, 100% { opacity: 0.5; transform: scaleX(0.8); }
+  50% { opacity: 1; transform: scaleX(1.15); }
+}
+.fx-bokeh {
+  position: absolute;
+  border-radius: 50%;
+  border: 1.5px solid var(--c);
+  background: color-mix(in srgb, var(--c) 20%, transparent);
+  mix-blend-mode: screen;
+  animation: fx-twinkle 1.8s ease-in-out infinite;
+}
+@keyframes fx-twinkle {
+  0%, 100% { transform: scale(0.2); opacity: 0; }
+  50% { transform: scale(1); opacity: 1; }
+}
+
+/* On a computer the start card gains a second column: the QR code for opening the AR camera on a phone. */
+.ar-intro { max-height: calc(100% - 24px); overflow-y: auto; }
+.ar-intro.has-phone { width: min(760px, calc(100% - 32px)); display: grid; grid-template-columns: minmax(0, 1fr) 236px; gap: 28px; align-items: start; }
+.phone-qr { display: grid; gap: 10px; justify-items: center; padding-left: 28px; border-left: 1px solid var(--ar-line); }
+.phone-qr-title { margin: 0; justify-self: start; font: 400 24px/1.15 var(--font-serif); }
+.phone-qr-code, .phone-qr-placeholder { width: 200px; height: 200px; border-radius: 12px; }
+.phone-qr-placeholder { background: rgba(243, 234, 217, 0.08); animation: phone-qr-wait 1.4s ease-in-out infinite; }
+@keyframes phone-qr-wait { 50% { opacity: 0.45; } }
+.ar-intro .phone-qr-note { margin: 0; font-size: 13px; line-height: 1.5; }
+.phone-qr-url { margin: 0; font-size: 12px; text-align: center; overflow-wrap: anywhere; }
+.phone-qr-url a { color: var(--ar-mute); }
+.phone-qr .ar-secondary { justify-self: stretch; }
+@media (max-width: 720px) {
+  .ar-intro.has-phone { grid-template-columns: 1fr; }
+  .phone-qr { padding: 20px 0 0; border-left: 0; border-top: 1px solid var(--ar-line); }
+}
+@media (prefers-reduced-motion: reduce) { .phone-qr-placeholder { animation: none; } }
+
+/* The stage / audience line */
+.crowd-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 0;
+  border-top: 1px dashed rgba(243, 234, 217, 0.55);
+  z-index: 2;
+  pointer-events: none;
+}
+.crowd-line-handle {
+  position: absolute;
+  right: max(16px, env(safe-area-inset-right));
+  top: 0;
+  transform: translateY(-50%);
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  padding: 0 14px;
+  border-radius: 22px;
+  border: 1px solid rgba(243, 234, 217, 0.3);
+  background: rgba(10, 8, 6, 0.6);
+  backdrop-filter: blur(8px);
+  color: var(--ar-ink);
+  font: 500 13px var(--font-sans);
+  white-space: nowrap;
+  cursor: ns-resize;
+  touch-action: none;
+  user-select: none;
+  pointer-events: auto;
+}
+.crowd-line-handle:focus-visible { outline: 2px solid var(--ar-ink); outline-offset: 3px; }
+
+/* ── The camera screen's HUD (design: "Effects on the screen") ──
+   Top: a status pill and the effect's name. Bottom: the effect bar and the big round button. Nothing else, so the
+   camera and its effects fill the screen. In landscape the bottom group becomes a column on the right edge. */
+.hud-top {
+  position: absolute;
+  top: var(--hud-top);
+  left: var(--hud-side);
+  right: var(--hud-side);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  z-index: 3;
+}
+.hud-top-right { display: flex; align-items: center; gap: 8px; flex: none; }
+.hud-pill {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 7px 12px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--hud-glass);
+  backdrop-filter: blur(10px);
+  color: #fff;
+  font: 500 13px/1 var(--font-mono);
+  white-space: nowrap;
+}
+.hud-status { min-width: 0; max-width: 60%; }
+.hud-status-text { overflow: hidden; text-overflow: ellipsis; }
+.hud-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--c, rgba(255, 255, 255, 0.45)); }
+.hud-status[data-live="true"] .hud-dot { box-shadow: 0 0 8px var(--c, transparent); }
+.hud-effect-name { font: 700 13px/1 var(--font-display); letter-spacing: 1px; text-transform: uppercase; }
+.hud-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--hud-glass);
+  backdrop-filter: blur(10px);
+  color: #fff;
+  cursor: pointer;
+}
+.hud-icon[aria-expanded="true"], .hud-icon[aria-pressed="true"] { background: #fff; color: #0a0418; }
+
+.hud-bottom {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: var(--hud-bottom);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  z-index: 3;
+  pointer-events: none;
+}
+.hud-bottom > * { pointer-events: auto; }
+.hud-effects {
+  display: flex;
+  gap: 6px;
+  max-width: calc(100% - 2 * var(--hud-side));
+  padding: 5px;
+  border-radius: 26px;
+  background: rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(12px);
+}
+.hud-effect {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 22px;
+  background: transparent;
+  color: #fff;
+  font: 700 12px var(--font-display);
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 160ms var(--ease), color 160ms var(--ease);
+}
+.hud-effect:hover { background: rgba(255, 255, 255, 0.12); }
+.hud-effect[aria-pressed="true"] { background: #fff; color: #0a0418; }
+.hud-stop {
+  display: grid;
+  place-items: center;
+  width: 78px;
+  height: 78px;
+  border: 4px solid #fff;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.1);
+  cursor: pointer;
+}
+.hud-stop span { width: 28px; height: 28px; border-radius: 7px; background: #ff3b4a; }
+.hud-stop:active { transform: scale(0.95); }
+.hud-resume { font: 600 14px var(--font-sans); min-height: 44px; padding: 0 18px; border-radius: 22px; background: #fff; color: #0a0418; cursor: pointer; }
+.hud-line-done { position: absolute; left: 50%; top: calc(var(--hud-top) + 60px); transform: translateX(-50%); min-height: 44px; padding: 0 20px; border-radius: 22px; font: 600 14px var(--font-sans); cursor: pointer; z-index: 3; }
+.hud-effect:focus-visible, .hud-icon:focus-visible, .hud-stop:focus-visible, .hud-pill:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+
+/* ── Settings: everything that isn't the camera ── */
+.ar-settings {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  max-height: calc(100% - var(--hud-top) - 64px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: grid;
+  gap: 4px;
+  padding: 18px var(--hud-side) max(18px, env(safe-area-inset-bottom));
+  border-radius: 22px 22px 0 0;
+  background: rgba(12, 10, 8, 0.94);
+  border-top: 1px solid var(--ar-line);
+  z-index: 5;
+}
+.ar-settings-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.ar-settings-title { margin: 0; font: 400 26px/1 var(--font-serif); }
+.ar-settings-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; border-bottom: 1px solid var(--ar-line); }
+.ar-settings-label { font-size: 15px; }
+.ar-switch { cursor: pointer; }
+.ar-switch input { width: 22px; height: 22px; accent-color: var(--ar-ink); }
+.ar-segment { display: flex; padding: 3px; gap: 2px; border-radius: 22px; background: rgba(243, 234, 217, 0.08); }
+.ar-segment button { min-height: 40px; padding: 0 16px; border: 0; border-radius: 20px; background: transparent; color: var(--ar-ink); font: 600 14px var(--font-sans); cursor: pointer; }
+.ar-segment button[aria-pressed="true"] { background: var(--ar-ink); color: #0a0806; }
+.ar-settings-actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 14px 0 6px; }
+.ar-settings-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 8px; }
+.ar-settings-home { color: var(--ar-mute); font-size: 14px; }
+.ar-settings .lang-switch { display: flex; border-radius: 22px; overflow: hidden; border: 1px solid rgba(243, 234, 217, 0.2); }
+.ar-settings .lang-switch button { min-height: 44px; padding: 0 14px; border: 0; background: transparent; color: #d9ccb5; font: 500 14px var(--font-sans); }
+.ar-settings .lang-switch button[aria-pressed="true"] { background: rgba(243, 234, 217, 0.16); color: var(--ar-ink); }
+.ar-settings .ar-note { text-align: left; padding-top: 10px; }
+.ar-pill { white-space: nowrap; }
+
+/* Tablet portrait: the design's roomier frame (32 px sides and top, 48 px bottom) */
+@media (orientation: portrait) and (min-width: 700px) {
+  .ar-root { --hud-side: max(32px, env(safe-area-inset-left)); --hud-top: max(32px, env(safe-area-inset-top)); --hud-bottom: max(48px, env(safe-area-inset-bottom)); }
+}
+
+/* Landscape (phone and tablet): the effect bar stands up as a column on the right edge, the round button under it,
+   and the top bar stops short of that column. */
+@media (orientation: landscape) {
+  .ar-root { --hud-side: max(24px, env(safe-area-inset-left), env(safe-area-inset-right)); }
+  .hud-top { right: calc(var(--hud-side) + 146px); }
+  .hud-bottom { left: auto; right: var(--hud-side); top: 0; bottom: 0; justify-content: center; }
+  .hud-effects { flex-direction: column; gap: 4px; max-width: none; }
+  .ar-cards { right: auto; width: min(46vw, 420px); }
+  .staff-strip { width: calc(100% - 200px); }
+  .ar-settings { left: auto; width: min(420px, 60vw); max-height: 100%; top: 0; border-radius: 22px 0 0 22px; border-top: 0; border-left: 1px solid var(--ar-line); }
+  .crowd-line-handle { right: auto; left: var(--hud-side); }
+}
+/* Short landscape (phones on their side): a smaller round button so the column fits above and below. */
+@media (orientation: landscape) and (max-height: 480px) {
+  .ar-root { --hud-top: max(14px, env(safe-area-inset-top)); }
+  .hud-bottom { gap: 10px; }
+  .hud-effect { height: 40px; }
+  .hud-stop { width: 64px; height: 64px; }
+  .hud-stop span { width: 22px; height: 22px; border-radius: 6px; }
+  .ar-cards { top: calc(var(--hud-top) + 54px); }
+  .staff-strip { top: calc(var(--hud-top) + 132px); left: var(--hud-side); width: min(46vw, 420px); height: 100px; }
+  .ar-intro { max-height: calc(100% - 24px); overflow-y: auto; }
+}
+/* Narrow phones: tighter effect buttons, so the four stay on one line. */
+@media (max-width: 360px) {
+  .hud-effect { padding: 0 10px; letter-spacing: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fx-leak, .fx-streak, .fx-bokeh { animation: none; }
+  .fx-bokeh { opacity: 0.6; transform: none; }
+  .fx-overlays, .ar-light, .hud-effect { transition: none; }
+}
+
+/* Song picker: a label that looks like a button around a file input that stays focusable (only visually hidden). */
+.visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.song-picker { position: relative; display: grid; place-items: center; cursor: pointer; }
+.song-picker:focus-within { outline: 2px solid var(--ar-ink); outline-offset: 3px; }
+.ar-segment .ar-segment-file { min-height: 40px; padding: 0 16px; border-radius: 20px; color: var(--ar-ink); font: 600 14px var(--font-sans); }
+.ar-segment .ar-segment-file.is-on { background: var(--ar-ink); color: #0a0806; }
+.ar-settings-sources { flex-wrap: wrap; padding: 6px 0; }

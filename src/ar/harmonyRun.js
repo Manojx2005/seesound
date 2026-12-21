@@ -5,6 +5,7 @@ import { rms } from '../audio/resample.js';
 import { createRingBuffer } from '../audio/ringBuffer.js';
 import { createHarmonyTracker } from '../harmony/tracker.js';
 import { MELODY, estimateMelody, initialMelodyState, nextMelody } from './melody.js';
+import { createMusicDetector } from './musicDetector.js';
 
 const SILENCE_DBFS = -68;
 const SILENT_SECONDS = 1;
@@ -27,6 +28,7 @@ export function createHarmonyRun({
   createTracker = createHarmonyTracker,
 }) {
   const tracker = createTracker({ sampleRate });
+  const music = createMusicDetector();
   const silentThreshold = sampleRate * SILENT_SECONDS;
   const melodyRing = enableMelody ? createRingBuffer(Math.ceil(sampleRate * MELODY.windowSeconds)) : null;
   const melodyMinSamples = Math.ceil((sampleRate * MELODY.minDurationMs) / 1000);
@@ -56,7 +58,11 @@ export function createHarmonyRun({
 
   function push(chunk, quality) {
     const start = now();
-    const rawEvents = tracker.push(chunk);
+    const trackerEvents = tracker.push(chunk);
+    trackerEvents.forEach((event) => music.push(event));
+    // Background noise (talk, a fan, claps) must not move the chord cards or flash the light: until the sound is
+    // judged to be music, its chords and beats are dropped. Ticks (tempo, key) still pass.
+    const rawEvents = music.isMusic ? trackerEvents : trackerEvents.filter((event) => event.type === 'tick');
     const afterPush = now();
     const receivedAt = quality?.presentAt ?? afterPush;
     const elapsed = tracker.elapsed();
@@ -73,11 +79,13 @@ export function createHarmonyRun({
     const duration = Math.max(0, now() - start);
     const processMs = state.chunks === 0 ? duration : state.processMs + EMA_ALPHA * (duration - state.processMs);
     state = { silentSamples, leads, levelDb, processMs, chunks: state.chunks + 1, ...mel };
-    return { events, levelDb, isSilent: silentSamples >= silentThreshold, melody: mel.melodyState.current };
+    const isSilent = silentSamples >= silentThreshold;
+    return { events, levelDb, isSilent, isMusic: music.isMusic && !isSilent, melody: mel.melodyState.current };
   }
 
   function reset() {
     tracker.reset();
+    music.reset();
     melodyRing?.clear();
     state = freshState();
   }
@@ -89,6 +97,8 @@ export function createHarmonyRun({
       melodyMs: state.melodyMs,
       chunks: state.chunks,
       leadMs: median(state.leads),
+      isMusic: music.isMusic,
+      musicShares: music.shares(),
     };
   }
 
