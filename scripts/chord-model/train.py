@@ -41,7 +41,8 @@ def is_duplicate(song: dict, seen_recordings: set, seen_titles: dict) -> bool:
     """True for the same recording, or the same title at nearly the same length, as a song seen before (and records
     this one otherwise). Different performances of one piece (Winterreise singers) differ in length and stay."""
     title = "".join(ch for ch in song["title"].lower() if ch.isalnum())
-    length = len(song["feats"]) * float(song["times"][1] - song["times"][0])
+    hop = float(song["times"][1] - song["times"][0]) if len(song["times"]) > 1 else 0.0  # a one-frame song has no hop
+    length = len(song["feats"]) * hop
     if song["recording"] in seen_recordings or any(abs(length - l) < DUPLICATE_LENGTH_GAP for l in seen_titles.get(title, [])):
         return True
     if song["recording"]:

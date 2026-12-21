@@ -40,11 +40,27 @@ function download(dir, id) {
   return null;
 }
 
-/** ChoCo's meta.csv as { id: performer }; empty when there is none. Simple CSV: no quoted commas expected. */
+/** One CSV line as fields: commas inside "quoted" fields stay (a title like "Love, Love, Love"), "" is a quote. */
+export function csvFields(line) {
+  const fields = [];
+  let field = '';
+  let quoted = false;
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i];
+    if (quoted && ch === '"' && line[i + 1] === '"') { field += '"'; i += 1; }
+    else if (ch === '"') quoted = !quoted;
+    else if (ch === ',' && !quoted) { fields.push(field); field = ''; }
+    else field += ch;
+  }
+  fields.push(field);
+  return fields;
+}
+
+/** ChoCo's meta.csv as { id: performer }; empty when there is none. */
 function performers(dir) {
   const path = join(dir, 'meta.csv');
   if (!existsSync(path)) return {};
-  const [head, ...rows] = readFileSync(path, 'utf8').trim().split(/\r?\n/).map((line) => line.split(','));
+  const [head, ...rows] = readFileSync(path, 'utf8').trim().split(/\r?\n/).map(csvFields);
   const id = head.indexOf('id');
   const who = head.indexOf('performer');
   return id < 0 || who < 0 ? {} : Object.fromEntries(rows.map((row) => [row[id], row[who]]));
