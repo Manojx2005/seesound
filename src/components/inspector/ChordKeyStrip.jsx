@@ -1,8 +1,9 @@
 import { useRef, useSyncExternalStore } from 'react';
+import { chordStyle } from '../../harmony/ink.js';
+import { shortLabel } from '../../harmony/theory.js';
 import { harmonyColor } from '../../harmony/colors.js';
 import { useInView } from './ParamRow.jsx';
 import { t, useLang } from '../../ui/i18n/index.js';
-import { keyLabel } from '../../ui/i18n/terms.js';
 
 const EMPTY = [];
 const getEmpty = () => EMPTY;
@@ -25,29 +26,21 @@ export function chordsByBeat(history) {
   return resolved.slice(-12);
 }
 
+/** The chord on each recent beat, as blocks of its colour. */
 export function ChordKeyStrip({ store, frozen }) {
   useLang();
   const ref = useRef(null);
   const visible = useInView(ref);
   const live = useSyncExternalStore(visible && !frozen ? store.subscribe : ignore, visible && !frozen ? store.snapshot : getEmpty);
   const history = frozen ?? (visible ? live : store.snapshot());
-  const params = history.at(-1)?.frame.params;
-  const key = params?.['harmony.key'].raw;
-  const clarity = params?.['harmony.keyClarity'].raw;
-  const chord = params?.['harmony.chord'].raw;
   const strip = chordsByBeat(history);
   return <section className="lens-harmony-strip" aria-label={t('strip.label')} ref={ref}>
-    <dl className="lens-harmony-now">
-      <div><dt>{t('strip.now')}</dt><dd>{chord?.label ?? '—'}</dd></div>
-      <div><dt>{t('strip.key')}</dt><dd>{keyLabel(key?.label) ?? '—'}</dd></div>
-      <div><dt>{t('strip.clarity')}</dt><dd>{clarity != null ? Math.round(clarity * 100) + '%' : '—'}</dd></div>
-    </dl>
     {strip.length ? <ol className="lens-chord-beats" aria-label={t('strip.beats')}>
       {strip.map(({ beat, chord: onBeat }) => {
         const color = onBeat && harmonyColor(onBeat.root, MINOR_SHAPES.has(onBeat.quality) ? 'minor' : 'major');
-        return <li key={beat} style={color ? { '--beat-accent': color } : undefined}
+        return <li key={beat} style={chordStyle(color)}
           aria-label={t('strip.beatAria', { seconds: beat.toFixed(2), chord: onBeat?.label ?? t('strip.noChord') })}>
-          {onBeat?.label ?? '—'}
+          {onBeat ? shortLabel(onBeat.label) : '—'}
         </li>;
       })}
     </ol> : <p className="lens-beats-empty">{t('strip.empty')}</p>}

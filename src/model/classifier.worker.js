@@ -6,9 +6,14 @@ import {
   AutoModelForAudioClassification, AutoProcessor, ClapAudioModelWithProjection, env,
 } from '@huggingface/transformers';
 import { pickAstScores } from '../sound/extractors/semantic.js';
+import { createInstrumentModel } from '../sound/instrumentModel.js';
+import INSTRUMENT_MODEL from '../sound/instrumentModel.json' with { type: 'json' };
+import { modelInput } from './modelInput.js';
 
 export const MODEL_ID = 'Xenova/ast-finetuned-audioset-10-10-0.4593';
 export const CLAP_MODEL_ID = 'Xenova/clap-htsat-unfused';
+const AST_RATE = 16000; // AST expects 16 kHz mono
+const CLAP_RATE = 48000; // CLAP expects 48 kHz mono
 const DTYPE = 'q8'; // CPU: AST ~91 MB, CLAP audio ~34 MB; cached by the browser after the first download
 const CPU_RUNTIME = Object.freeze({ device: 'wasm', dtype: DTYPE, label: 'CPU' });
 
@@ -20,6 +25,7 @@ const threads = self.crossOriginIsolated ? Math.min(MAX_THREADS, navigator.hardw
 if (env.backends?.onnx?.wasm) env.backends.onnx.wasm.numThreads = threads;
 const WARMUP_SAMPLES = 16000; // 1 s of silence: the first run is slow, so do it before the user is waiting
 
+const hearInstruments = createInstrumentModel(INSTRUMENT_MODEL);
 const models = { astProcessor: null, ast: null, clapProcessor: null, clap: null };
 const fileProgress = new Map();
 
@@ -93,21 +99,28 @@ async function load() {
   loadClap();
 }
 
-async function embedStyle(audio48k) {
-  if (!audio48k || !models.clap) return null;
-  const { audio_embeds: embeds } = await models.clap(await models.clapProcessor(audio48k));
+async function embedStyle(audio, sampleRate) {
+  if (!models.clap) return null;
+  const { samples } = modelInput(audio, sampleRate, CLAP_RATE);
+  const { audio_embeds: embeds } = await models.clap(await models.clapProcessor(samples));
   return embeds.data;
 }
 
-// The genre result is posted first so it isn't held up by the style model.
-async function classify({ id, audio, audio48k }) {
+// The genre result is posted first so it isn't held up by the style model. Instruments are heard best by both models
+// together, so they come with the style once that model is loaded.
+// audio is the raw capture: resampling it here keeps that work off the page's main thread.
+async function classify({ id, audio, sampleRate }) {
   try {
     const started = performance.now();
-    const { logits } = await models.ast(await models.astProcessor(audio));
+    const hasStyle = Boolean(models.clap);
+    const { samples, gainDb } = modelInput(audio, sampleRate, AST_RATE);
+    const { logits } = await models.ast(await models.astProcessor(samples));
     const { scores, heads } = pickAstScores(logits.data, models.ast.config.id2label);
-    self.postMessage({ type: 'result', id, scores, heads, ms: performance.now() - started, hasStyle: Boolean(audio48k && models.clap) });
-    const embedding = await embedStyle(audio48k);
-    if (embedding) self.postMessage({ type: 'style', id, embedding }, [embedding.buffer]);
+    const instruments = hasStyle ? null : hearInstruments(logits.data);
+    self.postMessage({ type: 'result', id, scores, heads, instruments, gainDb, ms: performance.now() - started, hasStyle });
+    const embedding = hasStyle ? await embedStyle(audio, sampleRate) : null;
+    if (!embedding) return;
+    self.postMessage({ type: 'style', id, embedding, instruments: hearInstruments(logits.data, embedding) }, [embedding.buffer]);
   } catch (error) {
     self.postMessage({ type: 'error', id, message: `Classification failed: ${error.message}` });
   }

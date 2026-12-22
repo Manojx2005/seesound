@@ -1,21 +1,16 @@
-.lab-back { color: var(--ink); text-decoration: none; }
-.lab-layout { margin: 0 auto; width: min(94%, 1348px); padding: 24px 0 40px; }
-.lab-layout h1 { font: clamp(38px, 5vw, 64px)/1 var(--font-serif); margin: 0 0 20px; }
-.lab-tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: start; margin-bottom: 14px; }
-.lab-card { padding: 16px; font-size: 14px; }
-.lab-card h2 { font: 25px var(--font-serif); margin: 0 0 8px; }
-.lab-card p { margin: 6px 0 10px; color: var(--mute); }
-.lab-card .lab-inline-status { margin: 5px 0 0; }
-.lab-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.lab-consent { display: flex; align-items: baseline; gap: 6px; margin-bottom: 10px; }
-.lab-table-wrap { overflow: auto; max-height: 220px; }
-.lab-table-wrap table { border-collapse: collapse; width: 100%; text-align: left; }
-.lab-table-wrap th, .lab-table-wrap td { padding: 5px; border-top: 1px solid var(--line); }
-.lab-table-wrap thead { position: sticky; top: 0; background: #15121d; }
-.lab-card select { padding: 5px; background: #1e1928; color: var(--ink); border: 1px solid var(--line); border-radius: 6px; }
-
-@media (max-width: 950px) { .lab-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 650px) { .lab-tools { grid-template-columns: minmax(0, 1fr); } }
-.lab-guide { margin-bottom: 12px; }
-.lab-guide ol { margin: 0; padding-left: 1.4em; display: grid; gap: 4px; color: var(--ink); }
-.lab-guide li::marker { color: #cbb2f5; font-weight: 600; }
+/* The review lab: the app's look, with the recorder and the archive below the review itself. */
+.lab-hero { display: grid; align-content: end; gap: 6px; min-height: 120px; padding: 18px var(--page) 18px; }
+.lab-hero h1 { margin: 0; font-size: clamp(26px, 2.7vw, 42px); line-height: 1.12; }
+.lab-hero p { max-width: 38em; margin: 0; color: var(--lede); font-size: 16px; }
+.lab-alert { margin: 16px 0 0; color: var(--error); }
+.lab-tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px 40px; align-items: start; }
+.lab-card h2 { margin-bottom: 10px; }
+.lab-card p { margin: 6px 0 14px; color: var(--soft); }
+.lab-card ol { display: grid; gap: 8px; margin: 0; padding-left: 1.4em; color: var(--soft); }
+.lab-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.lab-card .lab-consent { margin-bottom: 14px; font-size: 15px; font-weight: 500; }
+.lab-table-wrap { max-height: 260px; overflow: auto; }
+.lab-table-wrap table { width: 100%; border-collapse: collapse; text-align: left; }
+.lab-table-wrap :is(th, td) { padding: 8px 5px; border-top: 1px solid var(--line); }
+.lab-table-wrap thead { position: sticky; top: 0; background: var(--bg); }
+@media (max-width: 1000px) { .lab-tools { grid-template-columns: minmax(0, 1fr); } }

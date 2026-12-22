@@ -1,55 +1,20 @@
-import { levelReadout } from '../ui/copy.js';
+import { useState } from 'react';
+import { BarList } from '../ui/BarList.jsx';
 import { t, useLang } from '../ui/i18n/index.js';
+import { genreName } from '../ui/i18n/terms.js';
 
-const TOP_GENRES_SHOWN = 6;
-const clamp01 = (value) => Math.min(1, Math.max(0, value));
-const percent = (value) => `${Math.round(value * 100)}%`;
+const SHOWN = 3;
+const SHOWN_OPEN = 6;
 
-function Bar({ value, className = '' }) {
-  return (
-    <div className="track">
-      <div className={`fill ${className}`} style={{ transform: `scaleX(${clamp01(value)})` }} />
-    </div>
-  );
-}
-
-export function Meters({ level, gainDb, isBoosted = false, music }) {
-  useLang();
-  const input = levelReadout(level, gainDb, isBoosted);
-  return (
-    <div className="meters">
-      <div className="meter">
-        <span>{t('meter.input')}</span>
-        <Bar value={input.fraction} />
-        <b>{input.text}</b>
-      </div>
-      <p className="meter-hint" role="status">{input.hint ?? ''}</p>
-      <div className="meter">
-        <span>{t('meter.music')}</span>
-        <Bar value={music ?? 0} className="music" />
-        <b>{music === undefined ? '–' : percent(music)}</b>
-      </div>
-    </div>
-  );
-}
-
-/** rows: [{ label, name, group, color, score }]; isDetailed = rows come from MAEST's 400 styles. */
+/** rows: [{ label, name, group, score }]; isDetailed = rows come from MAEST's 400 styles. */
 export function GenreList({ rows, isDetailed = false }) {
   useLang();
+  const [isOpen, setOpen] = useState(false);
+  const slots = isOpen ? SHOWN_OPEN : SHOWN;
+  const shown = (rows ?? []).slice(0, slots).map(({ label, name, group, score }) => ({ id: label, label: genreName(name), detail: isOpen && group ? genreName(group) : null, score }));
   return (
-    <>
-      <h2 className="list-title">{isDetailed ? t('genres.titleStyles') : t('genres.title')}</h2>
-      <ol className="genres">
-        {!rows && <li className="empty">{t('genres.empty')}</li>}
-        {rows?.slice(0, TOP_GENRES_SHOWN).map(({ label, name, group, color, score }) => (
-          <li key={label} className="genre" style={{ '--c': color }}>
-            <span className="genre-name"><i />{name}<small>{group}</small></span>
-            <b>{percent(score)}</b>
-            <Bar value={score} />
-          </li>
-        ))}
-      </ol>
-    </>
+    <BarList title={isDetailed ? t('genres.titleStyles') : t('genres.title')} rows={shown} slots={slots} note={rows ? '' : t('genres.empty')}
+      more={{ label: isOpen ? t('list.fewer') : t('genres.more'), isOpen, isIdle: (rows?.length ?? 0) <= SHOWN, onClick: () => setOpen(!isOpen) }} />
   );
 }
 
@@ -64,5 +29,5 @@ export function DeepNote({ status }) {
       : t('deep.loading');
   }
   if (status.status === 'error') text = t('deep.error');
-  return <p className="empty-note deep-note">{text}</p>;
+  return <p className="deep-note">{text}</p>;
 }

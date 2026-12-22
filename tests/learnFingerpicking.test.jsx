@@ -154,18 +154,22 @@ describe('Learn tab Capo transposition (Capo 3)', () => {
     expect(nextCard.querySelector('.chord-card-name').textContent).toBe('Dm');
 
     // Switch to Capo 3 → the shapes a Capo 3 player reads (D, G, A, A♯dim → Bm)
-    fireEvent.change(screen.getByLabelText('Capo'), { target: { value: '3' } });
+    const press = (name) => fireEvent.click(screen.getByRole('button', { name }));
+    for (let fret = 0; fret < 3; fret += 1) press('Capo one fret up');
+    expect(screen.getByText('Capo 3')).toBeTruthy();
     expect(localStorage.getItem('seesound.capo')).toBe('3');
     expect(nowCard.querySelector('.chord-card-name').textContent).toBe('A♯dim');
     expect(nextCard.querySelector('.chord-card-name').textContent).toBe('Bm');
+    press('Colours');
     expect(screen.getByText('Sounds F major')).toBeTruthy();
+    press('Close');
     const laneNames = [...document.querySelectorAll('.lane-slot:not(.is-next)')]
       .map((el) => el.textContent)
       .filter(Boolean);
     expect(laneNames).toEqual(['D', 'G', 'A', 'A♯dim']);
 
     // Switching back to Capo 0 clears stored capo
-    fireEvent.change(screen.getByLabelText('Capo'), { target: { value: '0' } });
+    for (let fret = 0; fret < 3; fret += 1) press('Capo one fret down');
     expect(localStorage.getItem('seesound.capo')).toBeNull();
   });
 });

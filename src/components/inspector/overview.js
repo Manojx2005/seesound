@@ -3,30 +3,22 @@
 
 /** Groups shown as a short list of chosen readings (ids from src/sound/registry.js). */
 export const KEY_READINGS = Object.freeze({
+  harmony: ['harmony.chord', 'harmony.key', 'harmony.tension'],
+  rhythm: ['rhythm.tempo', 'rhythm.meter', 'rhythm.pulseClarity', 'rhythm.syncopation'],
+  structure: ['structure.novelty'],
+  pitch: ['pitch.melody', 'pitch.bass'],
   level: ['level.loudnessShortTerm', 'level.dynamics'],
-  rhythm: ['rhythm.tempo', 'rhythm.pulseClarity', 'rhythm.meter'],
-  harmony: ['harmony.mode', 'harmony.tension'], // chord, key and clarity are in the strip above the rows
-  pitch: ['pitch.melody', 'pitch.height', 'tuning.offsetCents'],
-  timbre: ['timbre.spectralCentroid', 'timbre.richness', 'timbre.percussiveLoudness'],
-  space: ['space.width', 'space.reverb'],
-  structure: ['structure.energyTrend', 'structure.novelty'],
-  style: ['style.genre', 'style.detail'],
-  notes: [], // the note roll says it all
-  emotion: [], // the emotion plane, plus the ranked moods below
+  timbre: ['timbre.spectralCentroid', 'timbre.roughness', 'timbre.richness'],
+  space: ['space.reverb', 'space.width'],
+  emotion: ['affect.valence', 'affect.arousal'],
+  context: ['context.crowd'],
 });
 
 /** Groups of many yes/no detectors, shown as the few that are most present right now. */
 export const RANKED = Object.freeze({
   instrument: { prefix: 'instrument.', slots: 4 },
   voice: { prefix: 'voice.', slots: 2 },
-  context: { prefix: '', slots: 2 },
-  emotion: { prefix: 'mood.', slots: 3 },
 });
-
-/** The order groups appear in the overview: what is most often useful first. */
-export const OVERVIEW_ORDER = Object.freeze([
-  'harmony', 'rhythm', 'level', 'instrument', 'voice', 'emotion', 'pitch', 'notes', 'timbre', 'style', 'space', 'structure', 'context',
-]);
 
 export const RANK_WINDOW_MS = 2000; // ranking uses a 2 s average, so close scores do not swap places every frame
 export const RANK_MIN = 0.12; // below this a detector is treated as absent

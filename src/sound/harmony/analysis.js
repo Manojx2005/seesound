@@ -1,6 +1,7 @@
 import { createRingBuffer } from '../../audio/ringBuffer.js';
+import { createChordKeyTracker } from '../../harmony/chordKey.js';
 import { sanitizeSample } from '../frame.js';
-import { chordCandidates, smoothChord } from './chord.js';
+import { CHORD_FAMILY, chordCandidates, smoothChord } from './chord.js';
 import { chordTension, harmonyChangeRate, intervalReadings, spectralConsonance } from './features.js';
 import { psychoacousticRoughness } from '../extractors/timbreExtra.js';
 import { DEFAULT_KEY_PROFILE, tonalKey } from './key.js';
@@ -38,6 +39,12 @@ export function updateHeldBass(heldBass, bass, hasPeaks) {
   return isLive ? fadeBass(heldBass) : null;
 }
 
+/** The chord as the major or minor triad the key finder counts; sus, power and diminished chords say nothing here. */
+function keyTriad(chord) {
+  const quality = CHORD_FAMILY[chord?.quality];
+  return quality === 'major' || quality === 'minor' ? { root: chord.root, quality } : null;
+}
+
 export function supportedChroma(chroma, notes) {
   if (!notes.length) return chroma;
   const floor = .24 * Math.max(...chroma);
@@ -67,6 +74,7 @@ export function createHarmonyAnalysis(sampleRate, { keyProfile = DEFAULT_KEY_PRO
   let lastChord = null;
   let pendingChord = null;
   let heldBass = null;
+  const chordKeys = createChordKeyTracker();
 
   function countChange(chord, time) {
     const id = chord ? chord.root + ':' + chord.quality : null;
@@ -119,15 +127,18 @@ export function createHarmonyAnalysis(sampleRate, { keyProfile = DEFAULT_KEY_PRO
       const result = smoothChord(windowScores, chordModel);
       return result?.isClear ? result : null;
     });
+    // Once a few chords are known they name the key better than the pitch energy does (chordKey.js).
+    const chordKey = chordKeys.push(keyTriad(chord), time, silence > 0);
+    const shownKey = silence >= 5 ? null : chordKey ?? tonality.key;
     const changeRate = measure('harmony.changeRate', () => countChange(chord, time));
     return {
-      time, chord, bass, changeRate, ...tonality, keyChroma: accumulated,
+      time, chord, bass, changeRate, ...tonality, key: shownKey, chordKey, keyChroma: accumulated,
       candidates: windowScores.at(-1) ?? null, // this frame's chord scores, for whole-file smoothing (chordPath)
       pitchSpectrum, // the chord model's input (semitoneSpectrum)
       intervals: measure('harmony.intervals', () => intervalReadings(evidence.notes)),
       consonance: measure('harmony.consonance', () => spectralConsonance(peaks)),
       roughness: peaks.length ? psychoacousticRoughness({ peaks, power: 1 }) : null,
-      tension: measure('harmony.tension', () => chordTension(chord, tonality.key)),
+      tension: measure('harmony.tension', () => chordTension(chord, shownKey)),
     };
   }
 

@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { Lyrics, SongCard, SongControls } from '../src/components/SongCard.jsx';
+import { LyricLine, NowPlaying, SongControls } from '../src/components/SongCard.jsx';
+import { harmonyColor } from '../src/harmony/colors.js';
 
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
@@ -11,59 +12,26 @@ const match = (overrides = {}) => ({
   clipStartedAt: Date.now(),
 });
 
-describe('SongCard', () => {
-  test('shows art, title, artist, album, genre and a safe external link', () => {
-    render(<SongCard match={match()} />);
-    expect(screen.getByRole('img', { name: 'Album art for Variety' }).getAttribute('src')).toBe('https://a/600x600bb.jpg');
-    expect(screen.getByText('Plastic Love')).toBeTruthy();
-    expect(screen.getByText('Mariya Takeuchi · Variety')).toBeTruthy();
-    expect(screen.getByText('J-Pop')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Open song' }).getAttribute('rel')).toBe('noopener noreferrer');
+describe('LyricLine', () => {
+  const synced = (...lines) => ({ synced: lines.map(([time, text]) => ({ time, text })), plain: [] });
+
+  test('says nothing without timed lyrics or a position in the song', () => {
+    const { container, rerender } = render(<LyricLine match={match()} lyrics={null} />);
+    expect(container.innerHTML).toBe('');
+    rerender(<LyricLine match={match()} lyrics={{ synced: [], plain: [{ time: null, text: 'first line' }] }} />);
+    expect(container.innerHTML).toBe('');
+    rerender(<LyricLine match={match({ timecode: null })} lyrics={synced([5, 'words'])} />);
+    expect(container.innerHTML).toBe('');
   });
 
-  test('works without art, album or link', () => {
-    const { container } = render(<SongCard match={{ ...match({ artwork: null, album: null, link: null }), genre: null }} />);
-    expect(container.querySelector('.song-art-empty')).toBeTruthy();
-    expect(screen.queryByRole('link')).toBeNull();
-  });
-});
-
-describe('Lyrics', () => {
-  test('shows nothing without lyrics, and notes instrumentals and untimed lyrics', () => {
-    const { container, rerender } = render(<Lyrics match={match()} lyrics={null} />);
-    expect(container.textContent).toBe('');
-    rerender(<Lyrics match={match()} lyrics={{ synced: [], plain: [], instrumental: true }} />);
-    expect(container.textContent).toMatch(/Instrumental/);
-    rerender(<Lyrics match={match()} lyrics={{ synced: [], plain: [{ time: null, text: 'first line' }], instrumental: false }} />);
-    expect(container.textContent).toMatch(/aren’t timed/);
-    rerender(<Lyrics match={match()} lyrics={{ synced: [], plain: [], instrumental: false }} />);
-    expect(container.textContent).toBe('');
-  });
-
-  test('follows the song position and colours the current line', () => {
+  test('follows the song, with a note where nobody sings', () => {
     vi.useFakeTimers();
-    const lyrics = { synced: [{ time: 29, text: 'one' }, { time: 31, text: 'two' }, { time: 33, text: '' }], plain: [], instrumental: false };
-    const { container } = render(<Lyrics match={match()} lyrics={lyrics} color="#ff5fa2" />);
-    const now = () => container.querySelector('.lyric-now');
-    expect(now().textContent).toBe('one');
-    expect(now().style.color).toBe('rgb(255, 95, 162)');
+    const { container } = render(<LyricLine match={match()} lyrics={synced([31, 'two'], [33, ''])} />);
+    expect(container.textContent).toBe('♪'); // before the first line
     act(() => { vi.advanceTimersByTime(1500); });
-    expect(now().textContent).toBe('two');
+    expect(container.textContent).toBe('two');
     act(() => { vi.advanceTimersByTime(2000); });
-    expect(now().textContent).toBe('♪'); // empty LRC line = instrumental break
-  });
-
-  test('without a song position (AudioTag), shows the lyrics untimed instead of a stuck note', () => {
-    const lyrics = { synced: [{ time: 5, text: '' }, { time: 6, text: 'first words' }], plain: [], instrumental: false };
-    const { container } = render(<Lyrics match={match({ timecode: null })} lyrics={lyrics} />);
-    expect(container.textContent).toMatch(/without its position/);
-    expect(container.textContent).toMatch(/first words/);
-  });
-
-  test('shows a note symbol before the first line', () => {
-    const lyrics = { synced: [{ time: 100, text: 'later' }], plain: [], instrumental: false };
-    const { container } = render(<Lyrics match={match()} lyrics={lyrics} />);
-    expect(container.querySelector('.lyric-now').textContent).toBe('♪');
+    expect(container.textContent).toBe('♪');
   });
 });
 
@@ -73,23 +41,23 @@ describe('SongControls', () => {
   test('toggles identification and identifies on demand while listening', () => {
     const s = songId();
     render(<SongControls songId={s} isListening />);
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Identify songs online' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Name songs automatically' }));
     expect(s.setEnabled).toHaveBeenCalledWith(true);
-    fireEvent.click(screen.getByRole('button', { name: 'Identify now' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Name it now' }));
     expect(s.identifyNow).toHaveBeenCalled();
-    expect(screen.getByText(/12 s of mic audio to an online recognition service/)).toBeTruthy();
+    expect(screen.getByText(/12-second clips of microphone sound per song go to an online recognition service/)).toBeTruthy();
   });
 
   test('names the provider and clip length the server chose', () => {
     render(<SongControls songId={songId({ online: { enabled: true, provider: 'Shazam', clipSeconds: 5, clipRate: 44100 } })} isListening />);
-    expect(screen.getByText(/5 s of mic audio to Shazam/)).toBeTruthy();
+    expect(screen.getByText(/5-second clips of microphone sound per song go to Shazam/)).toBeTruthy();
   });
 
   test('disables the button when not listening or busy, and shows status, candidate and errors', () => {
     const { rerender } = render(<SongControls songId={songId()} isListening={false} />);
-    expect(screen.getByRole('button', { name: 'Identify now' }).disabled).toBe(true);
+    expect(screen.getByRole('button', { name: 'Name it now' }).disabled).toBe(true);
     rerender(<SongControls songId={songId({ status: 'identifying' })} isListening />);
-    expect(screen.getByRole('button', { name: 'Identify now' }).disabled).toBe(true);
+    expect(screen.getByRole('button', { name: 'Name it now' }).disabled).toBe(true);
     rerender(<SongControls songId={songId({ status: 'candidate', candidate: { song: { title: 'ENERGY', artist: 'X' } } })} isListening />);
     expect(screen.getByRole('status').textContent).toBe('Possible match: “ENERGY” by X. Double-checking…');
     rerender(<SongControls songId={songId({ status: 'error', error: { message: 'Limit reached' } })} isListening />);
@@ -101,11 +69,11 @@ describe('SongControls', () => {
 describe('LibraryPanel', () => {
   const lib = (overrides = {}) => ({ songs: [], adding: [], error: null, addFiles: vi.fn(), removeSong: vi.fn(), ...overrides });
 
-  test('adds chosen files and explains that songs stay in the browser', async () => {
+  test('invites the first song and adds the chosen files', async () => {
     const { LibraryPanel } = await import('../src/components/LibraryPanel.jsx');
     const library = lib();
     const { container } = render(<LibraryPanel library={library} />);
-    expect(screen.getByText(/stored only in this browser/)).toBeTruthy();
+    expect(screen.getByText('Add a song to see its colours')).toBeTruthy();
     const file = new File(['x'], 'A - B.mp3', { type: 'audio/mpeg' });
     fireEvent.change(container.querySelector('input[type=file]'), { target: { files: [file] } });
     expect(library.addFiles).toHaveBeenCalledWith([file]);
@@ -113,12 +81,12 @@ describe('LibraryPanel', () => {
 
   test('lists songs, removes them, and shows progress, errors and overflow', async () => {
     const { LibraryPanel } = await import('../src/components/LibraryPanel.jsx');
-    const songs = Array.from({ length: 10 }, (_, i) => ({ id: `s${i}`, title: `Song ${i}`, artist: i === 0 ? 'YOASOBI' : null, durationS: 185 }));
+    const songs = Array.from({ length: 12 }, (_, i) => ({ id: `s${i}`, title: `Song ${i}`, artist: i === 0 ? 'YOASOBI' : null, durationS: 185 }));
     const library = lib({ songs, adding: [{ id: 'n', title: 'New' }], error: 'Couldn’t add “Bad”' });
     render(<LibraryPanel library={library} />);
-    expect(screen.getByText('YOASOBI – Song 0')).toBeTruthy();
-    expect(screen.getAllByText('3:05')).toHaveLength(8);
-    expect(screen.getByText('and 2 more')).toBeTruthy();
+    expect(screen.getByText('Song 0').nextSibling.textContent).toBe('YOASOBI · 3:05');
+    expect(screen.getAllByRole('listitem')).toHaveLength(10);
+    expect(screen.getByText('Show 2 more')).toBeTruthy();
     expect(screen.getByRole('status').textContent).toBe('Adding “New”…');
     expect(screen.getByRole('alert').textContent).toMatch(/Bad/);
     fireEvent.click(screen.getByRole('button', { name: 'Remove Song 1' }));
@@ -134,9 +102,27 @@ describe('LibraryPanel', () => {
   });
 });
 
-describe('SongCard source', () => {
-  test('says which source identified the song', () => {
-    render(<SongCard match={{ ...match(), source: 'Your library' }} />);
+describe('NowPlaying', () => {
+  test('names the song with its source and a safe link, and opens it in Play', () => {
+    const onLearn = vi.fn();
+    render(<NowPlaying match={{ ...match(), source: 'Your library' }} onLearn={onLearn} />);
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Plastic Love');
+    expect(screen.getByText('Mariya Takeuchi')).toBeTruthy();
     expect(screen.getByText('via Your library')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Open song' }).getAttribute('rel')).toBe('noopener noreferrer');
+    fireEvent.click(screen.getByRole('button', { name: 'Play along' }));
+    expect(onLearn).toHaveBeenCalledOnce();
   });
 });
+
+describe('chord stripe', () => {
+  test('draws each chord in its colour, as wide as it lasts', async () => {
+    const { LibraryPanel, stripeGradient } = await import('../src/components/LibraryPanel.jsx');
+    const stripe = [{ root: 0, quality: 'major', length: 3 }, { root: 7, quality: 'major', length: 1 }];
+    expect(stripeGradient(stripe)).toBe(`linear-gradient(90deg, ${harmonyColor(0, 'major')} 0.00% 75.00%, ${harmonyColor(7, 'major')} 75.00% 100.00%)`);
+    const songs = [{ id: 's', title: 'T', artist: 'A', durationS: 60, chordCount: 2, stripe, keyLabel: 'C major' }];
+    render(<LibraryPanel library={{ songs, adding: [], error: null, addFiles: vi.fn(), removeSong: vi.fn() }} />);
+    expect(screen.getByRole('img', { name: '2 chords saved' })).toBeTruthy();
+  });
+});
+

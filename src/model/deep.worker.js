@@ -5,9 +5,11 @@
 // Licence: CC BY-NC-SA 4.0 (non-commercial use).
 import { AutoModelForAudioClassification, Tensor, env } from '@huggingface/transformers';
 import { MAEST_CONFIG, maestFeatures } from '../maest/features.js';
+import { modelInput } from './modelInput.js';
 
 export const MAEST_MODEL_ID = 'Xenova/discogs-maest-30s-pw-73e-ts';
 const DTYPE = 'q8'; // ~92 MB, cached by the browser after the first download
+const MAEST_RATE = 16000; // MAEST expects 16 kHz mono
 const MAX_THREADS = 4;
 
 env.allowLocalModels = false;
@@ -49,10 +51,10 @@ async function load() {
   }
 }
 
-async function classify({ id, audio }) {
+async function classify({ id, audio, sampleRate }) {
   try {
     const started = performance.now();
-    const scores = await run(audio);
+    const scores = await run(modelInput(audio, sampleRate, MAEST_RATE).samples);
     self.postMessage({ type: 'result', id, scores, ms: performance.now() - started });
   } catch (error) {
     self.postMessage({ type: 'error', id, message: `Detailed style analysis failed: ${error.message}` });

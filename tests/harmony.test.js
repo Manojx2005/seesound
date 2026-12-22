@@ -2,7 +2,8 @@ import { describe, expect, test } from 'vitest';
 import { hannWindow, magnitudeSpectrum } from '../src/audio/fft.js';
 import { MIN_CHORD_SCORE, chordLabel, matchChord } from '../src/harmony/chords.js';
 import { PITCH_NAMES, chromaFromSpectrum, chromaMap, normalizeChroma } from '../src/harmony/chroma.js';
-import { SCRIABIN, beatColor, harmonyColor, hexToHsl } from '../src/harmony/colors.js';
+import { contrast } from '../src/harmony/ink.js';
+import { SEESOUND, beatColor, harmonyColor, hexToHsl } from '../src/harmony/colors.js';
 import { MIN_KEY_SCORE, estimateKey } from '../src/harmony/key.js';
 import { tones } from './fixtures/synth.js';
 
@@ -76,7 +77,7 @@ describe('estimateKey', () => {
 
 describe('colours', () => {
   test('major uses the palette colour of its root; minor is a darker, greyer shade of the same hue', () => {
-    expect(harmonyColor(0, 'major')).toBe(SCRIABIN[0]);
+    expect(harmonyColor(0, 'major')).toBe(SEESOUND[0]);
     const major = hexToHsl(harmonyColor(9, 'major'));
     const minor = hexToHsl(harmonyColor(9, 'minor'));
     expect(minor.h).toBeCloseTo(major.h, 0);
@@ -85,7 +86,38 @@ describe('colours', () => {
   });
 
   test('every pitch class has its own colour', () => {
-    expect(new Set(SCRIABIN).size).toBe(12);
+    expect(new Set(SEESOUND).size).toBe(12);
+  });
+
+  // OKLab distance × 100; about 2 is the smallest difference an eye can see.
+  const linear = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+    .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  const asDeuteranope = ([r, g, b]) => [0.367 * r + 0.861 * g - 0.228 * b, 0.28 * r + 0.673 * g + 0.047 * b, -0.012 * r + 0.043 * g + 0.969 * b]
+    .map((v) => Math.max(0, v));
+  const oklab = ([r, g, b]) => {
+    const [l, m, s] = [0.4122 * r + 0.5363 * g + 0.0514 * b, 0.2119 * r + 0.6807 * g + 0.1074 * b, 0.0883 * r + 0.2817 * g + 0.63 * b].map(Math.cbrt);
+    return [0.2105 * l + 0.7936 * m - 0.0041 * s, 1.978 * l - 2.4286 * m + 0.4506 * s, 0.0259 * l + 0.7828 * m - 0.8087 * s];
+  };
+  const distance = (a, b, see = (rgb) => rgb) => {
+    const [p, q] = [a, b].map((hex) => oklab(see(linear(hex))));
+    return 100 * Math.hypot(...p.map((v, i) => v - q[i]));
+  };
+  const closest = (colors, see) => Math.min(...colors.flatMap((a, i) => colors.slice(i + 1).map((b) => distance(a, b, see))));
+
+  test('the chords that share a song (I, IV, V, vi) are easy to tell apart, also for colour-blind eyes', () => {
+    SEESOUND.forEach((_, key) => {
+      const song = [[0, 'major'], [5, 'major'], [7, 'major'], [9, 'minor']].map(([step, quality]) => harmonyColor((key + step) % 12, quality));
+      expect(closest(song)).toBeGreaterThan(15);
+      expect(closest(song, asDeuteranope)).toBeGreaterThan(7);
+    });
+  });
+
+  test('no two notes look alike, and every shade stands out on the dark panels', () => {
+    expect(closest([...SEESOUND])).toBeGreaterThan(12);
+    SEESOUND.forEach((_, root) => {
+      expect(contrast(harmonyColor(root, 'major'), '#15101e')).toBeGreaterThan(4.5);
+      expect(contrast(harmonyColor(root, 'minor'), '#15101e')).toBeGreaterThan(3);
+    });
   });
 
   test('a beat takes its chord colour, falls back to the key, else none', () => {

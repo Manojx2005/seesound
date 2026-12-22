@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 test.beforeEach(async ({ context }) => {
   await context.addInitScript(() => {
     localStorage.setItem('seesound.lang', 'en');
+    localStorage.setItem('seesound.ar.target', 'band'); // stage beams belong to a band
   });
 });
 
@@ -24,7 +25,7 @@ test('AR page loads and runs cleanly in WebKit without cross-origin isolation', 
       .toBeGreaterThanOrEqual(3);
   } else {
     // Windows Playwright WebKit (WinCairo) is compiled without Web Audio; confirm graceful localized error.
-    await expect(page.getByRole('status')).toContainText('no Web Audio');
+    await expect(page.getByRole('alert').filter({ hasText: 'no Web Audio' })).toBeVisible();
   }
   expect(pageErrors).toEqual([]);
 });

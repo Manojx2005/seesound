@@ -26,13 +26,13 @@ export function ReviewArchive({ reviews, onImport }) {
     setMessage(rejected ? t('archive.partial', { count: unique, rejected }) : t('archive.read', { count: unique }));
   }
 
-  return <section className="panel lab-card" aria-labelledby="lab-archive-heading">
+  return <section className="lab-card" aria-labelledby="lab-archive-heading">
     <h2 id="lab-archive-heading">{t('archive.title')}</h2>
     <div className="lab-actions">
-      <label className="btn file">{t('archive.import')}
+      <label className="pill is-outline file">{t('archive.import')}
         <input aria-label={t('archive.import')} type="file" multiple accept=".json,application/json" onChange={read} />
       </label>
-      {reviews.length > 0 && <label>{t('lens.role')} <select aria-label={t('archive.filter')} value={role}
+      {reviews.length > 0 && <label>{t('lens.role')} <select className="select" aria-label={t('archive.filter')} value={role}
         onChange={(event) => setRole(event.target.value)}>
         <option value="">{t('archive.allRoles')}</option>
         {Object.keys(agreement.roles).filter((option) => Object.hasOwn(ROLES, option))

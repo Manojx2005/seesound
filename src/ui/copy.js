@@ -38,8 +38,7 @@ export function statusLine(model, session) {
 export function headline(summary, session, japan = null) {
   if (!summary) {
     if (session.status === 'listening' || session.status === 'silent') {
-      const what = session.source === 'microphone' ? t('head.liveSound') : t('quote', { text: session.source });
-      return { title: t('head.listening'), subtitle: t('head.collecting', { what }), color: null };
+      return { title: t('head.listening'), subtitle: t('head.collecting'), color: null };
     }
     return { title: t('head.waiting'), subtitle: t('head.waitingSub'), color: null };
   }
@@ -69,16 +68,4 @@ export function levelReadout(level, gainDb = 0, isBoosted = false, maxGainDb = D
   if (gainDb >= maxGainDb) hint = t('level.veryQuiet');
   else if (isBoosted) hint = t('level.boosted', { db: Math.round(gainDb) });
   return { fraction, text, hint };
-}
-
-/**
- * How strongly each family's colour glows (0–1). The leader dominates and
- * weak or absolute-low scores fade out, so the room isn't muddy.
- */
-export function auraStrengths(families) {
-  const strongest = Math.max(1e-6, ...families.map((f) => f.score));
-  return Object.fromEntries(families.map(({ id, score }) => {
-    const share = score / strongest;
-    return [id, Math.min(1, share ** 2 * Math.min(1, score * 3))];
-  }));
 }

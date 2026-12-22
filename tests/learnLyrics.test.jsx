@@ -59,7 +59,7 @@ it('keeps fallback lyrics and requires a click for unrecognised filenames', asyn
   render(<LearnLyrics fileName="歌手 - 空.mp3" time={1} segments={segments} />);
   expect(fetch).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button'));
-  await screen.findByText(/lyrics unavailable/i);
+  await screen.findByText(/no lyrics found/i);
   cleanup();
   render(<LearnLyrics song={song} fallback={parseLyrica(payload)} time={5} segments={segments} />);
   expect(screen.getByText('नया गीत')).toBeTruthy();

@@ -18,7 +18,7 @@ test('the AR camera button opens the computer version, which starts phone access
     return route.fulfill({ json: body });
   });
   await page.goto('/');
-  await page.getByRole('link', { name: /ARカメラ/ }).click();
+  await page.getByRole('banner').getByRole('link', { name: 'カメラ' }).click();
   await expect(page).toHaveURL(/ar\.html$/);
   await expect(page.getByRole('button', { name: 'カメラとマイクを開始' })).toBeVisible(); // the computer version
   const panel = page.getByRole('complementary', { name: 'スマホで開く' });

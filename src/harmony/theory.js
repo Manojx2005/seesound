@@ -19,7 +19,7 @@ const FUNCTIONS = Object.freeze({
 /** How much a function pulls toward home: 0 = at rest, 1 = wants to resolve now. */
 export const TENSION = Object.freeze({ tonic: 0.15, subdominant: 0.5, dominant: 0.9, outside: 0.7 });
 
-/** Roots round the circle of fifths: neighbours share most notes (and Scriabin's colours follow it). */
+/** Roots round the circle of fifths: neighbours share most notes. */
 export const CIRCLE_OF_FIFTHS = Object.freeze([0, 7, 2, 9, 4, 11, 6, 1, 8, 3, 10, 5]);
 
 const interval = (from, to) => (to - from + 12) % 12;
@@ -47,16 +47,35 @@ export function shortName(chord, options = null) {
   return `${name}${suffix}`;
 }
 
+/** "G major/B" → "G/B", "A minor" → "Am": as short as the chords everywhere else. */
+export const shortLabel = (label) => label.replace(' major', '').replace(' minor', 'm');
+
+const LETTERS = Object.freeze({ C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 });
+const KEY_LABEL = /^([A-G])([♯♭#b]?) (major|minor)$/;
+
+/** "F♯ minor" → { name: 'F♯', tonic: 6, mode: 'minor' }; null for anything that is not a key. */
+export function parseKeyLabel(label) {
+  const match = KEY_LABEL.exec(label ?? '');
+  if (!match) return null;
+  const [, letter, accidental, mode] = match;
+  const shift = accidental === '' ? 0 : '♯#'.includes(accidental) ? 1 : -1;
+  return { name: letter + accidental, tonic: interval(0, LETTERS[letter] + shift + 12), mode };
+}
+
+const chordSteps = (chord) => (isDim(chord) ? DIM_INTERVALS : QUALITIES[chord.quality]);
+
+/** The chord's notes as pitch classes, root first. */
+export const chordPitches = (chord) => chordSteps(chord).map((step) => (chord.root + step) % 12);
+
 /** The chord's notes, root first: C major → ['C', 'E', 'G'], C♯dim → ['C♯', 'E', 'G']. */
 export function chordTones(chord, options = null) {
   const key = resolveDisplayKey(chord, options);
-  const steps = isDim(chord) ? DIM_INTERVALS : QUALITIES[chord.quality];
-  return steps.map((step) => pitchName((chord.root + step) % 12, key));
+  return chordPitches(chord).map((pitch) => pitchName(pitch, key));
 }
 
 function isInKey(chord, key) {
   const scale = SCALES[key.mode];
-  const steps = isDim(chord) ? DIM_INTERVALS : QUALITIES[chord.quality];
+  const steps = chordSteps(chord);
   const fits = steps.every((step) => scale.includes(interval(key.tonic, chord.root + step)));
   // Minor keys borrow the major V from the harmonic minor scale (the raised leading note).
   const isHarmonicV = key.mode === 'minor' && !isDim(chord) && chord.quality === 'major' && interval(key.tonic, chord.root) === 7;

@@ -105,23 +105,26 @@ describe('arStatusLine', () => {
 });
 
 describe('AR bundle isolation guard', () => {
-  // The one worker allowed: the player detector, started only in Band mode on phones that can afford it.
-  const DETECTOR_HOOK = 'usePlayerDetector.js';
+  const workers = {
+    'usePlayerDetector.js': '../vision/detector.worker.js',
+    'useFaces.js': './faceModel.js',
+    'usePersonMask.js': './personMask.worker.js',
+  };
 
-  it('contains no useGenreListener or SharedArrayBuffer, and no Worker outside the player detector, in src/ar/', () => {
+  it('keeps workers confined to the three camera detectors in src/ar/', () => {
     const arDir = join(process.cwd(), 'src', 'ar');
     const files = readdirSync(arDir).filter((name) => /\.(js|jsx)$/.test(name));
     expect(files.length).toBeGreaterThan(0);
     for (const file of files) {
       const text = readFileSync(join(arDir, file), 'utf8');
       expect(text, file).not.toMatch(/\buseGenreListener\b|\bSharedArrayBuffer\b/);
-      if (file !== DETECTOR_HOOK) expect(text, file).not.toMatch(/\bnew\s+Worker\b/);
+      if (!(file in workers)) expect(text, file).not.toMatch(/\bnew\s+Worker\b/);
     }
   });
 
-  it('only ever starts the vision detector worker', () => {
-    const text = readFileSync(join(process.cwd(), 'src', 'ar', DETECTOR_HOOK), 'utf8');
+  it.each(Object.entries(workers))('%s starts only its designated worker', (hook, path) => {
+    const text = readFileSync(join(process.cwd(), 'src', 'ar', hook), 'utf8');
     const workers = [...text.matchAll(/new\s+Worker\(new URL\('([^']+)'/g)].map((m) => m[1]);
-    expect(workers).toEqual(['../vision/detector.worker.js']);
+    expect(workers).toEqual([path]);
   });
 });

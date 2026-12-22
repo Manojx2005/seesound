@@ -4,6 +4,7 @@ import { useInView } from './ParamRow.jsx';
 import { t, useLang } from '../../ui/i18n/index.js';
 import { paramText } from '../../ui/i18n/params.js';
 import { parameterById } from '../../sound/registry.js';
+import { averageLevel } from './closerLook.js';
 
 const EMPTY = [];
 const getEmpty = () => EMPTY;
@@ -47,6 +48,12 @@ function descriptorLabel(id, label) {
   return param ? paramText(param).label : label;
 }
 
+/** A −1 to 1 reading averaged over the last few seconds, so the numbers and the words beside them agree. */
+const steadyAffect = (history, id) => {
+  const level = averageLevel(history, id);
+  return level === null ? undefined : level * 2 - 1;
+};
+
 export function topDescriptors(params, limit = 3) {
   if (!params) return [];
   return DESCRIPTOR_PROMPTS
@@ -65,8 +72,8 @@ export function EmotionPanel({ store, frozen }) {
   const params = history.at(-1)?.frame.params;
   const valenceSample = params?.['affect.valence'];
   const arousalSample = params?.['affect.arousal'];
-  const valence = valenceSample?.raw;
-  const arousal = arousalSample?.raw;
+  const valence = steadyAffect(history, 'affect.valence');
+  const arousal = steadyAffect(history, 'affect.arousal');
   const hasAffect = Number.isFinite(valence) && Number.isFinite(arousal);
   const quadrant = affectQuadrant(valence, arousal);
   const maxConf = Math.max(valenceSample?.conf ?? 0, arousalSample?.conf ?? 0);

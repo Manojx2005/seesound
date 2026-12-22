@@ -1,7 +1,7 @@
 // Coloured light in haze: the chord's notes as stage beams and the fog they light. Pure.
-// Colour comes from the app palette (Scriabin, src/harmony/colors.js), softened like a stage gel and made
+// Colour comes from the app palette (src/harmony/colors.js), softened like a stage gel and made
 // lighter for higher notes, as synesthetes report (pitch height → lightness).
-import { SCRIABIN } from '../harmony/colors.js';
+import { SEESOUND } from '../harmony/colors.js';
 import { QUALITIES } from '../harmony/chords.js';
 import { PITCH_NAMES } from '../harmony/chroma.js';
 
@@ -18,7 +18,7 @@ export function mixHex(a, b, t) {
 }
 
 /** A pitch class as stage light: its palette colour, softened, lighter for higher octaves. */
-export const gelColor = (pc, octave = 4, palette = SCRIABIN) =>
+export const gelColor = (pc, octave = 4, palette = SEESOUND) =>
   mixHex(palette[pc], '#ffffff', clamp(GEL.white + (octave - 4) * GEL.perOctave, 0, GEL.max));
 
 /**

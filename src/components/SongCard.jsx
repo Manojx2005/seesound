@@ -1,69 +1,36 @@
 import { useEffect, useState } from 'react';
 import { lineIndexAt } from '../song/lyrics.js';
 import { songPosition } from '../song/schedule.js';
+import { Sheet } from '../ui/Sheet.jsx';
 import { t, useLang } from '../ui/i18n/index.js';
 
 const LYRIC_TICK_MS = 250;
 const ART_SIZE = 96;
 
-/** Album art, title and artist of the identified song. */
-export function SongCard({ match }) {
-  useLang();
-  const { song, genre } = match;
-  const details = [song.artist, song.album].filter(Boolean).join(' · ');
+/** Genre, link and which source recognised the song. */
+function SongTags({ match }) {
+  const { song, genre, source } = match;
   return (
-    <div className="song-card">
-      {song.artwork
-        ? <img className="song-art" src={song.artwork} alt={t('song.art', { name: song.album ?? song.title })} width={ART_SIZE} height={ART_SIZE} />
-        : <div className="song-art song-art-empty" aria-hidden="true" />}
-      <div className="song-text">
-        <p className="song-title">{song.title}</p>
-        <p className="song-meta">{details}</p>
-        <p className="song-tags">
-          {genre && <span className="chip">{genre.label}</span>}
-          {song.link && <a href={song.link} target="_blank" rel="noopener noreferrer">{t('song.open')}</a>}
-          {match.source && <span className="song-source">{t('song.via', { source: match.source })}</span>}
-        </p>
-      </div>
-    </div>
+    <p className="song-tags">
+      {genre && <span className="chip">{genre.label}</span>}
+      {song.link && <a href={song.link} target="_blank" rel="noopener noreferrer">{t('song.open')}</a>}
+      {source && <span className="song-source">{t('song.via', { source })}</span>}
+    </p>
   );
 }
 
-/** The current lyric line (and its neighbours), following the song's position. */
-export function Lyrics({ match, lyrics, color }) {
-  useLang();
+/** The line being sung, under the chord on the stage; nothing when the words or the position are not known. */
+export function LyricLine({ match, lyrics }) {
   const [now, setNow] = useState(() => Date.now());
   const synced = lyrics?.synced ?? [];
-
   useEffect(() => {
     if (synced.length === 0) return undefined;
     const timer = setInterval(() => setNow(Date.now()), LYRIC_TICK_MS);
     return () => clearInterval(timer);
   }, [synced.length]);
-
-  if (!lyrics) return null;
-  if (lyrics.instrumental) return <p className="lyrics-note">{t('lyrics.instrumental')}</p>;
   const position = songPosition(match, now);
-  if (synced.length === 0 || position == null) {
-    const untimed = lyrics.plain.length ? lyrics.plain : synced.filter((l) => l.text);
-    if (untimed.length === 0) return null;
-    const note = synced.length === 0 ? t('lyrics.untimed') : t('lyrics.noPosition');
-    return (
-      <div className="lyrics">
-        <p className="lyrics-note">{note}</p>
-        <p className="lyric">{untimed[0].text}</p>
-      </div>
-    );
-  }
-  const index = position == null ? -1 : lineIndexAt(synced, position);
-  const line = (i) => (i >= 0 && i < synced.length ? synced[i].text || '♪' : '');
-  return (
-    <div className="lyrics" aria-live="polite">
-      <p className="lyric lyric-side">{line(index - 1)}</p>
-      <p className="lyric lyric-now" style={{ color: color ?? 'var(--ink)' }}>{index === -1 ? '♪' : line(index)}</p>
-      <p className="lyric lyric-side">{line(index + 1)}</p>
-    </div>
-  );
+  if (synced.length === 0 || position == null) return null;
+  return <p className="stage-lyric" aria-live="polite">{synced[lineIndexAt(synced, position)]?.text || '♪'}</p>;
 }
 
 /** Opt-in switch, manual button and status for online song identification. */
@@ -79,18 +46,44 @@ export function SongControls({ songId, isListening }) {
   const statusText = error?.message ?? candidateText ?? (t(statusKey) === statusKey ? '' : t(statusKey));
   return (
     <section className="song-controls" aria-label={t('song.title')}>
-      <h2 className="list-title">{t('song.title')}</h2>
-      <label className="toggle">
-        <input type="checkbox" checked={enabled} onChange={(event) => setEnabled(event.target.checked)} />
+      <label className="switch-row">
         <span>{t('song.toggle')}</span>
+        <input type="checkbox" role="switch" aria-label={t('song.toggle')} checked={enabled} onChange={(event) => setEnabled(event.target.checked)} />
       </label>
-      <p className="empty-note">{t('song.note', { seconds: clipSeconds, service })}</p>
       <div className="song-row">
-        <button className="btn ghost small" type="button" onClick={identifyNow} disabled={!isListening || status === 'identifying'}>{t('song.identifyNow')}</button>
+        <button className="pill" type="button" onClick={identifyNow} disabled={!isListening || status === 'identifying'}>{t('song.identifyNow')}</button>
         <p className={`song-status${error ? ' is-error' : ''}`} role="status">{statusText}</p>
       </div>
+      <details className="fold">
+        <summary>{t('song.sent')}</summary>
+        <p>{t('song.note', { seconds: clipSeconds, service })}</p>
+        <p>{t('library.note')}</p>
+      </details>
       {status === 'candidate' && candidate?.chordCheck?.chordsMismatch && <p className="song-status" role="status">{t('progressions.mismatch')}</p>}
       {songId.progressionError && <p className="song-status" role="status">{t('progressions.error')}</p>}
     </section>
   );
+}
+
+/** The song playing now, as the large tile of the library. stripe: its colours when it is one of the listener's own. */
+export function NowPlaying({ match, stripe = null, onLearn }) {
+  useLang();
+  const { song } = match;
+  return (
+    <section className="now-playing" style={stripe ? { backgroundImage: stripe } : undefined}>
+      {!stripe && song.artwork && <img className="now-playing-art" src={song.artwork} alt="" width={ART_SIZE} height={ART_SIZE} />}
+      <div>
+        <p>{t('song.nowPlaying')}</p>
+        <h2>{song.title}</h2>
+        <p>{song.artist}</p>
+        <SongTags match={match} />
+      </div>
+      <button type="button" className="pill" onClick={onLearn}>{t('song.learn')}</button>
+    </section>
+  );
+}
+
+/** Finding a song's name online: off until asked for, and what it sends. */
+export function SongNameSheet({ songId, isListening, onClose }) {
+  return <Sheet title={t('song.title')} className="is-narrow" onClose={onClose}><SongControls songId={songId} isListening={isListening} /></Sheet>;
 }

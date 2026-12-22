@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Icon } from '../ui/icons.jsx';
 import { t } from '../ui/i18n/index.js';
 import { SPEEDS, loopJump, loopRegion } from './practice.js';
 
@@ -27,7 +28,7 @@ function useSpeed(player, speed) {
   }, [player, speed]);
 }
 
-/** Slow the song down and loop the phrase you are on, for a charted audio file. */
+/** Slow the song down and loop the phrase you are on. Works on a charted audio file; without one (player null) it waits, disabled. */
 export function PracticeBar({ player, segments, currentIndex }) {
   const [speed, setSpeed] = useState(1);
   const [region, setRegion] = useState(null);
@@ -44,18 +45,16 @@ export function PracticeBar({ player, segments, currentIndex }) {
 
   return (
     <div className="practice-bar" role="group" aria-label={t('learn.practice')}>
-      <span className="practice-label">{t('learn.speed')}</span>
       <div className="segmented" role="radiogroup" aria-label={t('learn.speed')}>
         {SPEEDS.map((value) => (
-          <button key={value} type="button" role="radio" aria-checked={speed === value}
-            className={speed === value ? 'is-on' : ''} onClick={() => setSpeed(value)}>
+          <button key={value} type="button" role="radio" aria-checked={speed === value} disabled={!player} onClick={() => setSpeed(value)}>
             {Math.round(value * 100)}%
           </button>
         ))}
       </div>
-      <button type="button" className={`practice-loop${region ? ' is-on' : ''}`} aria-pressed={Boolean(region)}
-        disabled={!region && currentIndex < 0} onClick={toggleLoop}>
-        {region ? t('learn.loopOff') : t('learn.loop')}
+      <button type="button" className="pill is-quiet practice-loop" title={t('learn.loopNote')} aria-pressed={Boolean(region)}
+        disabled={!player || (!region && currentIndex < 0)} onClick={toggleLoop}>
+        <Icon name="loop" />{t('learn.loop')}
       </button>
     </div>
   );

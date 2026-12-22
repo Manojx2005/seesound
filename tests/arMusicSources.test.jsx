@@ -96,7 +96,7 @@ describe('audio engine: a shared stream', () => {
     stream.removeTrack(stream.getVideoTracks()[0]);
     expect(await engine.useStream(stream)).toBe('audio track');
     expect(source.connect).toHaveBeenCalledWith(node);
-    expect(source.connect).toHaveBeenCalledTimes(1); // never to the speakers
+    expect(source.connect).not.toHaveBeenCalledWith(ctx.destination); // never to the speakers
     engine.stop();
     expect(stream.getAudioTracks()[0].stop).toHaveBeenCalled();
     globalThis.AudioWorkletNode = origNode;
@@ -189,12 +189,13 @@ describe('music playing on this device (Spotify, YouTube Music)', () => {
     const { effectiveTarget, hasStageLight, TARGETS } = await import('../src/ar/screenFx.js');
     const { maskFor } = await import('../src/ar/ScreenFx.jsx');
     const { MASK } = await import('../src/ar/fxRenderer.js');
-    expect(TARGETS).toEqual(['band', 'speaker', 'device']);
+    expect(TARGETS).toEqual(['speaker', 'band', 'device']);
     expect(effectiveTarget('band', 'song')).toBe('device');
     expect(effectiveTarget('band', 'computer')).toBe('device');
     expect(effectiveTarget('band', 'microphone')).toBe('band');
     expect(hasStageLight('device')).toBe(false);
-    expect(hasStageLight('speaker')).toBe(true);
+    expect(hasStageLight('speaker')).toBe(false); // everyday places get ribbons, not stage lights
+    expect(hasStageLight('band')).toBe(true);
     expect(maskFor('device', [[0, 0, 1, 1]])).toBe(MASK.all);
   });
 

@@ -5,7 +5,7 @@ import { normalizeLoudness, toDbfs } from '../audio/loudness.js';
 import { createRingBuffer } from '../audio/ringBuffer.js';
 import { resample, rms } from '../audio/resample.js';
 import { smoothScores, summarize, toMusicFrame } from '../genre/scoring.js';
-import { applyHarmonyEvents, initialHarmony } from '../harmony/state.js';
+import { applyHarmonyEvents, initialHarmony, isSameHarmonyView } from '../harmony/state.js';
 import { createHarmonyTracker } from '../harmony/tracker.js';
 import { summarizeMaest } from '../maest/styles.js';
 import { initialInstruments, shownInstruments, updateInstruments } from '../sound/instruments.js';
@@ -13,10 +13,9 @@ import styleEmbeddings from '../style/styleEmbeddings.json';
 import { japaneseSummary, loadStyleVectors, scoreStyles } from '../style/styles.js';
 import { auraFamilies, fuseJapanese, genreRows, headlineCandidate } from '../ui/display.js';
 import { emaAlpha, hysteresis, meterLevel, stableOrder, stickyChoice } from '../ui/stabilize.js';
+import { createLevelStore } from './levelStore.js';
 import { useAudioInputs } from './useAudioInputs.js';
 
-const AST_RATE = 16000; // AST and MAEST expect 16 kHz mono
-const CLAP_RATE = 48000; // CLAP expects 48 kHz mono
 const STYLE_VECTORS = loadStyleVectors(styleEmbeddings);
 
 const BUFFER_SECONDS = 30; // MAEST listens to the last 30 s
@@ -42,6 +41,13 @@ function newRunState() {
   };
 }
 
+/** A song that ends stops the listening; playing it again, from its end or anywhere else, starts it again. */
+export function followPlayback(element, setSession) {
+  const change = (from, to) => setSession((s) => (from.includes(s.status) ? { ...s, status: to } : s));
+  element.addEventListener('ended', () => change(['listening', 'silent'], 'ended'));
+  element.addEventListener('play', () => change(['ended'], 'listening'));
+}
+
 /**
  * Runs the audio engine and both model workers, and turns live audio into a
  * steady display (headline, genre rows, Japanese verdict, aura).
@@ -53,15 +59,15 @@ export function useGenreListener(onChunk) {
   const [styleStatus, setStyleStatus] = useState('loading');
   const [session, setSession] = useState({ status: 'idle', source: null, error: null });
   const [display, setDisplay] = useState(null);
-  const [level, setLevel] = useState(0);
+  const [levelStore] = useState(createLevelStore);
   const [harmony, setHarmony] = useState(initialHarmony); // key, chord, tempo and coloured beats
   const [player, setPlayer] = useState(null);
   const [sessionKey, setSessionKey] = useState(0); // changes whenever a new source starts
   const [currentFile, setCurrentFile] = useState(null); // the audio file being analysed (null for the mic)
   const { inputs, inputId, setInputId, refreshInputs } = useAudioInputs();
   const live = useRef({
-    fastWorker: null, deepWorker: null, engine: null, buffer: null, harmony: null, active: false,
-    fastBusy: false, deepBusy: false, isModelReady: false, isStyleReady: false, isDeepReady: false,
+    fastWorker: null, deepWorker: null, engine: null, buffer: null, harmony: null, harmonyState: initialHarmony, active: false,
+    fastBusy: false, deepBusy: false, isModelReady: false, isDeepReady: false,
     lastDeepAt: 0, levelFrame: 0, level: 0, shownLevel: 0, shownAt: 0, run: newRunState(), sessionRef: { status: 'idle', source: null }, deepIntervalMs: DEEP_INTERVAL_MS,
   });
   live.current.sessionRef = session;
@@ -115,6 +121,14 @@ export function useGenreListener(onChunk) {
     state.fastWorker = fast;
     state.deepWorker = deep;
 
+    // A result still on its way when another song starts is about the old one.
+    const isCurrentRun = () => state.active && state.lensJob?.run === state.run;
+    const hearInstruments = (scores) => {
+      if (!scores) return;
+      state.run.instruments = updateInstruments(state.run.instruments, scores, performance.now());
+      state.run.hasInstruments = true;
+    };
+
     fast.onmessage = ({ data }) => {
       if (data.type === 'progress') setModel((m) => ({ ...m, loaded: data.loaded, total: data.total }));
       else if (data.type === 'ready') {
@@ -123,17 +137,13 @@ export function useGenreListener(onChunk) {
         setDeepStatus((d) => ({ ...d, status: 'loading' }));
         deep.postMessage({ type: 'load' }); // start the big download only after the fast model works
       } else if (data.type === 'style-ready') {
-        state.isStyleReady = true;
         setStyleStatus('ready');
       } else if (data.type === 'style-error') setStyleStatus('error');
       else if (data.type === 'result') {
         state.fastBusy = Boolean(data.hasStyle);
-        if (!state.active) return;
+        if (!isCurrentRun()) return;
         state.run.summary = summarize(smoothInto('fast', data.scores, TAU.fast));
-        if (data.heads) {
-          state.run.instruments = updateInstruments(state.run.instruments, data.heads, performance.now());
-          state.run.hasInstruments = true;
-        }
+        hearInstruments(data.instruments);
         if (state.lensJob?.id === data.id && state.lensJob.run === state.run) {
           state.run.lensModel = {
             heads: data.heads,
@@ -142,11 +152,14 @@ export function useGenreListener(onChunk) {
             embedding: state.run.lensModel?.embedding ?? null,
           };
         }
+        state.run.gainDb = data.gainDb;
         state.run.ms = data.ms;
         publish();
       } else if (data.type === 'style') {
         state.fastBusy = false;
-        if (!state.active || STYLE_VECTORS.length === 0) return;
+        if (!isCurrentRun()) return;
+        hearInstruments(data.instruments);
+        if (STYLE_VECTORS.length === 0) { publish(); return; }
         if (state.lensJob?.id === data.id && state.lensJob.run === state.run) {
           state.run.lensModel = {
             ...(state.run.lensModel ?? {}),
@@ -216,22 +229,18 @@ export function useGenreListener(onChunk) {
       if (isSilent) return;
 
       if (!state.fastBusy) {
-        // Quiet input is boosted to a steady level so the models hear it like normal music.
-        const { samples: audio, gainDb } = normalizeLoudness(resample(recent, rate, AST_RATE));
-        run.gainDb = gainDb;
-        const audio48k = state.isStyleReady ? normalizeLoudness(resample(recent, rate, CLAP_RATE)).samples : null;
         state.fastBusy = true;
         const id = Date.now();
         state.lensJob = { id, run };
-        state.fastWorker.postMessage({ type: 'classify', id, audio, audio48k }, audio48k ? [audio.buffer, audio48k.buffer] : [audio.buffer]);
+        state.fastWorker.postMessage({ type: 'classify', id, audio: recent, sampleRate: rate }, [recent.buffer]);
       }
 
       const now = performance.now();
       if (state.isDeepReady && !state.deepBusy && buffer.size >= rate * DEEP_MIN_SECONDS && now - state.lastDeepAt >= state.deepIntervalMs) {
-        const audio = normalizeLoudness(resample(buffer.latest(rate * BUFFER_SECONDS), rate, AST_RATE)).samples;
+        const audio = buffer.latest(rate * BUFFER_SECONDS);
         state.deepBusy = true;
         state.lastDeepAt = now;
-        state.deepWorker.postMessage({ type: 'classify', id: Date.now(), audio }, [audio.buffer]);
+        state.deepWorker.postMessage({ type: 'classify', id: Date.now(), audio, sampleRate: rate }, [audio.buffer]);
       }
     }, TICK_MS);
     return () => clearInterval(timer);
@@ -248,29 +257,34 @@ export function useGenreListener(onChunk) {
           const receivedAt = quality?.presentAt ?? performance.now();
           const events = state.harmony.push(chunk); // ~1 ms per chunk, so it runs right here
           const elapsed = state.harmony.elapsed();
-          if (events.length > 0) setHarmony((h) => applyHarmonyEvents(h, events.map((event) => event.type === 'beat'
-            ? { ...event, flashAt: receivedAt + (event.time - elapsed) * 1000 } : event)));
+          if (events.length > 0) {
+            const before = state.harmonyState;
+            state.harmonyState = applyHarmonyEvents(before, events.map((event) => event.type === 'beat'
+              ? { ...event, flashAt: receivedAt + (event.time - elapsed) * 1000 } : event));
+            if (!isSameHarmonyView(before, state.harmonyState)) setHarmony(state.harmonyState);
+          }
           onChunk?.(chunk, { sampleRate: state.engine.sampleRate, run: state.run, events, quality, model: state.run.lensModel ?? null });
         }
-        // Coalesce ~20 chunks/s into at most one render per frame.
+        // Coalesce ~20 chunks/s into at most one meter update per frame.
         state.levelFrame ||= requestAnimationFrame((now) => {
           state.levelFrame = 0;
           state.shownLevel = meterLevel(state.shownLevel, state.level, now - state.shownAt);
           state.shownAt = now;
-          setLevel(state.shownLevel);
+          levelStore.set(state.active ? state.shownLevel : 0);
         });
       },
     });
     state.buffer = createRingBuffer(Math.ceil(state.engine.sampleRate * BUFFER_SECONDS));
     state.harmony = createHarmonyTracker({ sampleRate: state.engine.sampleRate });
     return state.engine;
-  }, [onChunk]);
+  }, [onChunk, levelStore]);
 
   /** Forget everything heard so far (new source or new microphone). */
   const resetRun = () => {
     const state = live.current;
     state.buffer?.clear();
     state.harmony?.reset();
+    state.harmonyState = initialHarmony;
     setHarmony(initialHarmony);
     state.run = newRunState();
     state.lastDeepAt = 0;
@@ -301,7 +315,7 @@ export function useGenreListener(onChunk) {
       const element = await connect(engine);
       state.active = true;
       if (element) {
-        element.addEventListener('ended', () => setSession((s) => ({ ...s, status: 'ended' })));
+        followPlayback(element, setSession);
         setPlayer(element);
       }
       setSession({ status: 'listening', source, error: null });
@@ -344,16 +358,18 @@ export function useGenreListener(onChunk) {
     start((engine) => engine.useFile(file), file.name);
   }, [start]);
 
+  const setMuted = useCallback((isMuted) => live.current.engine?.setMuted(isMuted), []);
+
   const stop = useCallback(() => {
     live.current.active = false;
     live.current.engine?.stop();
     setPlayer(null);
-    setLevel(0);
+    levelStore.set(0);
     setSession((s) => ({ ...s, status: 'stopped' }));
-  }, []);
+  }, [levelStore]);
 
   return {
-    model, deepStatus, styleStatus, session, display, harmony, level, player, sessionKey, getClip, setSongKnown, currentFile,
-    inputs, inputId, chooseInput, startMicrophone, startFile, stop,
+    model, deepStatus, styleStatus, session, display, harmony, levelStore, player, sessionKey, getClip, setSongKnown, currentFile,
+    inputs, inputId, chooseInput, startMicrophone, startFile, stop, setMuted,
   };
 }

@@ -1,4 +1,4 @@
-import { fft, fftRotations, hannWindow } from '../../audio/fft.js';
+import { fftRotations, hannWindow, realMagnitudes } from '../../audio/fft.js';
 
 export const SIZE = 4096;
 export const ACTIVE_SIZE = 2640;
@@ -23,14 +23,9 @@ function zeroPaddedSpectrum(audio) {
   for (let i = 0; i < n; i += 1) sum += audio[i];
   const mean = sum / n;
   const win = windowFor(n);
-  const re = new Float64Array(SIZE);
-  const im = new Float64Array(SIZE);
-  for (let i = 0; i < n; i += 1) re[i] = (audio[i] - mean) * win[i];
-  fft(re, im, ROTATIONS);
-  const bins = SIZE / 2 + 1;
-  const out = new Float64Array(bins);
-  for (let k = 0; k < bins; k += 1) out[k] = Math.sqrt(re[k] * re[k] + im[k] * im[k]);
-  return out;
+  const padded = new Float64Array(SIZE);
+  for (let i = 0; i < n; i += 1) padded[i] = (audio[i] - mean) * win[i];
+  return realMagnitudes(padded, ROTATIONS);
 }
 
 function interpolatedPeak(spectrum, i, binHz) {

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Icon } from '../ui/icons.jsx';
 import { t } from '../ui/i18n/index.js';
 
 // One minute of chord progressions in C major, G major and A minor, synthesised by data/chord_testset/make_clips.py
@@ -14,6 +15,8 @@ export async function loadDemoFile(fetchFn = fetch) {
   return new File([blob], DEMO_NAME, { type: blob.type || 'audio/mpeg' });
 }
 
+const LABELS = Object.freeze({ idle: 'demo.play', loading: 'demo.loading', error: 'demo.error' });
+
 /** "Try a demo song": music in one click, with no microphone permission and no file of your own. */
 export function DemoSongButton({ onFile, isReady }) {
   const [state, setState] = useState('idle'); // 'idle' | 'loading' | 'error'
@@ -27,13 +30,8 @@ export function DemoSongButton({ onFile, isReady }) {
     }
   };
   return (
-    <div className="demo-song">
-      <button type="button" className="btn demo-song-btn" disabled={!isReady || state === 'loading'} onClick={start}>
-        {state === 'loading' ? t('demo.loading') : t('demo.play')}
-      </button>
-      <p className="demo-song-note" role={state === 'error' ? 'alert' : undefined}>
-        {state === 'error' ? t('demo.error') : t('demo.note')}
-      </p>
-    </div>
+    <button type="button" className="text-button" disabled={!isReady || state === 'loading'} onClick={start}>
+      <Icon name="songs" /><span role={state === 'error' ? 'alert' : undefined}>{t(LABELS[state])}</span>
+    </button>
   );
 }

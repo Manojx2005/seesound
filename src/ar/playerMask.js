@@ -7,7 +7,7 @@ export const AR_MODEL_ID = 'onnx-community/dfine_s_obj365-ONNX';
 /** The most player areas the shader takes (it has a fixed-size array). */
 export const MAX_PLAYERS = 8;
 /** Frames sent to the detector are scaled down to this long side: enough to find people on a stage. */
-export const DETECT_SIDE = 480;
+export const DETECT_SIDE = 640;
 export const DETECT_EVERY_MS = 1500;
 /** A detection slower than this counts as slow; after SLOW_LIMIT of them the phone falls back to the crowd line. */
 export const SLOW_MS = 3000;
@@ -61,16 +61,9 @@ export function performerBoxes(performers = []) {
     .slice(0, MAX_PLAYERS);
 }
 
-/**
- * What the stage light may aim at: each performer (flagged when they hold the microphone) and each loudspeaker.
- * @param {object[]} performers pipeline stages.performers
- * @param {object[]} [sources] pipeline stages.sources (loudspeakers)
- */
-export function spotTargets(performers = [], sources = []) {
-  return [
-    ...performers.map((p) => ({ box: p.person.box, isSinger: p.instrument?.cls === 'Microphone' })),
-    ...sources.map((s) => ({ box: s.box, isSinger: false })),
-  ].slice(0, MAX_PLAYERS);
+/** One target for each person. The shader's rectangle limit only applies to masks. */
+export function spotTargets(people = []) {
+  return people.map((p) => ({ box: p.person.box, isSinger: p.instrument?.cls === 'Microphone' }));
 }
 
 /**

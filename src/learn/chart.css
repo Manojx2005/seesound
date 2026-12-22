@@ -1,0 +1,14 @@
+/* The colour chart: rows round the circle of fifths, so neighbouring colours are related chords. */
+.chart-note { margin: 0 0 6px; font-size: 13px; color: var(--mute); }
+.chart-key { margin: 0 0 10px; height: 20px; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chart-table { width: 100%; border-collapse: separate; border-spacing: 0 4px; font-size: 15px; }
+.chart-table th { font-size: 12px; font-weight: 600; color: var(--mute); text-align: left; padding: 0 8px; }
+.chart-table tbody th { width: 3em; font-size: 14px; color: var(--ink); }
+.chart-cell { padding: 0; }
+.chart-cell > * { vertical-align: middle; }
+.chart-swatch { display: inline-block; width: 30px; height: 22px; margin-right: 8px; border-radius: 5px; background: var(--c); }
+.chart-name { display: inline-block; width: 3.2em; font-weight: 600; }
+.chart-numeral { display: inline-block; min-width: 2.4em; font-size: 13px; color: var(--mute); }
+.chart-table.has-key .chart-cell:not(.in-key) { opacity: 0.45; }
+.chart-cell.is-current .chart-swatch { outline: 2px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 14px var(--c); }
+

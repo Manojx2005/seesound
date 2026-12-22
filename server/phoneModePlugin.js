@@ -10,7 +10,17 @@ import { existsSync } from 'node:fs';
 import { phoneRecord, readPhoneUrl } from '../scripts/lib/phoneUrlFile.js';
 import { cloudflaredCommand, createTunnelWatcher } from '../scripts/lib/tunnelUrl.js';
 
-export const TUNNEL_TIMEOUT_MS = 30_000;
+export const TUNNEL_TIMEOUT_MS = 90_000;
+
+// A Quick Tunnel can print its URL before connecting, or lose registration without exiting.
+export async function checkPhonePage(url) {
+  try {
+    const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(4500), cache: 'no-store' });
+    return response.ok && (await response.text()).includes('<title>SeeSound AR</title>');
+  } catch {
+    return false;
+  }
+}
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
 /** APIs that change files on this computer: never reachable through a tunnel. */
 const LOCAL_ONLY_APIS = ['/api/checklist'];
@@ -28,10 +38,13 @@ export function isLocalRequest(req) {
  */
 export function createPhoneMode({
   port, spawn = nodeSpawn, exists = existsSync, readRecorded = () => readPhoneUrl(),
-  timeoutMs = TUNNEL_TIMEOUT_MS, schedule = setTimeout, cancel = clearTimeout,
+  probe = checkPhonePage, timeoutMs = TUNNEL_TIMEOUT_MS, schedule = setTimeout, cancel = clearTimeout,
 }) {
   let state = { state: 'off', phone: null, reason: null };
   let child = null;
+  let timer;
+  let healthTimer;
+  let generation = 0;
 
   function status() {
     const recorded = readRecorded();
@@ -39,26 +52,50 @@ export function createPhoneMode({
   }
 
   function stop() {
-    child?.kill();
+    generation++;
+    cancel(timer);
+    cancel(healthTimer);
+    const old = child;
     child = null;
+    old?.kill();
     if (state.state !== 'failed') state = { state: 'off', phone: null, reason: null };
   }
 
   function start() {
     if (readRecorded() || state.state === 'starting' || state.state === 'ready') return status();
     state = { state: 'starting', phone: null, reason: null };
-    let timer = null;
+    const current = ++generation;
+    function fail(reason) {
+      if (current !== generation) return;
+      stop();
+      state = { state: 'failed', phone: null, reason };
+    }
+    async function verify(phone, misses = 0) {
+      const ok = await probe(phone.ar);
+      if (current !== generation) return;
+      if (ok) {
+        cancel(timer);
+        state = { state: 'ready', phone, reason: null };
+      } else if (state.state === 'ready' && misses >= 2) {
+        stop();
+        start();
+        return;
+      }
+      healthTimer = schedule(() => verify(phone, ok ? 0 : misses + 1), ok ? 20000 : 2000);
+    }
     const watcher = createTunnelWatcher({
       onUrl(url) {
+        if (current !== generation) return;
+        const phone = phoneRecord('tunnel', url);
+        // Avoid caching a negative DNS answer while the new hostname is being published.
+        if (probe) {
+          healthTimer = schedule(() => verify(phone), 12000);
+          return;
+        }
         cancel(timer);
-        state = { state: 'ready', phone: phoneRecord('tunnel', url), reason: null };
+        state = { state: 'ready', phone, reason: null };
       },
-      onFail(reason) {
-        cancel(timer);
-        state = { state: 'failed', phone: null, reason };
-        child?.kill();
-        child = null;
-      },
+      onFail: fail,
     });
     try {
       child = spawn(cloudflaredCommand({ exists }), ['tunnel', '--no-autoupdate', '--url', `http://localhost:${port()}`]);
@@ -67,14 +104,14 @@ export function createPhoneMode({
       return status();
     }
     const tunnel = child;
-    timer = schedule(() => watcher.timedOut(), timeoutMs);
+    timer = schedule(() => fail('timeout'), timeoutMs);
     tunnel.stdout?.on('data', (chunk) => watcher.feed(chunk));
     tunnel.stderr?.on('data', (chunk) => watcher.feed(chunk));
     tunnel.on('error', () => watcher.fail('missing'));
     tunnel.on('exit', (code) => {
+      if (current !== generation) return;
       watcher.exited(code);
-      if (child === tunnel) child = null;
-      if (state.state === 'ready' || state.state === 'starting') state = { state: 'off', phone: null, reason: null };
+      if (current === generation) stop();
     });
     return status();
   }

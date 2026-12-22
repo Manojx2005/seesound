@@ -9,7 +9,7 @@ import { SongPicker } from './SongPicker.jsx';
  * staff and chord cards, the audience line, the camera, the colour chart and the language.
  */
 export function ArSettings({
-  target, isEffectOn, isFlashOn, showScore, wakeLockError, isFlipDisabled, canFullscreen = true,
+  trackFaces, onFaces, target, isEffectOn, isFlashOn, showScore, wakeLockError, isFlipDisabled, canFullscreen = true,
   source = 'microphone', canComputer = false, onMicrophone, onSong, onComputer,
   onTarget, onEffectOn, onFlash, onScore, onAdjustLine, onFlip, onChart, onClose,
 }) {
@@ -38,6 +38,12 @@ export function ArSettings({
         </div>
       </div>
 
+      {target === 'band' && (
+        <label className="ar-settings-row ar-switch">
+          <span className="ar-settings-label">{t('ar.faces')}</span>
+          <input type="checkbox" checked={trackFaces} onChange={(event) => onFaces(event.target.checked)} />
+        </label>
+      )}
       <label className="ar-settings-row ar-switch">
         <span className="ar-settings-label">{t('ar.fx.label')}</span>
         <input type="checkbox" checked={isEffectOn} onChange={(event) => onEffectOn(event.target.checked)} />

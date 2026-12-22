@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { summarize } from '../src/genre/scoring.js';
-import { auraStrengths, headline, statusLine } from '../src/ui/copy.js';
+import { headline, statusLine } from '../src/ui/copy.js';
 
 const ready = { status: 'ready', loaded: 0, total: 0, error: null };
 const session = (status, extra = {}) => ({ status, source: null, error: null, ...extra });
@@ -12,7 +12,7 @@ describe('statusLine', () => {
   });
 
   test('shows a plain loading message before sizes are known', () => {
-    expect(statusLine({ status: 'loading', loaded: 0, total: 0 }, session('idle')).text).toBe('Loading the listening model… You can start listening now.');
+    expect(statusLine({ status: 'loading', loaded: 0, total: 0 }, session('idle')).text).toBe('Getting ready…');
   });
 
   test('hides tiny totals instead of showing "0 of 0 MB"', () => {
@@ -22,8 +22,8 @@ describe('statusLine', () => {
 
   test('while listening during the download, says analysis will start soon', () => {
     const line = statusLine({ status: 'loading', loaded: 21e6, total: 91e6 }, session('listening'));
-    expect(line).toEqual({ text: 'Listening. Analysis starts once the model has downloaded (21 of 91 MB).', tone: 'live' });
-    expect(statusLine({ status: 'loading', loaded: 0, total: 0 }, session('silent')).text).toBe('Listening. Analysis starts once the model has downloaded.');
+    expect(line).toEqual({ text: 'Getting ready… 21 of 91 MB', tone: 'live' });
+    expect(statusLine({ status: 'loading', loaded: 0, total: 0 }, session('silent')).text).toBe('Getting ready…');
   });
 
   test('model errors win over session state', () => {
@@ -33,10 +33,10 @@ describe('statusLine', () => {
 
   test.each([
     ['idle', 'Ready', 'idle'],
-    ['starting', 'Starting audio…', 'idle'],
+    ['starting', 'Starting…', 'idle'],
     ['listening', 'Listening', 'live'],
-    ['silent', 'Listening… it’s silent right now', 'live'],
-    ['ended', 'The file finished playing', 'idle'],
+    ['silent', 'Quiet right now', 'live'],
+    ['ended', 'Finished', 'idle'],
     ['stopped', 'Stopped', 'idle'],
   ])('session %s → "%s"', (status, text, tone) => {
     expect(statusLine(ready, session(status))).toEqual({ text, tone });
@@ -49,12 +49,11 @@ describe('statusLine', () => {
 
 describe('headline', () => {
   test('waiting state before any audio', () => {
-    expect(headline(null, session('idle')).title).toBe('Waiting for sound');
+    expect(headline(null, session('idle')).title).toBe('Waiting for music');
   });
 
-  test('names the source while collecting audio', () => {
-    expect(headline(null, session('listening', { source: 'microphone' })).subtitle).toContain('live sound');
-    expect(headline(null, session('silent', { source: 'song.mp3' })).subtitle).toContain('“song.mp3”');
+  test('asks for a moment while collecting audio', () => {
+    expect(headline(null, session('listening', { source: 'microphone' }))).toMatchObject({ title: 'Listening…', subtitle: 'A few seconds, please' });
   });
 
   test('no-music and unclear states', () => {
@@ -67,22 +66,5 @@ describe('headline', () => {
     expect(result.title).toBe('Electronic');
     expect(result.subtitle).toBe('Techno · House · Jazz');
     expect(result.color).toMatch(/^#/);
-  });
-});
-
-describe('auraStrengths', () => {
-  test('the leading family glows most and a silent family not at all', () => {
-    const strengths = auraStrengths([
-      { id: 'rock', score: 0.6 },
-      { id: 'jazz', score: 0.3 },
-      { id: 'pop', score: 0 },
-    ]);
-    expect(strengths.rock).toBe(1);
-    expect(strengths.jazz).toBeCloseTo(0.225); // (0.3/0.6)² × min(1, 0.3×3)
-    expect(strengths.pop).toBe(0);
-  });
-
-  test('a weak leader stays dim', () => {
-    expect(auraStrengths([{ id: 'rock', score: 0.1 }]).rock).toBeCloseTo(0.3);
   });
 });

@@ -1,5 +1,9 @@
 import { useRef } from 'react';
+import { SEESOUND } from '../../harmony/colors.js';
+import { Icon } from '../../ui/icons.jsx';
 import { LANGS, setLang, t, useLang } from '../../ui/i18n/index.js';
+
+export const TABS = Object.freeze(['listen', 'details', 'learn', 'songs']);
 
 /** Language switch: one button per language, the current one pressed. */
 export function LangSwitch() {
@@ -13,9 +17,16 @@ export function LangSwitch() {
   );
 }
 
+/** One button that names the other language, in that language. */
+export function LangButton() {
+  const lang = useLang();
+  const [id, name] = Object.entries(LANGS).find(([other]) => other !== lang);
+  return <button type="button" className="lang-button" lang={id} onClick={() => setLang(id)}>{name}</button>;
+}
+
 /**
- * Tabs for the main views. Arrow keys, Home and End move between tabs (WAI-ARIA tabs pattern).
- * tabs: [{ id, label, badge? }]
+ * Tabs for the main views: across the top on a computer, along the bottom on a phone.
+ * Arrow keys, Home and End move between tabs (WAI-ARIA tabs pattern). tabs: [{ id, label }]
  */
 export function TabBar({ tabs, current, onChange }) {
   const refs = useRef({});
@@ -35,8 +46,7 @@ export function TabBar({ tabs, current, onChange }) {
           <button key={tab.id} id={'tab-' + tab.id} type="button" role="tab" ref={(node) => { refs.current[tab.id] = node; }}
             aria-selected={tab.id === current} aria-controls={'view-' + tab.id} tabIndex={tab.id === current ? 0 : -1}
             onClick={() => onChange(tab.id)}>
-            {tab.label}
-            {tab.badge && <span className="tab-badge">{tab.badge}</span>}
+            <span className="tab-icon"><Icon name={tab.id} /></span>{tab.label}
           </button>
         ))}
       </div>
@@ -44,19 +54,34 @@ export function TabBar({ tabs, current, onChange }) {
   );
 }
 
-export function AppHeader({ tabs, current, onChange, labHref, arHref = null }) {
+/** The same sections as plain links, for pages outside the app (the review lab). */
+export function SectionLinks({ baseHref }) {
   useLang();
   return (
-    <header className="top">
-      <div className="brand-block">
-        <div className="brand">SeeSound</div>
-        <div className="phase">{t('app.tagline')}</div>
+    <nav className="tabs" aria-label={t('nav.label')}>
+      <div>
+        {TABS.map((id) => <a key={id} href={`${baseHref}#${id}`}><span className="tab-icon"><Icon name={id} /></span>{t('nav.' + id)}</a>)}
       </div>
-      <TabBar tabs={tabs} current={current} onChange={onChange} />
+    </nav>
+  );
+}
+
+const SLICE = 360 / SEESOUND.length;
+const WHEEL = `conic-gradient(${SEESOUND.map((color, i) => `${color} ${i * SLICE}deg ${(i + 1) * SLICE}deg`).join(', ')})`;
+
+/** Brand, sections, AR camera, game, note colours (onColours), language and settings (onSettings). children: the section navigation. */
+export function AppHeader({ arHref = null, gameHref = null, brandHref = null, onColours = null, onSettings = null, children }) {
+  useLang();
+  return (
+    <header className={onSettings ? 'top has-settings' : 'top'}>
+      {brandHref ? <a className="brand" href={brandHref} aria-label={t('lab.back')}>SeeSound</a> : <div className="brand">SeeSound</div>}
+      {children}
       <div className="top-tools">
-        {arHref && <a className="btn ghost small lab-link" href={arHref}>{t('nav.ar')} <span aria-hidden="true">↗</span></a>}
-        <a className="btn ghost small lab-link" href={labHref}>{t('nav.lab')} <span aria-hidden="true">↗</span></a>
-        <LangSwitch />
+        {arHref && <a className="top-link" href={arHref}><Icon name="camera" /><span>{t('nav.ar')}</span></a>}
+        {gameHref && <a className="top-link" href={gameHref} title={t('nav.game')}><Icon name="game" /><span>{t('nav.game')}</span></a>}
+        {onColours && <button type="button" className="icon-button" aria-label={t('colours.title')} title={t('colours.title')} onClick={onColours}><span className="colour-wheel" style={{ background: WHEEL }} /></button>}
+        <LangButton />
+        {onSettings && <button type="button" className="icon-button" aria-label={t('nav.settings')} title={t('nav.settings')} onClick={onSettings}><Icon name="settings" /></button>}
       </div>
     </header>
   );

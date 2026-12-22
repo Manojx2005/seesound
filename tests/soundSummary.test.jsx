@@ -1,14 +1,16 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, test } from 'vitest';
-import { SoundSummary } from '../src/components/inspector/SoundSummary.jsx';
+import { summaryTitle } from '../src/components/explore/Explore.jsx';
+import { setLang } from '../src/ui/i18n/index.js';
 import { feelOf, paceOf, plainSummary } from '../src/components/inspector/summary.js';
 
 const sure = (raw, conf = 0.9) => ({ raw, conf });
 const frame = (t, params) => ({ frame: { t, params } });
 const INSTRUMENTS = [{ id: 'instrument.guitar' }, { id: 'instrument.piano' }, { id: 'instrument.drums' }, { id: 'instrument.violin' }];
 
-afterEach(cleanup);
+afterEach(() => {
+  setLang('en');
+});
 
 describe('paceOf and feelOf', () => {
   test('tempo words', () => {
@@ -25,7 +27,7 @@ describe('paceOf and feelOf', () => {
 
 describe('plainSummary', () => {
   test('is empty until there is a sure reading', () => {
-    expect(plainSummary([])).toEqual({ style: null, key: null, tempo: null, feel: null, instruments: [], chords: [] });
+    expect(plainSummary([])).toEqual({ style: null, key: null, tempo: null, feel: null, instruments: [] });
     const unsure = [frame(0, { 'rhythm.tempo': sure({ bpm: 100 }, 0.1) })];
     expect(plainSummary(unsure).tempo).toBeNull();
   });
@@ -49,43 +51,30 @@ describe('plainSummary', () => {
     expect(summary.feel).toBe('bright');
     expect(summary.instruments.map(({ id }) => id)).toEqual(['instrument.guitar', 'instrument.drums', 'instrument.violin']);
   });
-
-  test('chords: repeats collapsed, last four, only from the last 12 s', () => {
-    const labels = ['D', 'C', 'C', 'G', 'G', 'Am', 'F', 'C'];
-    const history = labels.map((label, i) => frame(i * 2000, { 'harmony.chord': sure({ label }) }));
-    expect(plainSummary(history).chords).toEqual(['G', 'Am', 'F', 'C']); // D and the first C are older than 12 s
-  });
 });
 
 test('shows any reported key: its confidence is a gap to the runner-up, not a certainty', () => {
   expect(plainSummary([frame(0, { 'harmony.key': sure({ label: 'C major' }, 0.05) })]).key).toBe('C major');
 });
 
-test('writes chords the usual way', () => {
-  const history = ['C major', 'C major/B', 'A minor', 'Cmaj7'].map((label, i) => frame(i * 500, { 'harmony.chord': sure({ label }) }));
-  expect(plainSummary(history).chords).toEqual(['C', 'C/B', 'Am', 'Cmaj7']);
-});
+describe('the line at the top of Explore', () => {
+  const heard = (style, pace, feel) => ({ style, tempo: pace && { pace }, feel });
 
-describe('SoundSummary', () => {
-  test('shows placeholders of the same layout before any music', () => {
-    const empty = [];
-    const store = { subscribe: () => () => {}, snapshot: () => empty };
-    render(<SoundSummary store={store} />);
-    expect(screen.getByRole('heading', { name: 'In plain words' })).toBeTruthy();
-    expect(screen.getAllByText('…')).toHaveLength(6);
+  test('says it is waiting before any music', () => {
+    expect(summaryTitle(heard(null, null, null))).toBe('Waiting for music');
+    expect(summaryTitle({ ...heard(null, null, null), key: 'C major' })).toBe('Listening…'); // the key comes first
   });
 
-  test('says it in words', () => {
-    const history = [frame(0, {
-      'harmony.key': sure({ label: 'A minor' }),
-      'rhythm.tempo': sure({ bpm: 70 }),
-      'affect.valence': sure(-0.4),
-      'affect.arousal': sure(-0.3),
-    })];
-    render(<SoundSummary store={{ subscribe: () => () => {}, snapshot: () => history }} />);
-    expect(screen.getByText('A minor')).toBeTruthy();
-    expect(screen.getByText('Slow')).toBeTruthy();
-    expect(screen.getByText('70 beats a minute')).toBeTruthy();
-    expect(screen.getByText('Sad and quiet')).toBeTruthy();
+  test('is a few words long, and leaves out what is unknown or unremarkable', () => {
+    expect(summaryTitle(heard('J-pop', 'upbeat', 'bright'))).toBe('Bright, upbeat J\u2011pop');
+    expect(summaryTitle(heard('Classical', 'moderate', 'warm'))).toBe('Warm classical music');
+    expect(summaryTitle(heard(null, 'moderate', null))).toBe('Mid-tempo music');
+  });
+
+  test('reads naturally in Japanese', () => {
+    setLang('ja');
+    expect(summaryTitle(heard('J-pop', 'upbeat', 'bright'))).toBe('明るく軽快なJ-POP');
+    expect(summaryTitle(heard('Rock music', 'moderate', 'tense'))).toBe('緊張感のあるロック');
+    expect(summaryTitle(heard(null, 'slow', 'neutral'))).toBe('ゆったりした曲');
   });
 });

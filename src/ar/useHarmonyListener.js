@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createAudioEngine } from '../audio/audioEngine.js';
-import { applyHarmonyEvents, initialHarmony } from '../harmony/state.js';
+import { applyHarmonyEvents, initialHarmony, isSameHarmonyView } from '../harmony/state.js';
 import { t } from '../ui/i18n/index.js';
 import { renderDemo } from './demoSong.js';
 import { createHarmonyRun } from './harmonyRun.js';
@@ -71,18 +71,24 @@ export function useHarmonyListener() {
   const [harmony, setHarmony] = useState(initialHarmony);
   const [melody, setMelody] = useState(null);
   const [isMusic, setIsMusic] = useState(false);
+  const level = useRef(-Infinity);
   const live = useRef({
     context: null, engine: null, enginePromise: null, run: null,
-    active: false, source: null, pausedSource: null, runId: 0,
+    harmonyState: initialHarmony, active: false, source: null, pausedSource: null, runId: 0,
     song: null, // { file, element, time }: the chosen song, so a pause can carry on where it stopped
   });
 
   const handleChunk = useCallback((chunk, quality) => {
     const state = live.current;
     if (!state.active || !state.run) return;
-    const { events, isSilent, isMusic: heardMusic, melody: next } = state.run.push(chunk, quality);
+    const { events, levelDb, isSilent, isMusic: heardMusic, melody: next } = state.run.push(chunk, quality);
+    level.current = levelDb;
     setIsMusic((prev) => (prev === heardMusic ? prev : heardMusic));
-    if (events.length > 0) setHarmony((prev) => applyHarmonyEvents(prev, events));
+    if (events.length > 0) {
+      const before = state.harmonyState;
+      state.harmonyState = applyHarmonyEvents(before, events);
+      if (!isSameHarmonyView(before, state.harmonyState)) setHarmony(state.harmonyState);
+    }
     setMelody((prev) => (prev?.midi === next?.midi ? prev : next));
     const status = isSilent ? 'silent' : 'listening';
     setSession((prev) => (prev.status === status ? prev : { ...prev, status }));
@@ -101,6 +107,7 @@ export function useHarmonyListener() {
       if (runId !== state.runId) return false;
       state.run.reset();
       if (!options.keepHarmony) {
+        state.harmonyState = initialHarmony;
         setHarmony(initialHarmony);
         setMelody(null);
         setIsMusic(false);
@@ -238,6 +245,9 @@ export function useHarmonyListener() {
     setSession((prev) => ({ ...prev, status: 'stopped' }));
   }, []);
 
+  /** The sound being listened to, for a recording; null before anything was started. */
+  const openAudio = useCallback(() => live.current.engine?.openRecording?.() ?? null, []);
+
   const getStats = useCallback(() => {
     const state = live.current;
     const base = state.run ? state.run.stats() : EMPTY_STATS;
@@ -252,5 +262,5 @@ export function useHarmonyListener() {
     state.context?.close?.();
   }, []);
 
-  return { session, harmony, melody, isMusic, startMicrophone, startSong, startComputerAudio, stop, startDemo, pause, resume, getStats };
+  return { session, harmony, melody, level, isMusic, startMicrophone, startSong, startComputerAudio, stop, startDemo, pause, resume, getStats, openAudio };
 }

@@ -2,9 +2,8 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { micConstraints } from '../src/audio/audioEngine.js';
-import { Controls } from '../src/components/Controls.jsx';
+import { MicPicker } from '../src/components/Controls.jsx';
 import { JapanCard } from '../src/components/JapanCard.jsx';
-import { Meters } from '../src/components/Scores.jsx';
 import { summarize } from '../src/genre/scoring.js';
 import { headline, levelReadout } from '../src/ui/copy.js';
 
@@ -39,8 +38,8 @@ describe('levelReadout', () => {
   test('explains boosting only when the steady flag says so', () => {
     expect(levelReadout(0.003).hint).toBeNull();
     expect(levelReadout(0.003, 24, false).hint).toBeNull();
-    expect(levelReadout(0.003, 24, true).hint).toBe('Quiet input, boosted +24 dB for analysis.');
-    expect(levelReadout(0.0005, 45).hint).toMatch(/move the mic closer/);
+    expect(levelReadout(0.003, 24, true).hint).toBe('Quiet input, boosted 24 dB');
+    expect(levelReadout(0.0005, 45).hint).toMatch(/move closer/);
   });
 });
 
@@ -58,27 +57,10 @@ describe('headline with Japanese styles', () => {
   });
 });
 
-describe('Meters', () => {
-  test('shows the dB value and a quiet-input hint', () => {
-    const { rerender } = render(<Meters level={0.003} gainDb={24} isBoosted music={0.5} />);
-    expect(screen.getByText('-50 dB')).toBeTruthy();
-    expect(screen.getByRole('status').textContent).toMatch(/\+24 dB/);
-    rerender(<Meters level={0.3} gainDb={0} music={0.5} />);
-    expect(screen.getByRole('status').textContent).toBe(''); // the row stays, empty, so nothing below moves
-  });
-});
-
-describe('Controls microphone picker', () => {
-  const base = { isReady: true, isActive: false, player: null, onMicrophone: vi.fn(), onFile: vi.fn(), onStop: vi.fn() };
-
-  test('is hidden when no inputs are known', () => {
-    render(<Controls {...base} />);
-    expect(screen.queryByRole('combobox')).toBeNull();
-  });
-
+describe('microphone picker', () => {
   test('lists inputs and reports the choice', () => {
     const onChooseInput = vi.fn();
-    render(<Controls {...base} inputs={[{ id: 'usb-1', label: 'USB Mic' }]} inputId={null} onChooseInput={onChooseInput} />);
+    render(<MicPicker inputs={[{ id: 'usb-1', label: 'USB Mic' }]} inputId={null} onChooseInput={onChooseInput} />);
     const select = screen.getByRole('combobox', { name: 'Microphone' });
     expect(screen.getByRole('option', { name: 'System default' })).toBeTruthy();
     fireEvent.change(select, { target: { value: 'usb-1' } });
@@ -89,11 +71,11 @@ describe('Controls microphone picker', () => {
 describe('JapanCard', () => {
   test('shows loading and error notes before results', () => {
     const { rerender } = render(<JapanCard japanese={null} isJapanese={false} status="loading" />);
-    expect(screen.getByText(/Loading the Japanese-style model/)).toBeTruthy();
+    expect(screen.getByText(/Loading/)).toBeTruthy();
     rerender(<JapanCard japanese={null} isJapanese={false} status="error" />);
-    expect(screen.getByText(/couldn’t load/)).toBeTruthy();
+    expect(screen.getByText(/could not be loaded/)).toBeTruthy();
     rerender(<JapanCard japanese={null} isJapanese={false} status="ready" />);
-    expect(screen.getByText(/Appears with the genre scores/)).toBeTruthy();
+    expect(screen.getByText(/A few seconds/)).toBeTruthy();
   });
 
   test('lists the top 3 styles only when the music is likely Japanese', () => {
@@ -102,7 +84,7 @@ describe('JapanCard', () => {
     expect(screen.getAllByRole('listitem')).toHaveLength(3);
     expect(screen.getAllByRole('listitem')[0].textContent).toBe('Anime song60%');
     rerender(<JapanCard japanese={japan(0.2)} isJapanese={false} status="ready" />);
-    expect(screen.queryAllByRole('listitem')).toHaveLength(0);
+    expect(screen.getAllByRole('listitem').map((row) => row.textContent)).toEqual(['This does not sound like Japanese music.']);
   });
 
   test('shows the MAEST style with its source when MAEST found it', () => {

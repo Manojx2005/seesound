@@ -1,3 +1,4 @@
+import { motionReader } from './bodyMotion.js';
 import { useEffect, useRef, useState } from 'react';
 import { runPipeline } from '../vision/pipeline.js';
 import {
@@ -6,7 +7,7 @@ import {
 } from './playerMask.js';
 
 const HAVE_CURRENT_DATA = 2;
-const JPEG_QUALITY = 0.7;
+const JPEG_QUALITY = 0.84;
 const IDLE = Object.freeze({ status: 'off', boxes: [], targets: [], error: null });
 
 const makeWorker = () => new Worker(new URL('../vision/detector.worker.js', import.meta.url), { type: 'module' });
@@ -23,13 +24,13 @@ export async function grabFrame(video, doc = globalThis.document) {
 }
 
 /**
- * Finds the band (people + instruments, audience set apart) and loudspeakers in the camera picture with the vision detector,
+ * Finds the band (people + instruments, audience set apart) in the camera picture with the vision detector,
  * about every 1.5 s while `enabled`. Weak phones, slow detections and load errors fall back to status
  * 'unavailable' | 'slow' | 'error' with no boxes, and the crowd line takes over.
  * @param {{ current: HTMLVideoElement|null }} videoRef
  * @param {boolean} enabled
  * @returns {{ status: 'off'|'unavailable'|'loading'|'ready'|'slow'|'error', boxes: number[][], targets: { box: number[], isSinger: boolean }[], error: string|null }}
- *   boxes: areas the screen effects may cover (players); targets: what the stage light may aim at (players, loudspeakers)
+ *   boxes: areas the screen effects may cover (players); targets: what the stage light may aim at (people)
  */
 export function usePlayerDetector(videoRef, enabled, { createWorker = makeWorker, nav = globalThis.navigator } = {}) {
   const [state, setState] = useState(IDLE);
@@ -55,10 +56,16 @@ export function usePlayerDetector(videoRef, enabled, { createWorker = makeWorker
       setState({ status: 'error', boxes: [], targets: [], error: error.message });
       return undefined;
     }
+    const read = motionReader();
+    let frame = null;
     let timer = null;
     let isStopped = false;
     let nextId = 1;
     let slowCount = 0;
+    const phone = navigator.maxTouchPoints > 0;
+    let device = detectorDevice(navigator);
+    let frameErrors = 0;
+    const loadModel = () => worker.postMessage({ type: 'load', modelId: AR_MODEL_ID, device });
     const fail = (status, error = null) => {
       isStopped = true;
       clearTimeout(timer);
@@ -70,6 +77,8 @@ export function usePlayerDetector(videoRef, enabled, { createWorker = makeWorker
       if (!isStopped) timer = setTimeout(sendFrame, delay);
     };
     async function sendFrame() {
+      if (document.hidden) return schedule(DETECT_EVERY_MS);
+      frame = read(videoRef.current);
       const blob = await grabFrame(videoRef.current);
       if (isStopped) return;
       if (!blob) {
@@ -85,23 +94,39 @@ export function usePlayerDetector(videoRef, enabled, { createWorker = makeWorker
         setState({ status: 'ready', boxes: [], targets: [], error: null });
         schedule(0);
       } else if (data.type === 'result') {
-        slowCount = data.ms > SLOW_MS ? slowCount + 1 : 0;
+        frameErrors = 0;
+        // The motion pass can bridge slower scans on phones. Back off via nextDetectDelay
+        // before giving up on body tracking entirely.
+        slowCount = data.ms > SLOW_MS * (phone ? 2 : 1) ? slowCount + 1 : 0;
         if (slowCount >= SLOW_LIMIT) {
           fail('slow');
           return;
         }
-        const { stages } = runPipeline(data.raw, { width: data.width, height: data.height });
-        heldRef.current = holdPlayers(heldRef.current, performerBoxes(stages.performers), performance.now(), spotTargets(stages.performers, stages.sources));
-        setState({ status: 'ready', boxes: heldRef.current.boxes, targets: heldRef.current.targets, error: null });
+        // Allow weaker detections only for small upright silhouettes. Keep the normal threshold for fragments.
+        const raw = data.raw.filter(({ label, score, box }) => {
+          if (label !== 'Person' || score >= 0.2) return true;
+          if (!box) return false;
+          const h = box.ymax - box.ymin;
+          const w = box.xmax - box.xmin;
+          return h >= 12 && h <= data.height * 0.34 && h >= w * 1.5 && h <= w * 6;
+        });
+        const { stages } = runPipeline(raw, { width: data.width, height: data.height }, { personThreshold: 0.14 });
+        heldRef.current = holdPlayers(heldRef.current, performerBoxes(stages.performers), performance.now());
+        setState({ status: 'ready', frame, boxes: heldRef.current.boxes, targets: spotTargets(stages.performers), audience: spotTargets(stages.audience), error: null });
         schedule(nextDetectDelay(data.ms));
       } else if (data.type === 'error') {
-        if (data.id === undefined) fail('error', data.message);
+        // Some phones expose WebGPU but cannot run this model on their adapter.
+        if (device === 'webgpu' && (data.id === undefined || ++frameErrors >= 2)) {
+          device = 'wasm';
+          setState({ ...IDLE, status: 'loading' });
+          loadModel();
+        } else if (data.id === undefined) fail('error', data.message);
         else schedule(DETECT_EVERY_MS); // one bad frame: try the next
       }
     };
     worker.onerror = (event) => fail('error', event.message || 'the detector stopped');
     setState({ status: 'loading', boxes: [], targets: [], error: null });
-    worker.postMessage({ type: 'load', modelId: AR_MODEL_ID, device: detectorDevice(navigator) });
+    loadModel();
     return () => {
       isStopped = true;
       clearTimeout(timer);

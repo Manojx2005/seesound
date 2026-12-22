@@ -1,4 +1,5 @@
 import { t } from '../ui/i18n/index.js';
+import { RibbonBackdrop } from './RibbonBackdrop.jsx';
 import { SongPicker } from './SongPicker.jsx';
 
 /**
@@ -10,9 +11,10 @@ import { SongPicker } from './SongPicker.jsx';
 export function StartScreen({ errorKey, audioError, onStart, onDemo, onSong = null, onComputer = null, onDevice = null, phone = null }) {
   return (
     <section className={`ar-intro${phone ? ' has-phone' : ''}`}>
+      <RibbonBackdrop />
       <div className="ar-intro-main">
         <h1 className="ar-intro-title">{t('ar.title')}</h1>
-        <p>{t('ar.introStage')}</p>
+        <p className="ar-intro-lead">{t('ar.introStage')}</p>
         {errorKey && <p className="ar-error" role="alert">{t(errorKey)}</p>}
         {audioError && <p className="ar-error" role="alert">{audioError}</p>}
         <div className="ar-intro-actions">
@@ -22,7 +24,10 @@ export function StartScreen({ errorKey, audioError, onStart, onDemo, onSong = nu
           {onComputer && <button type="button" className="ar-secondary" onClick={onComputer}>{t('ar.computer.listen')}</button>}
           {onDemo && <button type="button" className="ar-secondary" onClick={onDemo}>{t('ar.demo')}</button>}
         </div>
-        <p className="ar-demo-hint">{t(onComputer ? 'ar.sourcesHint.computer' : 'ar.sourcesHint.phone')}</p>
+        <details className="ar-help">
+          <summary>{t('ar.sourcesHelp')}</summary>
+          <p>{t(onComputer ? 'ar.sourcesHint.computer' : 'ar.sourcesHint.phone')}</p>
+        </details>
       </div>
       {phone}
     </section>

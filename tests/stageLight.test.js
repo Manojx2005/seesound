@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SCRIABIN } from '../src/harmony/colors.js';
+import { SEESOUND } from '../src/harmony/colors.js';
 import { beamsFor, chordVoicing, gelColor, hazeFor, mixHex, staffStep } from '../src/visual/stageLight.js';
 
 describe('stage light colours', () => {
@@ -12,11 +12,11 @@ describe('stage light colours', () => {
     const low = gelColor(0, 3);
     const mid = gelColor(0, 4);
     const high = gelColor(0, 6);
-    expect(mid).toBe(mixHex(SCRIABIN[0], '#ffffff', 0.35));
+    expect(mid).toBe(mixHex(SEESOUND[0], '#ffffff', 0.35));
     const brightness = (hex) => [1, 3, 5].reduce((sum, i) => sum + parseInt(hex.slice(i, i + 2), 16), 0);
     expect(brightness(low)).toBeLessThan(brightness(mid));
     expect(brightness(mid)).toBeLessThan(brightness(high));
-    expect(gelColor(0, 20)).toBe(mixHex(SCRIABIN[0], '#ffffff', 0.85));
+    expect(gelColor(0, 20)).toBe(mixHex(SEESOUND[0], '#ffffff', 0.85));
   });
 });
 

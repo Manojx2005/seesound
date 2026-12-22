@@ -45,7 +45,7 @@ const HIDDEN_THIRD_PENALTY = .12;
 const TRUE_BASS_ROOT_BONUS = .19;
 const BASS_OUTSIDE_PENALTY = .08;
 const KEY_SCALES = { major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10] };
-const CHORD_FAMILY = Object.freeze({
+export const CHORD_FAMILY = Object.freeze({
   major: 'major', minor: 'minor', 7: 'major', maj7: 'major', m7: 'minor', dim: 'dim', aug: 'major',
   sus2: 'neutral', sus4: 'neutral', 5: 'neutral',
 });

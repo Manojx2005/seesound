@@ -1,26 +1,15 @@
 import { memo, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
-import { PARAMETERS, parameterById } from '../../sound/registry.js';
 import { REFERENCES } from '../../sound/references.js';
 import { ROLES, createReview, recordVerdict } from '../../sound/review.js';
 import { t, useLang } from '../../ui/i18n/index.js';
 import { referenceLabel } from '../../ui/i18n/terms.js';
-import { ParamRow } from './ParamRow.jsx';
-import { NoteRoll } from './NoteRoll.jsx';
-import { ChordKeyStrip } from './ChordKeyStrip.jsx';
-import { EmotionPanel } from './EmotionPanel.jsx';
 import { downloadReview } from './download.js';
-import { CompactRow, TopReadings } from './OverviewRows.jsx';
-import { KEY_READINGS, OVERVIEW_ORDER, RANKED } from './overview.js';
+import { CloserLook } from './CloserLook.jsx';
+import { MomentReview } from './MomentReview.jsx';
 
-const GROUP_IDS = [
-  'level', 'rhythm', 'harmony', 'pitch', 'timbre', 'space', 'structure', 'style', 'notes', 'emotion', 'voice', 'context', 'instrument',
-];
-const groupRows = GROUP_IDS.map((id) => [id, PARAMETERS.filter((param) => param.section === id)]);
-const paramsBySection = new Map(groupRows);
 const referenceById = new Map(REFERENCES.map((clip) => [clip.id, clip]));
 const decorated = new WeakMap();
-const groupAnchor = (id) => 'lens-group-' + id;
 
 function decorateStore(store) {
   return {
@@ -32,67 +21,6 @@ function decorateStore(store) {
       return decorated.get(history);
     },
   };
-}
-
-function ParameterGroup({ id, params, ...rowProps }) {
-  const [open, setOpen] = useState(true);
-  return <details className="lens-group" id={groupAnchor(id)} data-section={id} open={open}
-    onToggle={(event) => setOpen(event.currentTarget.open)}>
-    <summary>{t('group.' + id)} <span className="lens-group-count">{params.length}</span></summary>
-    {open && id === 'harmony' && <ChordKeyStrip store={rowProps.store} frozen={rowProps.frozen} />}
-    {open && id === 'notes' && <NoteRoll store={rowProps.store} frozen={rowProps.frozen} />}
-    {open && id === 'emotion' && <EmotionPanel store={rowProps.store} frozen={rowProps.frozen} />}
-    {open && <ul>{params.map((param) => <ParamRow param={param} key={param.id} {...rowProps} />)}</ul>}
-  </details>;
-}
-
-/**
- * A group in the Overview: its live panel (chord strip, note roll, emotion plane), a few chosen readings and the
- * detectors most present right now, with a link to the group's full list.
- */
-function OverviewGroup({ id, params, store, frozen, onShowAll }) {
-  const keyParams = (KEY_READINGS[id] ?? []).map(parameterById).filter(Boolean);
-  const ranked = RANKED[id];
-  const rankedParams = ranked ? params.filter((param) => param.id.startsWith(ranked.prefix)) : [];
-  return <section className="lens-group lens-card" data-section={id} aria-labelledby={'lens-card-' + id}>
-    <header className="lens-card-head">
-      <h3 id={'lens-card-' + id}>{t('group.' + id)}</h3>
-      <button className="lens-more" type="button" onClick={onShowAll}
-        aria-label={t('overview.showAllLabel', { group: t('group.' + id), count: params.length })}>
-        {t('overview.showAll', { count: params.length })}
-      </button>
-    </header>
-    {id === 'harmony' && <ChordKeyStrip store={store} frozen={frozen} />}
-    {id === 'notes' && <NoteRoll store={store} frozen={frozen} />}
-    {id === 'emotion' && <EmotionPanel store={store} frozen={frozen} />}
-    {keyParams.length > 0 && <ul className="lens-compact-list">
-      {keyParams.map((param) => <CompactRow key={param.id} param={param} store={store} frozen={frozen} />)}
-    </ul>}
-    {ranked && <TopReadings params={rankedParams} slots={ranked.slots} store={store} frozen={frozen} />}
-  </section>;
-}
-
-/** Overview (a few readings per group) or All parameters (every row, with review tools). */
-function ViewSwitch({ view, onChange }) {
-  return <div className="lens-view-switch" role="group" aria-label={t('overview.view')}>
-    {['overview', 'all'].map((id) => <button key={id} type="button" aria-pressed={view === id}
-      onClick={() => onChange(id)}>{t('overview.' + id)}</button>)}
-  </div>;
-}
-
-/** Jump links to each parameter group; opens a collapsed group before scrolling to it. */
-function GroupJump() {
-  const jump = (event, id) => {
-    const group = document.getElementById(groupAnchor(id));
-    if (!group) return;
-    event.preventDefault();
-    group.open = true;
-    group.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    group.querySelector('summary')?.focus({ preventScroll: true });
-  };
-  return <nav className="lens-jump" aria-label={t('lens.jump')}>
-    {GROUP_IDS.map((id) => <a key={id} href={'#' + groupAnchor(id)} onClick={(event) => jump(event, id)}>{t('group.' + id)}</a>)}
-  </nav>;
 }
 
 function FreezeControls({ store, frozen, onFreeze }) {
@@ -137,15 +65,14 @@ function ReadingQuality({ store, frozen }) {
 /**
  * The parameter inspector. inline: rendered in the page (review lab, Sound details tab) instead of a drawer.
  * startReviewing: whether review controls are on at first (defaults to inline).
- * overview: open on the short Overview instead of every parameter (the Sound details tab does; the lab does not).
+ * overview: for listeners (the Understand tab): the few plain readings first and no review tools, which live in the lab.
  */
 export const SoundInspector = memo(function SoundInspector({
-  lens, stopLive, saveReview = downloadReview, inline = false, startReviewing = inline, overview = false,
+  lens, stopLive, saveReview = downloadReview, inline = false, startReviewing = inline, overview = false, startGroup = null, changes, music, instruments,
 }) {
   useLang();
   const [open, setOpen] = useState(false);
-  const [view, setView] = useState(overview && !startReviewing ? 'overview' : 'all');
-  const [jumpTo, setJumpTo] = useState(null);
+  const [isFull, setFull] = useState(!overview);
   const [reviewing, setReviewing] = useState(startReviewing);
   const [frozen, setFrozen] = useState(null);
   const [role, setRole] = useState('');
@@ -157,20 +84,6 @@ export const SoundInspector = memo(function SoundInspector({
   const store = useState(() => decorateStore(lens.store))[0];
 
   useEffect(() => { if (open) closeButton.current?.focus(); }, [open]);
-  useEffect(() => {
-    if (view !== 'all' || !jumpTo) return;
-    const group = document.getElementById(groupAnchor(jumpTo));
-    group?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
-    group?.querySelector('summary')?.focus({ preventScroll: true });
-    setJumpTo(null);
-  }, [view, jumpTo]);
-
-  const isAll = view === 'all';
-  const showView = (next, group = null) => {
-    setView(next);
-    setJumpTo(group);
-    if (next === 'overview') setReviewing(false); // review works row by row, so it belongs to the full list
-  };
   const toggleReview = () => setReviewing(!reviewing);
 
   const freeze = () => {
@@ -202,53 +115,50 @@ export const SoundInspector = memo(function SoundInspector({
     }
   };
 
+  const isReview = !overview && reviewing;
+  const markButton = inline && <button className="lens-button" type="button" aria-keyshortcuts="M"
+    onClick={() => { const history = store.snapshot(); if (history.length) setFrozen(history); }}>{t('lens.markMoment')}</button>;
+  const reviewActions = isReview && <>
+    <label>{t('lens.role')} <select className="select" value={role} onChange={(event) => setRole(event.target.value)}>
+      <option value="">{t('lens.chooseRole')}</option>
+      {Object.keys(ROLES).map((value) => <option key={value} value={value}>{t('role.' + value)}</option>)}
+    </select></label>
+    <button className="lens-button lens-export" type="button" disabled={!role || verdicts.length === 0}
+      onClick={() => saveReview(createReview(role, verdicts))}>{t('lens.export')}</button>
+    {markButton}
+  </>;
+  const reviewHint = <p className="lens-review-hint">{t('lens.guide')} {t('lens.hint')}</p>;
+
   const inspector = <section className={inline ? 'lens-drawer lens-inline' : 'lens-drawer'}
     id="sound-inspector" aria-label={t('lens.region')} onKeyDown={onKey}>
-      <div className="lens-toolbar" data-view={view}>
+      {isReview && inline && <MomentReview store={store} frozen={frozen} verdicts={verdicts} onRecord={record}>
+        <h2>{t('moment.done')}</h2>{reviewActions}{reviewHint}
+      </MomentReview>}
+      {(!overview || isFull || frozen || error) && <div className="lens-toolbar">
         <div className="lens-actions">
-          <h2>{t('lens.title')}</h2>
-          <ViewSwitch view={view} onChange={showView} />
+          {!overview && <h2>{t('lens.title')}</h2>}
+          {(isFull || frozen) && <FreezeControls store={store} frozen={frozen} onFreeze={freeze} />}
+          {!overview && <button className="lens-button" type="button" aria-pressed={reviewing} onClick={toggleReview}>{t('lens.review')}</button>}
           {!inline && <button className="lens-button" type="button" ref={closeButton} onClick={() => { setOpen(false); anchor.current.focus(); }}>{t('lens.close')}</button>}
         </div>
-        <div className="lens-actions">
-          <FreezeControls store={store} frozen={frozen} onFreeze={freeze} />
-          {isAll && <button className="lens-button" type="button" aria-pressed={reviewing} onClick={toggleReview}>{t('lens.review')}</button>}
-        </div>
-        {isAll && <div className="lens-actions">
-          <label>{t('lens.referenceClip')} <select value={reference} onChange={(event) => setReference(event.target.value)}>
+        {!overview && <div className="lens-actions">
+          <label>{t('lens.referenceClip')} <select className="select" value={reference} onChange={(event) => setReference(event.target.value)}>
             {REFERENCES.map((clip) => <option key={clip.id} value={clip.id}>{referenceLabel(clip)}</option>)}
           </select></label>
           <button className="lens-button" type="button" onClick={play}>{t('lens.playReference')}</button>
+          {!inline && reviewActions}
         </div>}
         {error && <p role="alert">{error}</p>}
-        {isAll && reviewing && <>
-          <div className="lens-actions">
-            {inline && <button className="lens-button" type="button" aria-keyshortcuts="M"
-              onClick={() => { const history = store.snapshot(); if (history.length) setFrozen(history); }}>{t('lens.markMoment')}</button>}
-            <label>{t('lens.role')} <select value={role} onChange={(event) => setRole(event.target.value)}>
-              <option value="">{t('lens.chooseRole')}</option>
-              {Object.keys(ROLES).map((value) => <option key={value} value={value}>{t('role.' + value)}</option>)}
-            </select></label>
-            <button className="lens-button lens-export" type="button" disabled={!role || verdicts.length === 0}
-              onClick={() => saveReview(createReview(role, verdicts))}>{t('lens.export')}</button>
-          </div>
-          <p className="lens-review-hint">{t('lens.guide')} {t('lens.hint')}</p>
-        </>}
-        {isAll && <GroupJump />}
-        <ReadingQuality store={store} frozen={frozen} />
-      </div>
-      {isAll ? <div className="lens-groups">
-        {groupRows.map(([id, params]) => <ParameterGroup key={id} id={id} params={params}
-          store={store} frozen={frozen} reviewing={reviewing} verdicts={verdicts} onRecord={record} />)}
-      </div> : <div className="lens-groups lens-overview">
-        {OVERVIEW_ORDER.map((id) => <OverviewGroup key={id} id={id} params={paramsBySection.get(id)}
-          store={store} frozen={frozen} onShowAll={() => showView('all', id)} />)}
+        {isReview && !inline && reviewHint}
+        {!overview && <ReadingQuality store={store} frozen={frozen} />}
       </div>}
+      <CloserLook store={store} frozen={frozen} startGroup={startGroup} changes={changes} music={music} instruments={instruments} isFull={isFull}
+        onToggleFull={() => setFull(!isFull)} review={{ reviewing: isReview, verdicts, onRecord: record }} />
     </section>;
 
   if (inline) return inspector;
   return <>
-    <button className="btn lens-launch" type="button" ref={anchor} aria-expanded={open} aria-controls="sound-inspector"
+    <button className="pill lens-launch" type="button" ref={anchor} aria-expanded={open} aria-controls="sound-inspector"
       onClick={() => setOpen(!open)}>{t('lens.title')}</button>
     {open && createPortal(inspector, document.body)}
   </>;

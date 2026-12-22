@@ -120,7 +120,7 @@ export function createHarmonyTracker({ sampleRate, config = TRACKER, measure = (
   const fresh = () => ({
     decimateSum: 0, decimateCount: 0, sinceHop: 0, frame: 0,
     previousLog: null, envelope: [], level: null,
-    keyChroma: new Float64Array(12), chord: null, analysis: createHarmonyAnalysis(sampleRate, { ...(learned !== undefined ? { learned } : {}), ...(mix ? { mix } : {}) }),
+    keyChroma: new Float64Array(12), chordKey: null, chord: null, analysis: createHarmonyAnalysis(sampleRate, { ...(learned !== undefined ? { learned } : {}), ...(mix ? { mix } : {}) }),
     key: null, beat: null, lastEmitted: null, strengthQueue: [], energy: [], hopEnergy: 0,
   });
   s = fresh();
@@ -188,7 +188,8 @@ export function createHarmonyTracker({ sampleRate, config = TRACKER, measure = (
     measureAnnouncedBeat(events);
     if (s.frame % config.tempoEveryHops === 0) {
       updateTempo();
-      s.key = estimateKey(normalizeChroma(s.keyChroma));
+      const chromaKey = estimateKey(normalizeChroma(s.keyChroma)); // also null once the sound has faded out
+      s.key = chromaKey && (s.chordKey ?? chromaKey);
       const chord = s.chord;
       const meter = s.beat ? estimateMeter(s.envelope, s.energy.slice(-s.envelope.length), s.beat) : null;
       events.push({ type: 'tick', time: s.frame / frameRate, bpm: s.beat?.bpm ?? null, chord, key: s.key, pulse: s.beat, meter });
@@ -206,6 +207,7 @@ export function createHarmonyTracker({ sampleRate, config = TRACKER, measure = (
   function push(chunk) {
     const events = [];
     for (const frame of s.analysis.push(chunk)) {
+      s.chordKey = frame.chordKey;
       s.chord = trackerChord(frame.chord, { prevChord: s.chord, key: s.key });
       events.push({ type: 'chord', time: frame.time, chord: s.chord, candidates: frame.candidates ?? null, key: s.key });
     }

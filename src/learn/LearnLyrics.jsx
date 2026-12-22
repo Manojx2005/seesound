@@ -3,7 +3,10 @@ import { shortName } from '../harmony/theory.js';
 import { parseSongFileName } from '../library/landmark.js';
 import { lineIndexAt } from '../song/lyrics.js';
 import { learnLyrics } from '../song/lyrica.js';
+import { Icon } from '../ui/icons.jsx';
 import { t } from '../ui/i18n/index.js';
+
+const MAX_NAME = 120;
 
 function Vocal({ line, time }) {
   const word = line.words?.find(w => w.time <= time && time < w.end);
@@ -27,11 +30,32 @@ function Phrase({ lines, index, time, segments }) {
   );
 }
 
+/** Asks for the artist and title when they are not known, so nothing is sent before the learner says so. */
+function LyricsSearch({ title: knownTitle, onSearch }) {
+  const [artist, setArtist] = useState('');
+  const [title, setTitle] = useState(knownTitle ?? '');
+  const isComplete = Boolean(artist.trim() && title.trim());
+  const search = (event) => {
+    event.preventDefault();
+    if (isComplete) onSearch({ artist: artist.trim(), title: title.trim() });
+  };
+  return (
+    <details className="fold lyrics-search">
+      <summary>{t('learn.searchLyrics')}<small>{t('learn.findLyricsNote')}</small></summary>
+      <form onSubmit={search}>
+        <label>{t('learn.artist')}<input className="field" type="text" maxLength={MAX_NAME} value={artist} onChange={(event) => setArtist(event.target.value)} /></label>
+        <label>{t('learn.songTitle')}<input className="field" type="text" maxLength={MAX_NAME} value={title} onChange={(event) => setTitle(event.target.value)} /></label>
+        <button type="submit" className="pill is-quiet" disabled={!isComplete}>{t('learn.search')}</button>
+      </form>
+    </details>
+  );
+}
+
 export function LearnLyrics({ song, fileName, fallback, time, segments = [] }) {
-  const [approved, setApproved] = useState(null);
+  const [approved, setApproved] = useState(null); // { fileName, artist, title } the learner agreed to send
   const [answer, setAnswer] = useState(null);
   const file = fileName && parseSongFileName(fileName);
-  const target = song?.artist ? song : approved === fileName ? file : null;
+  const target = song?.artist ? song : approved && approved.fileName === fileName ? approved : null;
   const artist = target?.artist;
   const title = target?.title;
   const direct = !song?.artist;
@@ -46,17 +70,24 @@ export function LearnLyrics({ song, fileName, fallback, time, segments = [] }) {
   }, [key, artist, title, direct]);
 
   if (!artist && file?.artist) return (
-    <button type="button" className="btn ghost small find-lyrics" onClick={() => setApproved(fileName)}>
-      {t('learn.findLyrics', { artist: file.artist, title: file.title })}
+    <button type="button" className="row" onClick={() => setApproved({ ...file, fileName })}>
+      <span>{t('learn.findLyrics', { artist: file.artist, title: file.title })}<small>{t('learn.findLyricsNote')}</small></span><Icon name="chevron" />
     </button>
   );
   const result = answer?.key === key ? answer.lyrics : null;
   const lyrics = result?.synced.length || result?.instrumental ? result : fallback ?? result;
-  if (!lyrics) return artist ? <p className="lyrics-note">{t(answer?.key === key ? 'learn.noLyrics' : 'learn.loadingLyrics')}</p> : null;
+  if (!lyrics && !artist) return <LyricsSearch key={fileName ?? ''} title={file?.title} onSearch={(names) => setApproved({ ...names, fileName })} />;
+  if (!lyrics) {
+    const isMissing = answer?.key === key;
+    return <>
+      <p className="lyrics-note">{t(isMissing ? 'learn.noLyrics' : 'learn.loadingLyrics')}</p>
+      {isMissing && !song?.artist && <button type="button" className="text-button" onClick={() => setApproved(null)}>{t('learn.searchAgain')}</button>}
+    </>;
+  }
   if (lyrics.instrumental) return <p className="lyrics-note">{t('lyrics.instrumental')}</p>;
   const lines = lyrics.synced;
   if (!lines.length || time == null) return (
-    <details className="learn-lyrics">
+    <details className="fold learn-lyrics">
       <summary>{t(lines.length ? 'lyrics.noPosition' : 'lyrics.untimed')}</summary>
       <div className="plain-lyrics">{(lines.length ? lines : lyrics.plain).map((l, i) => <div key={i}>{l.text}</div>)}</div>
     </details>

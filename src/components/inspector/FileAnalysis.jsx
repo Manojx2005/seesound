@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { spellNote } from '../../sound/notes/spelling.js';
+import { Icon } from '../../ui/icons.jsx';
+import { Range } from '../../ui/Range.jsx';
 import { t } from '../../ui/i18n/index.js';
 import { NoteRoll } from './NoteRoll.jsx';
 
@@ -38,7 +40,7 @@ function FileNotes({ result, player = null }) {
     <p>{t('fileAnalysis.pianoSummary', { notes: notes.length, pedal: result.pedal.length })}</p>
     <div className="lens-actions">
       <label className="file-analysis-cursor">{t('fileAnalysis.position', { seconds: seconds.toFixed(1) })}
-        <input type="range" min="0" max={result.seconds} step="any" value={seconds}
+        <Range max={result.seconds} step="any" value={seconds}
           onChange={(event) => setCursor(event.target.valueAsNumber)} />
       </label>
       {player && cursor !== null && (
@@ -63,16 +65,19 @@ function statusText({ busy, error }) {
   return error ? t('fileAnalysis.' + error) : '';
 }
 
-export function FileAnalysis({ analysis, player = null }) {
+const TOOLS = ['piano', 'beats'];
+
+/** Two jobs that need the whole file, and their results. hasFile: whether a file is open to work on. */
+export function FileAnalysis({ analysis, player = null, hasFile = true }) {
   if (!analysis.enabled) return null;
   const { piano, beats } = analysis.results;
-  return <section className="panel file-analysis" aria-label={t('fileAnalysis.title')}>
-    <h2>{t('fileAnalysis.title')}</h2>
-    <div className="lens-actions">
-      <button className="lens-button" type="button" disabled={analysis.busy}
-        onClick={() => analysis.analyze('piano')}>{t('fileAnalysis.piano')}</button>
-      <button className="lens-button" type="button" disabled={analysis.busy}
-        onClick={() => analysis.analyze('beats')}>{t('fileAnalysis.beats')}</button>
+  return <section className="file-analysis" aria-labelledby="file-analysis-title">
+    <header className="section-head"><h2 id="file-analysis-title">{t('fileAnalysis.title')}</h2>{!hasFile && <p>{t('fileAnalysis.needsFile')}</p>}</header>
+    <div className="file-tools">
+      {TOOLS.map((tool) => <button key={tool} className="row" type="button" disabled={analysis.busy || !hasFile} aria-label={t('fileAnalysis.' + tool)}
+        onClick={() => analysis.analyze(tool)}>
+        <span>{t('fileAnalysis.' + tool)}<small>{t(`fileAnalysis.${tool}Note`)}</small></span><Icon name="chevron" />
+      </button>)}
     </div>
     {/* One reserved line for progress and errors, so starting or finishing an analysis never moves the results. */}
     <p className="file-analysis-status" role="status" data-error={Boolean(analysis.error) && !analysis.busy}>
