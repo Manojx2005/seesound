@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useWakeLock } from './ar/useWakeLock.js';
 import { ColoursSheet } from './components/ColoursSheet.jsx';
 import { Controls, DockStatus, LoadProgress } from './components/Controls.jsx';
 import { BeatPulse, useBeatFlashSetting } from './components/Harmony.jsx';
@@ -28,6 +29,7 @@ import { predictNext } from './learn/predict.js';
 import { useChordChart } from './learn/useChordChart.js';
 import { LiveStage } from './visual/LiveStage.jsx';
 import { PageRibbons } from './visual/PageRibbons.jsx';
+import { createMelodyStore } from './visual/melodyStore.js';
 
 const LIVE = new Set(['listening', 'silent']);
 const AR_HREF = import.meta.env.BASE_URL + 'ar.html';
@@ -47,12 +49,19 @@ export default function App() {
   useLang();
   const [tab, setTab] = useHashTab(TABS);
   const lens = useSoundLens();
-  const listener = useGenreListener(lens.onChunk);
+  const [melodyStore] = useState(createMelodyStore);
+  const { onChunk: showToLens } = lens;
+  const onChunk = useCallback((chunk, meta) => {
+    melodyStore.push(chunk, meta); // first: the lens takes the samples with it to its worker
+    showToLens(chunk, meta);
+  }, [melodyStore, showToLens]);
+  const listener = useGenreListener(onChunk);
   const {
     model, deepStatus, styleStatus, session, harmony, levelStore, player, inputs, inputId, chooseInput, startMicrophone, startFile, stop,
   } = listener;
   const isActive = ['starting', 'listening', 'silent'].includes(session.status);
   const isListening = LIVE.has(session.status);
+  useWakeLock(isListening); // a phone left on a table keeps showing the music
   const library = useLibrary();
   const [isFlashOn, setFlash] = useBeatFlashSetting();
   const fileAnalysis = useFileAnalysis(listener.currentFile);
@@ -88,7 +97,6 @@ export default function App() {
     };
   }, [player, lens.finishLive, lens.replayLive]);
 
-  const isReady = model.status !== 'error';
   const isStarting = tab === 'listen' && session.status === 'idle';
   const listenMic = () => { closeSaved(); lens.stopReference(); startMicrophone(); };
   const openFile = (file) => { closeSaved(); lens.stopReference(); startFile(file); };
@@ -108,7 +116,7 @@ export default function App() {
 
   return (
     <div className="app" data-show-mode>
-      <PageRibbons harmony={harmony} levelStore={levelStore} isListening={isListening} view={isStarting ? 'start' : tab} />
+      <PageRibbons harmony={harmony} levelStore={levelStore} melodyStore={melodyStore} isListening={isListening} view={isStarting ? 'start' : tab} />
       {isListening && isFlashOn && <BeatPulse beat={fileBeats?.length ? fileBeat : harmony.beats.at(-1) ?? null} />}
 
       <AppHeader arHref={AR_HREF} gameHref={GAME_HREF} onColours={() => setSheet({ id: 'colours' })} onSettings={() => setSheet({ id: 'settings' })}>
@@ -117,7 +125,7 @@ export default function App() {
 
       {isStarting && (
         <main id="view-listen" role="tabpanel" aria-labelledby="tab-listen">
-          <StartScreen model={model} session={session} isReady={isReady} arHref={AR_HREF} gameHref={GAME_HREF} onMicrophone={listenMic} onFile={openFile} />
+          <StartScreen model={model} session={session} isReady arHref={AR_HREF} gameHref={GAME_HREF} onMicrophone={listenMic} onFile={openFile} />
         </main>
       )}
 
@@ -152,7 +160,7 @@ export default function App() {
 
       {isSavedShown && <SavedSongBar song={saved.song} player={saved.player} onClose={closeSaved} />}
       {!isStarting && !isSavedShown && (
-        <Controls isReady={isReady} isActive={isActive} player={player} onMute={listener.setMuted} onMicrophone={listenMic} onFile={openFile} onStop={stop}>
+        <Controls isReady isActive={isActive} player={player} onMute={listener.setMuted} onMicrophone={listenMic} onFile={openFile} onStop={stop}>
           <DockStatus model={model} session={session} levelStore={levelStore} gainDb={display?.gainDb ?? 0}
             isBoosted={display?.isBoosted ?? false} music={display?.music} isPlaying={Boolean(player)} />
           <LoadProgress model={model} />

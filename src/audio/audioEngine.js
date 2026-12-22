@@ -50,18 +50,29 @@ export async function createAudioEngine({ onChunk, context }) {
 
   let teardown = () => {};
   let speaker = null; // what is heard of a file, apart from what is analysed
+  let turn = 0; // goes up whenever the source changes, so a source that opens late knows it is no longer wanted
 
   function stop() {
+    turn += 1;
     teardown();
     teardown = () => {};
     audible = false;
   }
 
-  /** Returns the label of the input actually opened. */
+  /** Throws once another source, or stop(), has taken over from the one that was opening. */
+  function assertCurrent(mine) {
+    if (mine !== turn) throw new DOMException('Another source was chosen', 'AbortError');
+  }
+
+  /** Returns the label of the input actually opened. Stopped while the permission question is open: the microphone is let go. */
   async function useMicrophone(deviceId = null) {
     stop();
+    const mine = turn;
     await ctx.resume();
+    assertCurrent(mine);
     const stream = await navigator.mediaDevices.getUserMedia(micConstraints(deviceId));
+    if (mine !== turn) stream.getTracks().forEach((track) => track.stop());
+    assertCurrent(mine);
     const source = ctx.createMediaStreamSource(stream);
     source.connect(capture);
     source.connect(heard);
@@ -75,7 +86,9 @@ export async function createAudioEngine({ onChunk, context }) {
   /** Returns a new <audio> element (a media element can only be wired up once). */
   async function useFile(file) {
     stop();
+    const mine = turn;
     await ctx.resume();
+    assertCurrent(mine);
     const url = URL.createObjectURL(file);
     const element = new Audio(url);
     const source = ctx.createMediaElementSource(element);

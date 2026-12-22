@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Controls, DockStatus, ListenButton } from '../components/Controls.jsx';
+import { Controls, DockStatus } from '../components/Controls.jsx';
 import { SoundInspector } from '../components/inspector/SoundInspector.jsx';
 import { downloadReview } from '../components/inspector/download.js';
 import { useGenreListener } from '../hooks/useGenreListener.js';
@@ -42,7 +42,6 @@ export default function SoundLab() {
 
   useEffect(() => { document.title = t('lab.pageTitle'); });
 
-  const isReady = listener.model.status !== 'error';
   const isActive = ACTIVE.has(session.status);
   const listenMic = () => { lens.stopReference(); listener.startMicrophone(); };
 
@@ -56,11 +55,10 @@ export default function SoundLab() {
         <h1>{t('lab.title')}</h1>
         <p>{t('lab.lede')}</p>
       </section>
-      <Controls isReady={isReady} isActive={isActive} player={player} onMute={listener.setMuted} inputs={listener.inputs}
-        inputId={listener.inputId} onChooseInput={listener.chooseInput} onMicrophone={listenMic}
+      <Controls isReady isActive={isActive} player={player} onMute={listener.setMuted} onMicrophone={listenMic}
         onFile={(file) => { lens.stopReference(); listener.startFile(file); }} onStop={listener.stop}>
         <DockStatus model={listener.model} session={session} levelStore={listener.levelStore} gainDb={listener.display?.gainDb ?? 0}
-          isBoosted={listener.display?.isBoosted ?? false} music={listener.display?.music} />
+          isBoosted={listener.display?.isBoosted ?? false} music={listener.display?.music} isPlaying={Boolean(player)} />
       </Controls>
       <div className="page-section">
         <SoundInspector inline lens={lens} stopLive={listener.stop} saveReview={exportReview} />
@@ -74,6 +72,5 @@ export default function SoundLab() {
         <ReviewArchive reviews={reviews} onImport={importReviews} />
       </div>
     </main>
-    <ListenButton isRound isReady={isReady} isActive={isActive} onMicrophone={listenMic} onStop={listener.stop} />
   </div>;
 }

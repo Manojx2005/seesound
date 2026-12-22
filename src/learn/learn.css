@@ -1,11 +1,12 @@
 /* Play: the chord now and how to hold it, the one to get ready for, a lane of colour, one row of tools.
    Every row has a fixed height, so chords changing never move the page. */
 .learn-view { justify-content: space-between; gap: clamp(12px, 2.4svh, 22px); }
-.learn-stage { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 32px; padding: 0 var(--gutter); }
-.chord-card { --shape: clamp(170px, 32svh, 300px); display: flex; align-items: center; gap: clamp(24px, 3.6vw, 52px); }
-.chord-card .big-chord { --chord-size: clamp(90px, min(16vw, 28svh), 260px); overflow: visible; }
+.learn-stage { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 32px; padding: 0 var(--gutter); container-type: inline-size; }
+/* Sized from the room there is: on a tablet, or beside the lyrics, the longest chord name still ends before the next one. */
+.chord-card { --shape: clamp(150px, min(32svh, 26cqi), 300px); display: flex; align-items: center; gap: clamp(24px, 3.6vw, 52px); }
+.chord-card .big-chord { --chord-size: clamp(76px, min(16vw, 28svh, (100cqi - 574px) / 2.7), 260px); overflow: visible; }
 .chord-card-hint { height: 24px; margin: 6px 0 0; color: var(--soft); white-space: nowrap; }
-.chord-card.is-next { --shape: clamp(100px, 16svh, 150px); flex: none; flex-direction: column; gap: 10px; width: 190px; text-align: center; }
+.chord-card.is-next { --shape: clamp(100px, 16svh, 150px); flex: none; flex-direction: column; gap: 10px; width: clamp(140px, 18cqi, 190px); text-align: center; }
 .chord-card.is-next .chord-card-text { width: 100%; }
 .app .chord-card-title { font: 600 16px/1.3 var(--font-sans); letter-spacing: 0; }
 .chord-card.is-next .big-chord { --chord-size: clamp(38px, 6svh, 52px); justify-content: center; }

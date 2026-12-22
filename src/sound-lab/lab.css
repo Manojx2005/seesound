@@ -1,4 +1,6 @@
 /* The review lab: the app's look, with the recorder and the archive below the review itself. */
+/* The end of the page can be scrolled clear of the dock. */
+.app > main { padding-bottom: calc(var(--dock-space) + 12px); }
 .lab-hero { display: grid; align-content: end; gap: 6px; min-height: 120px; padding: 18px var(--page) 18px; }
 .lab-hero h1 { margin: 0; font-size: clamp(26px, 2.7vw, 42px); line-height: 1.12; }
 .lab-hero p { max-width: 38em; margin: 0; color: var(--lede); font-size: 16px; }

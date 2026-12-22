@@ -1,4 +1,5 @@
 /* Voice glider: a bright sky, one number, one line of help. */
+html { -webkit-tap-highlight-color: transparent; }
 .glider-body { margin: 0; overflow: hidden; overscroll-behavior: none; background: #bfeaff; }
 .glider {
   --ink: #14203a;
@@ -18,7 +19,7 @@
 .glider-card button { min-width: 200px; height: 64px; margin-top: 14px; padding: 0 36px; border: 0; border-radius: 32px; background: var(--ink); color: #fff; font: 700 20px/1 var(--font-sans); cursor: pointer; }
 .glider-card button:disabled { opacity: 0.6; cursor: progress; }
 .glider-card button:active { transform: scale(0.97); }
-.glider :is(button, a):focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.glider :is(button, a):focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 .glider-final { font: 700 clamp(88px, 26vmin, 150px)/1 Unbounded, var(--font-sans); }
 .glider-error { max-width: 420px; padding: 10px 18px; border-radius: 18px; background: #fff; color: #a3123a; font-size: 16px; }
 @media (prefers-reduced-motion: no-preference) {

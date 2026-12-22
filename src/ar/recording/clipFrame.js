@@ -47,7 +47,7 @@ function drawRoom(ctx, view, root) {
   });
 }
 
-/** The stage light, read from the page: it moves by CSS transitions, so only the page knows where it is now. */
+/** The stage light, read from the page: it glides and fades there, so only the page knows where it is now. */
 function drawBeams(ctx, view, root) {
   const light = root?.querySelector('.ar-light');
   if (!light) return;
@@ -72,6 +72,27 @@ function drawBeams(ctx, view, root) {
   });
 }
 
+const FRAME_PX = 3; // the white edge of the camera's small window (.is-world .ar-video)
+
+/** World fills the view, and the camera is a small window on it: drawn where the page shows it now. */
+function drawWindow(ctx, view, video, isMirrored) {
+  const box = video.getBoundingClientRect();
+  const radius = Math.min(box.width, box.height) * 0.17;
+  const round = (grow) => {
+    ctx.beginPath();
+    ctx.roundRect(box.left - grow, box.top - grow, box.width + 2 * grow, box.height + 2 * grow, radius + grow);
+  };
+  ctx.save();
+  ctx.fillStyle = '#ffffff';
+  round(FRAME_PX);
+  ctx.fill();
+  round(0);
+  ctx.clip();
+  ctx.translate(box.left, box.top);
+  drawCamera(ctx, { width: box.width, height: box.height }, video, isMirrored);
+  ctx.restore();
+}
+
 function drawChord(ctx, chord, color) {
   ctx.save();
   ctx.font = "800 38px Unbounded, 'Zen Kaku Gothic New', sans-serif";
@@ -89,10 +110,10 @@ function drawChord(ctx, chord, color) {
 /**
  * @param {CanvasRenderingContext2D} ctx the recording's canvas
  * @param {{ view: { width: number, height: number }, video: HTMLVideoElement|null, isMirrored: boolean,
- *   light: HTMLCanvasElement|null, root: Element|null, chord: object|null, color: string|null }} scene
- *   light: the latest frame of the ribbons, or null while none show
+ *   isWindow?: boolean, light: HTMLCanvasElement|null, root: Element|null, chord: object|null, color: string|null }} scene
+ *   isWindow: the camera is a small window over the light; light: the latest frame of the effect, or null while none shows
  */
-export function drawClipFrame(ctx, { view, video, isMirrored, light, root, chord, color }) {
+export function drawClipFrame(ctx, { view, video, isMirrored, light, root, chord, color, isWindow = false }) {
   const { width, height } = ctx.canvas;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = ROOM;
@@ -100,9 +121,11 @@ export function drawClipFrame(ctx, { view, video, isMirrored, light, root, chord
   // When the phone is turned while recording, the video keeps its shape and the new view fills it.
   const scale = Math.max(width / view.width, height / view.height);
   ctx.setTransform(scale, 0, 0, scale, (width - view.width * scale) / 2, (height - view.height * scale) / 2);
-  if (video?.videoWidth > 0) drawCamera(ctx, view, video, isMirrored);
-  else drawRoom(ctx, view, root);
+  const hasVideo = video?.videoWidth > 0;
+  if (hasVideo && !isWindow) drawCamera(ctx, view, video, isMirrored);
+  else if (!hasVideo) drawRoom(ctx, view, root);
   if (light) ctx.drawImage(light, 0, 0, view.width, view.height);
+  if (hasVideo && isWindow) drawWindow(ctx, view, video, isMirrored);
   drawBeams(ctx, view, root);
   if (chord) drawChord(ctx, chord, color);
 }

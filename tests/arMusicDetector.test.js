@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MUSIC_GATE, createMusicDetector, nextVerdict, windowShares } from '../src/ar/musicDetector.js';
+import { MACHINE, MUSIC_GATE, createMusicDetector, isMachine, nextVerdict, windowShares } from '../src/ar/musicDetector.js';
 
 const C = { root: 0, quality: 'major', isClear: true };
 const G = { root: 7, quality: 'major', isClear: true };
@@ -43,6 +43,53 @@ describe('music detector', () => {
     const speech = createMusicDetector();
     const pitches = [0, 4, 7, 2, 9, 5, 11, 3, 8, 1];
     expect(feed(speech, 6, (i) => (i % 2 ? { root: pitches[i % 10], quality: 'major', isClear: true } : null)).some(Boolean)).toBe(false);
+  });
+
+  describe('steady machines', () => {
+    const FS = { root: 6, quality: 'major', isClear: true };
+    /** Like feed, with the loudness of each tenth of a second (0 = -20 dB) and the tempo. */
+    const listen = (detector, seconds, pick, { start = 0, db = () => 0, bpm = null } = {}) => {
+      const verdicts = [];
+      for (let i = 0; i < seconds * 10; i += 1) {
+        detector.hear(new Float32Array(64).fill(10 ** ((db(i) - 20) / 20)));
+        if (i % 5 === 0) detector.push({ type: 'tick', time: start + i / 10, bpm });
+        verdicts.push(detector.push({ type: 'chord', time: start + i / 10, chord: pick(i) }));
+      }
+      return verdicts;
+    };
+
+    it('stays dark for a hum on one chord, or flipping between two neighbours', () => {
+      expect(listen(createMusicDetector(), 20, () => C).some(Boolean)).toBe(false);
+      expect(listen(createMusicDetector(), 20, (i) => (i % 7 < 3 ? FS : G)).some(Boolean)).toBe(false);
+    });
+
+    it('keeps a one-chord song: its loudness moves, or it has a pulse', () => {
+      expect(listen(createMusicDetector(), 20, () => C, { db: (i) => (i % 10) / 2 }).at(-1)).toBe(true);
+      expect(listen(createMusicDetector(), 20, () => C, { bpm: 90 }).at(-1)).toBe(true);
+    });
+
+    it('lets music start over a hum, and puts out a machine switched on in silence', () => {
+      const detector = createMusicDetector();
+      listen(detector, 10, () => C);
+      expect(listen(detector, 5, (i) => (i < 25 ? FS : C), { start: 10, bpm: 90 }).at(-1)).toBe(true);
+      const late = createMusicDetector();
+      listen(late, 5, () => null, { db: () => -60 });
+      expect(listen(late, 12, () => C, { start: 5 }).at(-1)).toBe(false);
+    });
+
+    it('does not cut music off in one still moment', () => {
+      const detector = createMusicDetector();
+      listen(detector, 4, () => C, { db: (i) => (i % 10) / 2 });
+      expect(listen(detector, 3, () => C, { start: 4 }).every(Boolean)).toBe(true);
+    });
+
+    it('never guesses without the loudness', () => {
+      expect(isMachine([])).toBe(false);
+      expect(isMachine([{ root: 0, level: null, hasTempo: false }])).toBe(false);
+      expect(isMachine([{ root: 0, level: -20, hasTempo: false }])).toBe(true);
+      expect(isMachine([{ root: 0, level: -20, hasTempo: true }])).toBe(false);
+      expect(MACHINE.windowSeconds).toBeGreaterThan(MUSIC_GATE.windowSeconds);
+    });
   });
 
   it('ignores other events and resets', () => {

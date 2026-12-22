@@ -9,6 +9,9 @@ export const MAX_PLAYERS = 8;
 /** Frames sent to the detector are scaled down to this long side: enough to find people on a stage. */
 export const DETECT_SIDE = 640;
 export const DETECT_EVERY_MS = 1500;
+/** Phones and computers that detect this fast (on the GPU) look more often, so newcomers are lit sooner. */
+export const FAST_MS = 200;
+export const DETECT_FAST_MS = 600;
 /** A detection slower than this counts as slow; after SLOW_LIMIT of them the phone falls back to the crowd line. */
 export const SLOW_MS = 3000;
 export const SLOW_LIMIT = 2;
@@ -102,5 +105,8 @@ export function stageBottom(boxes, video, view, crowdLine = DEFAULT_CROWD_LINE) 
   return Math.min(1, Math.max(0, videoYToView(lowest, video, view)));
 }
 
-/** The next wait before detecting again: twice as long after a slow detection, never under DETECT_EVERY_MS. */
-export const nextDetectDelay = (ms) => Math.max(DETECT_EVERY_MS, ms > SLOW_MS ? ms * 2 : DETECT_EVERY_MS);
+/** The next wait before detecting again: shorter after a fast detection, twice the detection's time after a slow one. */
+export function nextDetectDelay(ms) {
+  if (ms <= FAST_MS) return DETECT_FAST_MS;
+  return ms > SLOW_MS ? ms * 2 : DETECT_EVERY_MS;
+}

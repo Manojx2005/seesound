@@ -8,7 +8,7 @@ import { SongPicker } from './SongPicker.jsx';
  * song from this device, listen to this computer's own sound, or the demo. Effects start by themselves once music is
  * heard. phone: on a computer, the QR code panel for opening it on a phone.
  */
-export function StartScreen({ errorKey, audioError, onStart, onDemo, onSong = null, onComputer = null, onDevice = null, phone = null }) {
+export function StartScreen({ errorKey, audioError, onStart, onDemo, onSong = null, onComputer = null, onDevice = null, onGarden = null, phone = null }) {
   return (
     <section className={`ar-intro${phone ? ' has-phone' : ''}`}>
       <RibbonBackdrop />
@@ -23,6 +23,7 @@ export function StartScreen({ errorKey, audioError, onStart, onDemo, onSong = nu
           {onSong && <SongPicker label={t('ar.song.play')} onSong={onSong} />}
           {onComputer && <button type="button" className="ar-secondary" onClick={onComputer}>{t('ar.computer.listen')}</button>}
           {onDemo && <button type="button" className="ar-secondary" onClick={onDemo}>{t('ar.demo')}</button>}
+          {onGarden && <button type="button" className="ar-secondary" onClick={onGarden}>{t('garden.title')}</button>}
         </div>
         <details className="ar-help">
           <summary>{t('ar.sourcesHelp')}</summary>

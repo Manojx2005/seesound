@@ -40,12 +40,15 @@ function joinChords(stripe) {
   }, []);
 }
 
-/** @param song one entry of useLibrary().songs, with at least one chord */
-export function posterSong(song) {
+/**
+ * @param song one entry of useLibrary().songs, with at least one chord
+ * @param version another version of its posters. The composition comes from the id alone: chords and names may still change.
+ */
+export function posterSong(song, version = 0) {
   const chords = joinChords(song.stripe);
   const key = parseKeyLabel(song.keyLabel ?? '');
   const isMinor = key ? key.mode === 'minor' : chords[0].quality === 'minor';
-  return { title: song.title, artist: song.artist || '', chords, isMinor, tonic: key?.tonic ?? chords[0].root, loud: loudAt(song.loudness) };
+  return { id: song.id ?? song.title ?? '', version, title: song.title, artist: song.artist || '', chords, isMinor, tonic: key?.tonic ?? chords[0].root, loud: loudAt(song.loudness) };
 }
 
 /** Up to `count` chords spread over the whole song, never the same one twice in a row. */

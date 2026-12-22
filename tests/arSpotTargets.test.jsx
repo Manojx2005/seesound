@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { spotTargets } from '../src/ar/playerMask.js';
+import { DETECT_FAST_MS, spotTargets } from '../src/ar/playerMask.js';
 import { StageLight } from '../src/ar/StageLight.jsx';
-import { aimBeams, beamOnto, createSpotTracker, singerTarget, targetsInView } from '../src/ar/spotTargets.js';
+import { SPOT_HOLD_MS, aimBeams, beamOnto, createSpotTracker, singerTarget, targetsInView } from '../src/ar/spotTargets.js';
 import { SOUND_SOURCE_NAMES, classOf, isSoundSource } from '../src/vision/classes.js';
 import { runPipeline } from '../src/vision/pipeline.js';
 import { beamsFor } from '../src/visual/stageLight.js';
@@ -88,7 +88,8 @@ describe('aiming the stage light', () => {
     expect(moved[0]).toMatchObject({ id: initial.id, h: 72, w: 22 });
     expect(track([body], [], 250)[0].x).toBe(moved[0].x);
     expect(track([], [], 400)[0]).toMatchObject({ held: true, id: initial.id });
-    expect(track([], [], 700)).toEqual([]);
+    expect(track([], [], 250 + DETECT_FAST_MS)[0]).toMatchObject({ held: true, id: initial.id }); // one missed look
+    expect(track([], [], 251 + SPOT_HOLD_MS)).toEqual([]);
   });
 
   it('preserves individual lamps across reordered detections and short gaps', () => {
@@ -134,7 +135,7 @@ describe('aiming the stage light', () => {
     const head = { x: 54, y: 46, w: 8, h: 9, faceId: 3 };
     const low = { ...head, x: 30, y: 71, faceId: 4 };
     expect(track([stage, crowd], [head, low], 0, [crowd], 0.7)).toHaveLength(1);
-    expect(track([], [head, low], 600, [crowd], 0.7)).toHaveLength(0);
+    expect(track([], [head, low], SPOT_HOLD_MS + 1, [crowd], 0.7)).toHaveLength(0);
   });
 
   it('sends the melody beam to the singer, else the right-most target', () => {

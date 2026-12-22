@@ -1,16 +1,17 @@
 import { LangSwitch } from '../components/nav/AppHeader.jsx';
 import { t } from '../ui/i18n/index.js';
-import { TARGETS } from './screenFx.js';
+import { RIBBONS, TARGETS } from './screenFx.js';
 import { SongPicker } from './SongPicker.jsx';
 
 /**
  * Everything that isn't the camera, one tap away: what to listen to (microphone, a song, this computer's sound), where
  * the music comes from, effects on or off, beat flash, the
- * staff and chord cards, the audience line, the camera, the colour chart and the language.
+ * staff and chord cards, the garden, the audience line, the camera, the colour chart and the language.
  */
 export function ArSettings({
   trackFaces, onFaces, target, isEffectOn, isFlashOn, showScore, wakeLockError, isFlipDisabled, canFullscreen = true,
   source = 'microphone', canComputer = false, onMicrophone, onSong, onComputer,
+  ribbon = null, onRibbon, onGarden,
   onTarget, onEffectOn, onFlash, onScore, onAdjustLine, onFlip, onChart, onClose,
 }) {
   return (
@@ -29,16 +30,25 @@ export function ArSettings({
         </div>
       </div>
 
-      <div className="ar-settings-row">
+      {ribbon && <div className="ar-settings-row">
+        <span className="ar-settings-label">{t('ar.fx.ribbonStyle')}</span>
+        <div className="ar-segment is-tight" role="group" aria-label={t('ar.fx.ribbonStyle')}>
+          {RIBBONS.map((id) => (
+            <button key={id} type="button" aria-pressed={ribbon === id} onClick={() => onRibbon(id)}>{t(`ar.fx.${id}`)}</button>
+          ))}
+        </div>
+      </div>}
+
+      {ribbon && <div className="ar-settings-row">
         <span className="ar-settings-label">{t('ar.fx.target')}</span>
         <div className="ar-segment" role="group" aria-label={t('ar.fx.target')}>
           {TARGETS.map((id) => (
             <button key={id} type="button" aria-pressed={target === id} onClick={() => onTarget(id)}>{t(`ar.fx.${id}`)}</button>
           ))}
         </div>
-      </div>
+      </div>}
 
-      {target === 'band' && (
+      {ribbon && target === 'band' && (
         <label className="ar-settings-row ar-switch">
           <span className="ar-settings-label">{t('ar.faces')}</span>
           <input type="checkbox" checked={trackFaces} onChange={(event) => onFaces(event.target.checked)} />
@@ -58,8 +68,9 @@ export function ArSettings({
       </label>
 
       <div className="ar-settings-actions">
-        {target === 'band' && <button type="button" className="ar-pill" onClick={onAdjustLine}>{t('ar.fx.adjustLine')}</button>}
+        {ribbon && target === 'band' && <button type="button" className="ar-pill" onClick={onAdjustLine}>{t('ar.fx.adjustLine')}</button>}
         <button type="button" className="ar-pill" onClick={onFlip} disabled={isFlipDisabled}>{t('ar.flip')}</button>
+        {onGarden && <button type="button" className="ar-pill" onClick={onGarden}>{t('garden.title')}</button>}
         <button type="button" className="ar-pill" onClick={onChart}>{t('ar.colorChart')}</button>
       </div>
 

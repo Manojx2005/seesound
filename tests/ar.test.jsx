@@ -36,6 +36,7 @@ function makeListener(overrides = {}) {
 beforeEach(() => {
   HTMLMediaElement.prototype.play = vi.fn(() => Promise.resolve());
   listener.current = makeListener();
+  localStorage.setItem('seesound.ar.effect', 'prism'); // the ribbons; the looks without them are in arVision.test.jsx
 });
 afterEach(() => {
   cleanup();
@@ -234,8 +235,10 @@ describe('ArView', () => {
     expect(screen.queryByRole('slider')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Colour chart' })).toBeNull();
     expect(document.querySelector('.ar-cards')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
     fireEvent.click(screen.getByRole('button', { name: 'Dream' }));
     expect(screen.getByRole('button', { name: 'Dream' }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(localStorage.getItem('seesound.ar.effect')).toBe('dream');
 
     // The audience line is adjusted from the settings, then put away.

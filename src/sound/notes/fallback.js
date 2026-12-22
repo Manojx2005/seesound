@@ -78,7 +78,8 @@ function frameAt(samples, row, levelAt, t, tuning) {
   const local = levelAt(row);
   if (local < MIN_LEVEL || isDecayingTail(levelAt, row)) return { t, pitches: [] };
   const first = center - SIZE / 2;
-  const signal = Float64Array.from({ length: SIZE }, (_, i) => samples[first + i] ?? 0);
+  const signal = new Float64Array(SIZE); // silence outside the recording
+  for (let i = Math.max(0, -first); i < SIZE && first + i < samples.length; i += 1) signal[i] = samples[first + i];
   const spectrum = magnitudeSpectrum(signal, FFT_WINDOW, ROTATIONS);
   return { t, pitches: spectralCandidates(spectrum, Math.min(1, 4 * local), tuning) };
 }

@@ -5,10 +5,15 @@ import { SEESOUND } from '../harmony/colors.js';
 import { chordVoicing, gelColor } from '../visual/stageLight.js';
 import { MAX_NOTES } from './fxShader.js';
 
-export const EFFECTS = Object.freeze(['off', 'prism', 'glitch', 'dream', 'kaleido']);
-/** The four effects of the design, shown in the bar on the camera screen ('off' lives in the settings). */
-export const EFFECT_MODES = Object.freeze(EFFECTS.filter((id) => id !== 'off'));
-export const DEFAULT_EFFECT = 'prism';
+/** Looks that grow from the song alone (vision/): a flower, a door into the music's own place, and that place. They need no detection. */
+export const VISIONS = Object.freeze(['bloom', 'door', 'world']);
+/** The four styles of the ribbons, chosen in the settings. */
+export const RIBBONS = Object.freeze(['prism', 'glitch', 'dream', 'kaleido']);
+export const EFFECTS = Object.freeze(['off', ...VISIONS, ...RIBBONS]);
+export const DEFAULT_EFFECT = 'bloom';
+export const DEFAULT_RIBBON = 'prism';
+export const isVision = (effect) => VISIONS.includes(effect);
+export const isRibbon = (effect) => RIBBONS.includes(effect);
 
 /**
  * Where the music comes from, and so where the effects go:
@@ -50,9 +55,9 @@ const LEAKS = Object.freeze({
   dream: ['rgba(255,180,230,.8)', 'rgba(160,140,255,.7)'],
 });
 
-/** Shader settings for an effect; unknown names get the default effect. */
+/** Shader settings for a style of ribbon; unknown names get the default one. */
 export function shaderSettings(effect) {
-  return SHADER[effect] ?? SHADER[DEFAULT_EFFECT];
+  return SHADER[effect] ?? SHADER[DEFAULT_RIBBON];
 }
 
 /** The two light-leak colours for an effect, or null when it has none. */

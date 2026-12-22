@@ -28,9 +28,11 @@ export function judgeClip(samples, gate = MUSIC_GATE) {
   const clears = [];
   const holds = [];
   for (let i = 0; i < samples.length; i += CHUNK) {
-    for (const event of tracker.push(samples.subarray(i, i + CHUNK))) {
-      if (event.type !== 'chord') continue;
+    const chunk = samples.subarray(i, i + CHUNK);
+    detector.hear(chunk);
+    for (const event of tracker.push(chunk)) {
       const isMusic = detector.push(event);
+      if (event.type !== 'chord') continue;
       if (isMusic && firstOn === null) firstOn = event.time;
       if (event.time < SETTLE_SECONDS) continue;
       frames += 1;

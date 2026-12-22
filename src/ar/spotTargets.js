@@ -85,7 +85,8 @@ function matchPeople(previous, observations, now) {
   return { matches, available };
 }
 
-export const SPOT_HOLD_MS = 380;
+// Longer than the wait between two fast looks (DETECT_FAST_MS), so one miss does not blink the light.
+export const SPOT_HOLD_MS = 900;
 
 // Keep a stable lamp when detections change order or switch between face and body.
 export function createSpotTracker() {
@@ -137,7 +138,7 @@ export function beamOnto(target) {
   const top = clamp(target.y - target.h * 0.65, -40, 0);
   // Keep the sides of the camera view clear even for close-ups.
   const width = clamp(target.w * 1.35, 11, 68);
-  return { aim, foot, top, width, transform: `translate(${aim - 50}%, ${top}%) scale(${width / 100}, ${(foot - top) / 94})` };
+  return { aim, foot, top, width };
 }
 
 /** Each person gets one lamp. Cycle the chord colours for larger groups. */

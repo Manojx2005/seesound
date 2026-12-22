@@ -10,7 +10,9 @@ const INPUT = 'serving_default_input_2:0';
 const OUTPUTS = ['StatefulPartitionedCall:1', 'StatefulPartitionedCall:2', 'StatefulPartitionedCall:0'];
 
 export function modelInput({ audio, sampleRate }) {
-  const resampled = resample(Float32Array.from(audio, sanitizeSample), sampleRate, BASIC_PITCH.sampleRate);
+  const clean = new Float32Array(audio.length);
+  for (let i = 0; i < clean.length; i += 1) clean[i] = sanitizeSample(audio[i]); // from(audio, fn) is far slower, and this runs on the page
+  const resampled = resample(clean, sampleRate, BASIC_PITCH.sampleRate);
   const input = new Float32Array(BASIC_PITCH.samples);
   input.set(resampled.subarray(0, input.length));
   return input;

@@ -12,7 +12,7 @@ export const SONG_ID = Object.freeze({
   timecodeToleranceSeconds: 6, // how far the second timecode may drift from where the song should be
 });
 
-const sameSong = (a, b) => a.title.toLowerCase() === b.title.toLowerCase() && a.artist.toLowerCase() === b.artist.toLowerCase();
+export const sameSong = (a, b) => a.title.toLowerCase() === b.title.toLowerCase() && a.artist.toLowerCase() === b.artist.toLowerCase();
 
 /**
  * Does a second identification confirm the candidate? Same song, and its

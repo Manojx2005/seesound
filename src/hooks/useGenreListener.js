@@ -48,6 +48,18 @@ export function followPlayback(element, setSession) {
   element.addEventListener('play', () => change(['ended'], 'listening'));
 }
 
+/** Why a source did not open, in words. The browser's own message is only for causes nobody can act on. */
+export function startErrorText(error, { isFile = false } = {}) {
+  if (error.name === 'NotAllowedError') return t('error.micBlocked');
+  if (error.name === 'NotFoundError') return t('error.noMic');
+  if (error.name === 'NotReadableError') return t('error.micBusy');
+  if (isFile && error.name === 'NotSupportedError') return t('error.notAudio');
+  return t('error.startAudio', { message: error.message });
+}
+
+/** Whether a file is worth trying. Some systems give no type at all: then playing it is what tells. */
+export const mayBeAudio = ({ type }) => !type || type.startsWith('audio/') || type.startsWith('video/');
+
 /**
  * Runs the audio engine and both model workers, and turns live audio into a
  * steady display (headline, genre rows, Japanese verdict, aura).
@@ -66,7 +78,7 @@ export function useGenreListener(onChunk) {
   const [currentFile, setCurrentFile] = useState(null); // the audio file being analysed (null for the mic)
   const { inputs, inputId, setInputId, refreshInputs } = useAudioInputs();
   const live = useRef({
-    fastWorker: null, deepWorker: null, engine: null, buffer: null, harmony: null, harmonyState: initialHarmony, active: false,
+    fastWorker: null, deepWorker: null, engine: null, opening: null, turn: 0, needsModel: false, buffer: null, harmony: null, harmonyState: initialHarmony, active: false,
     fastBusy: false, deepBusy: false, isModelReady: false, isDeepReady: false,
     lastDeepAt: 0, levelFrame: 0, level: 0, shownLevel: 0, shownAt: 0, run: newRunState(), sessionRef: { status: 'idle', source: null }, deepIntervalMs: DEEP_INTERVAL_MS,
   });
@@ -112,6 +124,15 @@ export function useGenreListener(onChunk) {
     run[`${key}At`] = now;
     return run[key];
   };
+
+  /** Fetches the models again after a failed download: when the connection is back, or when listening starts. */
+  const retryModel = useCallback(() => {
+    const state = live.current;
+    if (!state.needsModel) return;
+    state.needsModel = false;
+    setModel((m) => ({ ...m, status: 'loading', loaded: 0, total: 0, error: null }));
+    state.fastWorker.postMessage({ type: 'load' });
+  }, []);
 
   // Fast worker (AST + CLAP) and deep worker (MAEST).
   useEffect(() => {
@@ -170,8 +191,16 @@ export function useGenreListener(onChunk) {
         publish();
       } else if (data.type === 'error') {
         state.fastBusy = false;
-        if (data.id === undefined) setModel((m) => ({ ...m, status: 'error', error: data.message }));
-        else setSession((s) => ({ ...s, status: 'error', error: data.message }));
+        if (data.id === undefined) {
+          state.needsModel = true;
+          setModel((m) => ({ ...m, status: 'error', error: t('error.modelLoad') }));
+        }
+        else if (state.active) { // the screen says it stopped, so the microphone is let go too
+          state.turn += 1;
+          state.active = false;
+          state.engine?.stop();
+          setSession((s) => ({ ...s, status: 'error', error: data.message }));
+        }
       }
     };
     fast.onerror = (event) => setModel((m) => ({ ...m, status: 'error', error: t('error.workerCrashed', { message: event.message }) }));
@@ -205,12 +234,15 @@ export function useGenreListener(onChunk) {
     deep.onerror = () => setDeepStatus((d) => ({ ...d, status: 'error' }));
 
     fast.postMessage({ type: 'load' });
+    globalThis.addEventListener('online', retryModel);
     return () => {
+      globalThis.removeEventListener('online', retryModel);
+      state.turn += 1;
       fast.terminate();
       deep.terminate();
       state.engine?.stop();
     };
-  }, [publish]);
+  }, [publish, retryModel]);
 
   // Analysis loop: runs only while a source is active.
   const isActive = session.status === 'listening' || session.status === 'silent';
@@ -249,7 +281,7 @@ export function useGenreListener(onChunk) {
   const ensureEngine = useCallback(async () => {
     const state = live.current;
     if (state.engine) return state.engine;
-    state.engine = await createAudioEngine({
+    state.opening ??= createAudioEngine({
       onChunk: (chunk, quality) => {
         state.buffer.push(chunk);
         state.level = rms(chunk);
@@ -274,6 +306,14 @@ export function useGenreListener(onChunk) {
         });
       },
     });
+    let engine;
+    try {
+      engine = await state.opening;
+    } finally {
+      state.opening = null; // after a failure the next press tries again
+    }
+    if (state.engine) return state.engine; // opened by an earlier press meanwhile
+    state.engine = engine;
     state.buffer = createRingBuffer(Math.ceil(state.engine.sampleRate * BUFFER_SECONDS));
     state.harmony = createHarmonyTracker({ sampleRate: state.engine.sampleRate });
     return state.engine;
@@ -307,12 +347,19 @@ export function useGenreListener(onChunk) {
 
   const start = useCallback(async (connect, source) => {
     const state = live.current;
+    state.turn += 1;
+    const { turn } = state;
+    const isWanted = () => state.turn === turn; // false once stop or another source was pressed
+    state.active = false;
     setSession({ status: 'starting', source, error: null });
     setPlayer(null);
+    retryModel();
     try {
       const engine = await ensureEngine();
+      if (!isWanted()) return;
       resetRun();
       const element = await connect(engine);
+      if (!isWanted()) return;
       state.active = true;
       if (element) {
         followPlayback(element, setSession);
@@ -320,13 +367,12 @@ export function useGenreListener(onChunk) {
       }
       setSession({ status: 'listening', source, error: null });
     } catch (error) {
+      if (!isWanted()) return;
       state.active = false;
-      const message = error.name === 'NotAllowedError'
-        ? t('error.micBlocked')
-        : t('error.startAudio', { message: error.message });
-      setSession({ status: 'error', source, error: message });
+      state.engine?.stop();
+      setSession({ status: 'error', source, error: startErrorText(error, { isFile: source !== 'microphone' }) });
     }
-  }, [ensureEngine]);
+  }, [ensureEngine, retryModel]);
 
   const startMicrophone = useCallback(() => start(async (engine) => {
     setCurrentFile(null);
@@ -342,31 +388,40 @@ export function useGenreListener(onChunk) {
 
   const chooseInput = useCallback((id) => {
     setInputId(id);
-    if (live.current.active && session.source === 'microphone') {
-      live.current.engine.useMicrophone(id || null)
-        .then(resetRun)
-        .catch((error) => setSession((s) => ({ ...s, status: 'error', error: t('error.switchMic', { message: error.message }) })));
+    const state = live.current;
+    if (state.active && session.source === 'microphone') {
+      state.turn += 1;
+      const { turn } = state;
+      state.engine.useMicrophone(id || null)
+        .then(() => { if (state.turn === turn) resetRun(); })
+        .catch((error) => {
+          if (state.turn !== turn) return;
+          state.active = false;
+          setSession((s) => ({ ...s, status: 'error', error: t('error.switchMic', { message: error.message }) }));
+        });
     }
   }, [session.source, setInputId]);
 
-  const startFile = useCallback((file) => {
-    if (!file.type.startsWith('audio/') && !file.type.startsWith('video/')) {
-      setSession({ status: 'error', source: null, error: t('error.notAudio') });
-      return;
-    }
-    setCurrentFile(file);
-    start((engine) => engine.useFile(file), file.name);
-  }, [start]);
-
-  const setMuted = useCallback((isMuted) => live.current.engine?.setMuted(isMuted), []);
-
   const stop = useCallback(() => {
+    live.current.turn += 1; // a source still opening is not wanted any more
     live.current.active = false;
     live.current.engine?.stop();
     setPlayer(null);
     levelStore.set(0);
     setSession((s) => ({ ...s, status: 'stopped' }));
   }, [levelStore]);
+
+  const startFile = useCallback((file) => {
+    if (!mayBeAudio(file)) {
+      stop(); // never "not listening" on the screen with the microphone still open
+      setSession({ status: 'error', source: null, error: t('error.notAudio') });
+      return;
+    }
+    setCurrentFile(file);
+    start((engine) => engine.useFile(file), file.name);
+  }, [start, stop]);
+
+  const setMuted = useCallback((isMuted) => live.current.engine?.setMuted(isMuted), []);
 
   return {
     model, deepStatus, styleStatus, session, display, harmony, levelStore, player, sessionKey, getClip, setSongKnown, currentFile,

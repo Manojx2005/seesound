@@ -1,5 +1,5 @@
 // Draws the ribbons of sound in one WebGL pass (the GLSL is in fxShader.js) on a transparent canvas over the camera.
-import { FRAGMENT, MAX_NOTES, VERTEX } from './fxShader.js';
+import { FRAGMENT, MAX_BLOOMS, MAX_NOTES, VERTEX } from './fxShader.js';
 import { MASK_SIDE } from './personMask.js';
 import { MAX_PLAYERS } from './playerMask.js';
 
@@ -10,8 +10,9 @@ export const MAX_SIDE = 960;
 /** A stage line below the bottom edge: the light covers the whole view. */
 export const WHOLE_VIEW = 2;
 
-const UNIFORMS = ['uVideoSize', 'uView', 'uMirror', 'uTime', 'uPulse', 'uWave', 'uSound', 'uNotes', 'uAmount', 'uPrism', 'uGlitch',
-  'uDream', 'uKaleido', 'uLine', 'uRects', 'uRectCount', 'uPeople', 'uHasPeople'];
+const UNIFORMS = ['uVideoSize', 'uView', 'uMirror', 'uTime', 'uPulse', 'uWave', 'uSound', 'uNotes', 'uBlooms', 'uBloomColors', 'uAmount', 'uPrism', 'uGlitch',
+  'uDream', 'uKaleido', 'uLine', 'uRects', 'uRectCount', 'uPeople', 'uHasPeople', 'uPeopleBefore', 'uPeopleTurn'];
+const PEOPLE_TURN_S = 0.09; // outlines come about ten times a second: ease from one to the next, so edges do not jump
 
 function compile(gl, type, source) {
   const shader = gl.createShader(type);
@@ -40,9 +41,9 @@ function link(gl) {
 }
 
 /** The drawing-buffer size for a canvas shown at css px on a screen with this pixel ratio. */
-export function bufferSize(cssWidth, cssHeight, dpr = 1) {
+export function bufferSize(cssWidth, cssHeight, dpr = 1, maxSide = MAX_SIDE) {
   const longest = Math.max(cssWidth, cssHeight, 1);
-  const scale = Math.min(dpr, MAX_SIDE / longest);
+  const scale = Math.min(dpr, maxSide / longest);
   return [Math.max(1, Math.round(cssWidth * scale)), Math.max(1, Math.round(cssHeight * scale))];
 }
 
@@ -54,6 +55,7 @@ export function rectArray(boxes) {
 }
 
 const NO_NOTES = new Float32Array(MAX_NOTES * 4);
+const NO_BLOOMS = new Float32Array(MAX_BLOOMS * 4);
 
 /**
  * A renderer for one canvas, or null when the browser has no WebGL (the plain camera then shows alone).
@@ -80,21 +82,38 @@ export function createFxRenderer(canvas, { onError = null } = {}) {
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); // one triangle covers the view
   const aPos = gl.getAttribLocation(program, 'aPos');
 
-  const texture = gl.createTexture();
-  gl.bindTexture(gl.TEXTURE_2D, texture);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-  let shownPeople = null;
-
-  /** Puts a new outline of the people into the texture; false while there is none. */
-  function showPeople(people) {
-    if (!people?.mask) return false;
-    gl.activeTexture(gl.TEXTURE0);
+  /** A texture for one outline of the people, kept on its own unit. */
+  function outlineTexture(unit) {
+    const texture = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE0 + unit);
     gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    return texture;
+  }
+  const textures = [outlineTexture(0), outlineTexture(1)];
+  let shownPeople = null;
+  let newest = 0; // which texture holds the latest outline; the other holds the one before
+  let turnedAt = -Infinity;
+
+  /** Puts a new outline of the people into the older texture; false while there is none. */
+  function showPeople(people, now) {
+    if (!people?.mask) {
+      shownPeople = null;
+      return false;
+    }
     if (people.mask !== shownPeople) {
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, MASK_SIDE, MASK_SIDE, 0, gl.LUMINANCE, gl.UNSIGNED_BYTE, people.mask);
+      const upload = (unit) => {
+        gl.activeTexture(gl.TEXTURE0 + unit);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, MASK_SIDE, MASK_SIDE, 0, gl.LUMINANCE, gl.UNSIGNED_BYTE, people.mask);
+      };
+      const isFirst = shownPeople === null;
+      newest = 1 - newest;
+      upload(newest);
+      if (isFirst) upload(1 - newest); // nothing to ease from
+      turnedAt = isFirst ? -Infinity : now;
       shownPeople = people.mask;
     }
     return true;
@@ -113,7 +132,8 @@ export function createFxRenderer(canvas, { onError = null } = {}) {
       canvas.height = height;
     }
     const [videoWidth, videoHeight] = u.video?.width > 0 ? [u.video.width, u.video.height] : u.view;
-    const hasPeople = showPeople(u.people);
+    const now = performance.now() / 1000; // not u.time: Reduce Motion holds that still
+    const hasPeople = showPeople(u.people, now);
     gl.viewport(0, 0, width, height);
     gl.useProgram(program);
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
@@ -127,6 +147,8 @@ export function createFxRenderer(canvas, { onError = null } = {}) {
     gl.uniform1f(where.uWave, u.wave ?? 1);
     gl.uniform4fv(where.uSound, u.tint ?? [0, 0, 0, 0.5]);
     gl.uniform4fv(where.uNotes, u.notes ?? NO_NOTES);
+    gl.uniform4fv(where.uBlooms, u.blooms?.places ?? NO_BLOOMS);
+    gl.uniform4fv(where.uBloomColors, u.blooms?.colors ?? NO_BLOOMS);
     gl.uniform1f(where.uAmount, u.amount);
     gl.uniform1f(where.uPrism, u.fx.prism);
     gl.uniform1f(where.uGlitch, u.fx.glitch);
@@ -135,7 +157,9 @@ export function createFxRenderer(canvas, { onError = null } = {}) {
     gl.uniform1f(where.uLine, u.line);
     gl.uniform4fv(where.uRects, rectArray(u.boxes));
     gl.uniform1f(where.uRectCount, Math.min(u.boxes.length, MAX_PLAYERS));
-    gl.uniform1i(where.uPeople, 0);
+    gl.uniform1i(where.uPeople, newest);
+    gl.uniform1i(where.uPeopleBefore, 1 - newest);
+    gl.uniform1f(where.uPeopleTurn, Math.min(1, (now - turnedAt) / PEOPLE_TURN_S));
     gl.uniform1f(where.uHasPeople, hasPeople ? 1 : 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     return true;
@@ -145,7 +169,7 @@ export function createFxRenderer(canvas, { onError = null } = {}) {
     canvas.removeEventListener('webglcontextlost', onLost);
     if (isLost) return;
     gl.deleteBuffer(buffer);
-    gl.deleteTexture(texture);
+    textures.forEach((texture) => gl.deleteTexture(texture));
     gl.deleteProgram(program);
   }
 

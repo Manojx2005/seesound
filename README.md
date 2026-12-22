@@ -1,360 +1,99 @@
-# SeeSound
+<p align="center">
+  <img src="docs/readme/hero.svg" alt="SeeSound: see music the way people with chromesthesia might" width="100%">
+</p>
 
-**See music the way people with chromesthesia might.**
+<p align="center">
+  <a href="#see-it">See it</a> ·
+  <a href="#every-note-has-a-colour">Colours</a> ·
+  <a href="#point-your-camera-at-the-music">AR camera</a> ·
+  <a href="#every-song-becomes-a-poster">Posters</a> ·
+  <a href="#try-it">Try it</a> ·
+  <a href="docs/guide.md">Full guide</a>
+</p>
 
-Chromesthesia is a form of synesthesia where sounds produce colours. SeeSound listens to music and paints it as colour, live. It's meant for concerts, inside music apps, and anywhere else music is playing. Later it will also use the camera to see which performer is playing which instrument, and put colour around each one.
+Some people see colours when they hear music. It is called **chromesthesia**. SeeSound listens to the music around you and paints it live: every chord, beat and melody note becomes colour and light, in your browser.
 
-> **Status: Prototype 0.** The app listens through the microphone or to an audio file and works out what kind of music it is. Everything runs in the browser.
+## See it
 
----
+<img src="docs/readme/listen.webp" alt="The Listen screen: a large A minor chord with glowing ribbons, the next chord and a growing poster" width="100%">
 
-## Contents
+Play a song near the microphone, or open a file. One ribbon for each note of the chord, a glow for each note of the melody, a ripple on every beat.
 
-- [What works today](#what-works-today)
-- [Quick start](#quick-start)
-- [How it works](#how-it-works)
-- [Project structure](#project-structure)
-- [The shared data formats](#the-shared-data-formats)
-- [Roadmap](#roadmap)
-- [Team](#team)
-- [Contributing](#contributing)
-- [Data and privacy rules](#data-and-privacy-rules)
-- [Known limits](#known-limits)
+## Every note has a colour
 
----
+<p align="center"><img src="docs/readme/notes.svg" alt="One octave of a piano, each key in the colour of its note: C pink-red, D peach, E yellow, F green, G light blue, A lavender, B pink" width="760"></p>
 
-## What works today
+The same note always has the same colour, so after a while you can start to *read* a song by looking at it. Chromesthesia differs from person to person: these colours are SeeSound's own, chosen to be easy to tell apart.
 
-- **Live genre detection.** Listens through the microphone with the browser's voice processing turned off, or to an audio file you pick. The first result appears about 3 s after you start, and it updates about every second on a GPU.
-- **Offline song recognition from your own library (open source).** Add songs, for example a band's setlist before a gig, and SeeSound recognises them from the mic **offline, privately and with no limits**, using open-source landmark fingerprinting (the Shazam method). Songs are fingerprinted and stored only in this browser (IndexedDB). It also knows the position in the song, so lyrics stay in sync. Tested in Chrome: a library song played through the mic at about −60 dBFS was recognised and confirmed in about 15 s. Choose a saved song to open its chords in **Learn**: only the chords are stored, not the recording, so they run in silence with play, pause, speed and loop while you play along.
-- **Audio files identified with Chromaprint + AcoustID (open source).** For "Analyse an audio file", SeeSound computes an open-source Chromaprint fingerprint in the browser (WASM) and looks it up in the open AcoustID/MusicBrainz database. That needs a free `ACOUSTID_CLIENT_KEY`. Lyrics follow the file's exact play position.
-- **Song identification, album art and synced lyrics (opt-in online fallback).** Switch on "Identify songs online" and SeeSound sends a short mic clip to whichever service the server has a key for: **Shazam** (via the unofficial [apidojo Shazam API on RapidAPI](https://rapidapi.com/apidojo/api/shazam), free Basic plan of about 500 requests a month; 5 s of 44.1 kHz audio) or [AudioTag](https://audiotag.info) (**free for non-commercial use**, 3 hours of audio a month, roughly 1,000 identifications; 12 s of 8 kHz audio). Shazam is used when both keys are set. When the song is found, it shows the title, artist and album art (Apple Music), uses the song's store genre (for example "J-Pop") as the headline, and shows the lyrics ([LRCLIB](https://lrclib.net)). A first hit is only a *possible match* until a second identification about 6 s later names the same song, which guards against false matches on repetitive beats. Shazam reports the position in the song, so its lyrics stay in sync (as do library and AcoustID matches); AudioTag doesn't, so its lyrics are shown untimed.
-- **Key, chords and beat as colour.** SeeSound finds the beat (spectral-flux onsets → tempo by autocorrelation, 60–180 BPM) and, for every beat, the chord heard since the previous one (chroma matched against the 24 major and minor triads), plus the overall key. The key comes from the chords heard (`src/harmony/chordKey.js`, a small model fitted on 933 annotated songs; rebuild it with `scripts/chord-key/`), with the pitch profile (Krumhansl–Schmuckler) only until a few chords are known. Each beat flashes the screen in its chord colour and is added to a strip of the last 16 beats. The **root note picks the hue** from SeeSound's own colours (C raspberry, D apricot, E lemon, F green, G ice blue, A lavender, B pink), chosen so that chords in the same song are easy to tell apart, also for colour-blind eyes, and **minor chords are a darker, greyer shade** of the same hue. The palette lives in `src/harmony/colors.js` so it can be swapped once the colour research is done. Everything runs in the browser in plain JavaScript (about 2 % of one CPU core); no extra download.
-- **Instruments heard.** The Listen page (press the style name) and the Explore page list up to three instrument families playing now (voice, guitar, bass, drums, piano / keys, synth / organ, strings, brass, sax / woodwind and others). A small trained model (`src/sound/instrumentModel.js`, 26 KB) reads the outputs of the AudioSet and CLAP models the app already runs. On 574 clips from [OpenMIC-2018](https://zenodo.org/records/1432913) (CC BY 4.0) by artists it never trained on, it finds 72% of the instruments marked by listeners and 85% of what it names is right (the fixed rule before it: 34% and 90%); through a simulated cheap phone microphone, 69% and 84%. Bass guitar in a full band is still mostly missed. A family stays through short pauses (at least 4 s), so the list does not flicker. Rebuild it with `scripts/instrument-model/README.md`.
-- **Chord detection taught by real songs.** The live chord smoother uses what about 54,000 open chord charts say about chords: McGill Billboard, POP909 and ten CC BY 4.0 ChoCo collections (Wikifonia, iReal Pro, Real Book, Rock Corpus and others), mixed 70 % pop, 20 % lead sheets and folk, 5 % jazz and 5 % classical so jazz does not dominate (`npm run fetch:chord-training`, then `npm run build:chord-prior`; sources in [data/progressions/SOURCES.md](data/progressions/SOURCES.md)): likely changes (I→V, IV→V, vi→IV) cost less than unlikely jumps, and power and sus chords, which make up only 2–3 % of real charts, need clearer evidence, so a triad whose third is blurred by reverb or a phone mic is still read as major or minor. Tuned on one set of real chord charts and checked on 371 held-out songs ([report](eval/sound/2026-12-15/songs-test.md)), maj/min accuracy rose from 0.638 to 0.686 on clean audio, 0.612 to 0.676 in a reverberant room and 0.691 to 0.755 through a simulated cheap phone microphone.
-- **Readings in plain words.** "All details" on the Explore page says what is heard in words (tension "Low", echo "Short", 20 chord changes a minute) and lists what is heard as Clear, Likely or Possible. Exact values and confidence stay under "All readings". The words and where they change live in `src/components/inspector/plainReadings.js`; *the limits are chosen by hand, not calibrated with listeners.*
-- **Live notes in Sound details.** The ten-second note roll shows when notes start and end, with letter names and fixed-do katakana together by default. It also reports pitch height and offers Latin fixed do and movable do. Basic Pitch runs in a browser worker, with spectral estimates available when the model cannot load. Freeze works from every reading of a group; reference clips and expert review are in the review lab.
-- **Full-file analysis on localhost.** With the optional Python models installed, Sound details can transcribe solo piano with Transkun or find beats and downbeats with Beat This! for the current uploaded file. The beat results drive playback flashes on the media clock. The analysis receives audio only on the same computer. [Setup and benchmark results](eval/sound_bench/README.md)
-- **Extended harmony in Sound details.** The chord strip shows sevenths, suspended, diminished, augmented and power chords, with slash notation when a bass note differs from the root. The inspector also reports key clarity, major–minor balance, intervals, consonance, tension and chord-change rate.
-- **Posters of what you hear.** While music plays, from the microphone or a file, its poster grows in the corner of Listen; press it to name, save or share it. The last 12 are kept by themselves under "Heard lately" in Songs: only chords and a name, in this browser, never the sound. A pause in the music starts a new poster.
-- **Note colours.** The colour wheel in the header opens the twelve note colours as a piano keyboard, from every page.
-- **Song posters.** Every song in Songs has a poster made from its own chords, key and loudness, in four styles (hills, record, chord blocks, ribbon). The middle of it is the song's cover. Save it as a 1600 × 2400 PNG or share it. Songs added before posters existed use an even loudness until you add the file again.
-- **Voice glider** (`glider.html`, the game button in the header). A high voice flies up, a low voice flies down. It learns the middle of each voice from the first half second, needs no music and no model download, and also works with the arrow keys.
-- **Record from the AR camera.** The round button in the camera records the picture, the ribbons, the chord name and the sound into one video (MP4 where the browser can, otherwise WebM), without the on-screen buttons. Save or share it afterwards. It stays on the device, stops by itself after 30 minutes, and finishes if you leave the app.
-- **Sound review lab.** Open **Review lab** in Settings to check local audio or generated references, mark moments for review, import and export role-only reviews, and record parameter values to JSON or CSV.
-- **Emotion space in Sound details.** The Emotion section displays live valence and arousal on a 2D plane with a 10 s trail, top CLAP descriptors (`warm`, `bright`, `dark`, `dreamy`, `aggressive`, `smooth`, `metallic`, `airy`), and supports an offline-trained CLAP head with a low-confidence fallback when no head is loaded.
-- **Detailed styles with MAEST.** A music-specific model trained on Discogs scores **400 styles** (House, Acid, Boom Bap, Shoegaze, J-pop, City Pop, Kayōkyoku…) over the last 30 s of audio. The quick AudioSet model answers within about 3 s; MAEST then refines the answer in the background about every 10–15 s.
-- **Steady display.** The headline only changes when a new answer has held for 2.5 s. List rows swap only when one style clearly overtakes another. "Japanese" switches on at 55% and off below 40%. Scores are smoothed over time, not per update.
-- **Japanese music detection.** An "Is it Japanese?" score and the likely style: J-pop, anime song, idol pop, J-rock, city pop, Vocaloid, enka, traditional (hōgaku) or taiko. *Not yet measured on real Japanese songs.* See `data/README.md` §8.1.
-- **Quiet and external microphones.** Pick any input, such as a USB or interface mic. Quiet audio is boosted by up to +45 dB before analysis, and still works down to about −65 dBFS. Interfaces that put the mic on only one channel are handled. The level meter shows dB and how much boost was applied.
-- **50 genres in 10 families.** Pop, Rock, Hip hop & R&B, Electronic, Ambient, Jazz & Blues, Classical, Country & Folk, World, and Vocal & Spiritual.
-- **A "music or not" check.** The app says so when it hears sound that isn't music, or when it hears silence.
-- **A colour wash** in the background, coloured by the family it hears. This is a placeholder until the real colour engine exists.
-- **Runs on the device.** No audio leaves the browser.
-- **Vision test build: who plays what, and where (still images).** A test lab at `/vision-lab.html` finds each performer, the instrument they hold and their stage position (left / centre / right) in photos, using a zero-shot detector (OWL-ViT, in the browser). It draws every stage on the image and measures accuracy against hand labels, and `npm run eval:vision` does the same from the command line. Every error is traced to the stage that caused it (detector, threshold, NMS, assignment or position). See [Vision test build](#vision-test-build). *Images only for now; live camera comes next.*
+## Point your camera at the music
 
-## Quick start
+<img src="docs/readme/looks.webp" alt="The AR camera: a satin flower, a door into a landscape, that landscape, a song's finished flower and a garden of them" width="100%">
 
-You need [Node.js](https://nodejs.org/) 20 or newer and Chrome or Edge.
+**What does your song look like?** Every song grows its own flower while it plays. Keep it in your garden or send it to a friend. **Bloom** opens the flower wherever you tap, **Door** opens a way into the music's own place, and **World** takes you there.
+
+<img src="docs/readme/ar.webp" alt="Four AR camera effects: Prism, Glitch, Dream and Kaleido" width="100%">
+
+**Ribbons** come in four styles, **Prism, Glitch, Dream and Kaleido**. They float in the room and pass *behind* people. High notes rise higher and glow smaller. Press the red button to record it all as one video.
+
+## Every song becomes a poster
+
+<img src="docs/readme/styles.webp" alt="Twelve posters, one in each style, for made-up songs" width="100%">
+
+Twelve styles, drawn from the song's own chords, key and loudness. The same song keeps its poster, and **Shuffle** finds another version. *(The songs shown here are made up.)*
+
+## And there is more
+
+| | |
+|---|---|
+| 🎹 **Play along** | See the chord now and the one coming next, with a chart made from your own file |
+| 🎮 **Voice glider** | A small game: sing high to fly up, low to fly down |
+| 🔍 **Explore** | Style, key, tempo, instruments and mood, in plain words |
+| 🎧 **Your songs** | Recognises songs you added, offline |
+| 🇯🇵 **日本語 / English** | The whole app in both languages |
+| 🔒 **Private** | Sound stays on your device, unless you turn on online song search |
+
+## Try it
+
+You need [Node.js](https://nodejs.org/) 20 or newer, and Chrome or Edge.
 
 ```bash
 git clone https://github.com/manojx2005/seesound.git
 cd seesound
 npm install
-npm run dev          # open http://localhost:5173
+npm run dev
 ```
 
-The first launch downloads the models: about 51 MB on a computer with WebGPU, or 91 MB otherwise, then 34 MB for Japanese-style detection and 92 MB for MAEST's detailed styles. Everything works while the later models are still downloading. After that the browser caches them.
+Open **http://localhost:5173** and press Listen. The first visit downloads the sound models, but chords and colours work while they load.
 
-| Command | What it does |
-|---|---|
-| `npm run dev` | Start the dev server with hot reload |
-| `npm run dev:phone` | Start the dev server behind a Cloudflare quick tunnel and print https links for a phone (app and AR camera) |
-| `npm run build` | Make a production build in `dist/` |
-| `npm run preview` | Serve the production build |
-| `npm test` | Run the unit and component tests (Vitest) |
-| `python eval/live_eval.py --audio-root <dir>` | Genre evaluation on the live-noise test set (`data/live_testset/`), compared with the studio set |
-| `python -m pytest eval/tests` | Test the Python genre evaluation code (`eval/genre_eval.py`, no model needed) |
-| `npm run coverage` | Run the tests with a coverage report (needs 80% or more) |
-| `npm run eval:notes` | Benchmark spectral note estimates against generated scores |
-| `npm run eval:notes -- --model path/to/nmp.onnx` | Benchmark Basic Pitch ONNX with the same scores and degradations |
-| `npm run eval:harmony` | Benchmark chords, bass, key profiles and other harmony measures on generated progressions |
-| `npm run eval:songs -- --set test` | Benchmark live chord detection on real chord charts (ChoCo excerpts rendered as a band) under clean, room, crowd, phone and cheap-phone conditions; `--set dev` is the tuning split |
-| `npm run fetch:chord-training` | Download the pinned open ChoCo collections (and Chordonomicon, for experiments) the chord prior learns from |
-| `npm run build:chord-prior` | Learn chord-quality and chord-change probabilities from the open chord collections into `src/sound/harmony/chordPrior.json` |
-| `npm run build:progressions` | Generate browser data from the local chord annotations |
-| `npm run eval:progressions` | Evaluate next-chord prediction on held-out songs |
-| `npm run eval:rhythm` | Benchmark tempo, beat accuracy and onset-grid measures with generated rhythms |
-| `npm run eval:emotion` | Benchmark synthetic emotion probes, CLAP descriptor vectors and optional fitted affect heads |
-| `npm run eval:sound -- --reviews path/to/reviews` | Merge role and parameter agreement into the current synthetic report |
-| `npm run export:taxonomy` | Regenerate `data/taxonomy.json` for the Python evaluation code |
-| `npm run validate:data` | Check the data team's CSV files |
-| `npm run eval:vision` | Measure performer / instrument / position accuracy on labelled images (`-- --help` for options) |
-| `npm run build:styles` | Recompute the Japanese-style text embeddings after editing `src/style/styles.js` |
-| `npm run build:descriptors` | Recompute the CLAP descriptor text embeddings after editing `src/sound/extractors/descriptorPrompts.js` |
-
-The [local note corpus setup](eval/sound_bench/README.md) covers MIDI export, optional SoundFont rendering, and evaluation of a rendered manifest.
-
-To evaluate local Ballroom or GTZAN-Rhythm files, use `npm run eval:rhythm -- --corpus path/to/manifest.json`. The manifest uses the same local 48 kHz PCM format as the note bench, with `bpm` and sorted `beats` in seconds for each clip.
-
-### Chord progression data
-
-Practice uses **2,733 distinct song entries** for chord lookup, including 734 McGill Billboard songs, 909 POP909 songs, 499 Brazilian MPB compositions, 26 Hindi excerpts, the Wikifonia lead sheet for 上を向いて歩こう (Sukiyaki) and four ChoCo collections (100 RWC-Pop, 217 Isophonics, 185 USpop2002 and 62 Robbie Williams recordings). RWC includes 80 Japanese-language originals with mostly romanized credits. Hindi excerpts support English and Devanagari spellings and only supply suggestions where recent chords align. Nine additional Japanese titles can use a linked POP909 cover after at least six exact transposed changes. These suggestions are labelled as covers and excluded from the song count and mismatch checks. MPB lookup uses composer credits. Recognition still depends on the selected recognition service or local library.
-
-Download Billboard following the [source notes](data/progressions/SOURCES.md), run `npm run fetch:progressions` for the other releases, then `npm run build:progressions`. The [distributed credits](public/progression-credits.txt) accompany the app. The generated data is about 213 kB gzipped, including a lazy song catalog.
-
-Run `npm run eval:progressions` to reproduce the [evaluation](eval/progressions/2026-12-14/report.md). Over 269 held-out songs, top-1 / top-3 accuracy was 32.09% / 62.63% for theory, 45.62% / 73.94% for corpus and 63.85% / 84.30% combined. Repeats plus theory scored 62.31% / 80.28%. These figures use annotated changes and estimated keys where necessary.
-
-### Song identification setup (optional)
-
-Recognition from **your library** needs no setup: use "Add songs…" in the panel, and name files `Artist - Title.mp3` to get lyrics and album art.
-
-**Automatic chord charts.** In **Songs & library**, adding an audio file also extracts timed chords on your device. This works across languages, including Japanese and Hindi, without a catalogue entry. The library saves the chart and fingerprint in this browser and discards the audio. Re-add older files once to generate their charts. Removing an entry deletes both.
-
-Play the same recording near the microphone and open **Play along**. Once recognised, the saved chart drives Now, Next and the colour lane. If recognition lapses, live prediction resumes. Chords are estimates limited to major and minor triads. Dense mixes, alternative tunings and fast changes can reduce accuracy.
-
-**Lyrics in Play along.** For a recognised song with an artist and title, Play along automatically requests lyrics. For an unidentified file named `Artist - Title.mp3`, select **Find lyrics online**. The lookup sends the artist and title to online lyrics providers. Audio stays on the device during this lookup. Lyrica may cache results locally.
-
-The current and upcoming lines show the chords overlapping each phrase when a timed chart is available. Seeking or pausing a file updates both lyrics and chords from the same player. Use **− / +** to shift lyrics by half a second per click for recordings with a different intro. Word highlighting depends on provider timing. Untimed lyrics are available as expandable text.
-
-**Optional Lyrica setup** for Vite dev and preview servers. Install [uv](https://docs.astral.sh/uv/) and Git, then run these commands once from a terminal with a home directory variable (`$HOME` in PowerShell or Bash).
-
-```sh
-git clone https://github.com/Wilooper/Lyrica.git "$HOME/.seesound-lyrica"
-git -C "$HOME/.seesound-lyrica" checkout 1503e0008c804a31f8db8f3a7b9197c74f1cd609
-uv venv --python 3.12 "$HOME/.seesound-lyrica/.venv"
-uv --directory "$HOME/.seesound-lyrica" pip install -r requirements.txt
-```
-
-Run SeeSound normally. The server invokes Lyrica on demand. Static builds without a server bridge and failed Lyrica lookups fall back to LRCLIB.
-
-**AcoustID** (audio files): create a free application key at [acoustid.org/new-application](https://acoustid.org/new-application) and set `ACOUSTID_CLIENT_KEY` in `.env.local`.
-
-**Online, any song from the mic** — set one of these (Shazam wins if both are set):
-
-- **Shazam** (recommended: faster, short clips, synced lyrics): sign up at [rapidapi.com](https://rapidapi.com), subscribe to the free Basic plan of the [Shazam API by apidojo](https://rapidapi.com/apidojo/api/shazam), and copy your `X-RapidAPI-Key` into `SHAZAM_RAPIDAPI_KEY`. It's an unofficial wrapper, not an Apple product, so it may change or disappear.
-- **AudioTag**: sign up for free at [audiotag.info](https://audiotag.info), create a key at [user.audiotag.info](https://user.audiotag.info) under "API keys", and put it in `AUDIOTAG_API_KEY`.
-
-```bash
-cp .env.example .env.local        # Windows: copy .env.example .env.local
-# fill in SHAZAM_RAPIDAPI_KEY= and/or AUDIOTAG_API_KEY=, then restart npm run dev
-```
-
-The keys are read only by the dev server (`server/identifyPlugin.js` adds them to requests sent to Shazam, AudioTag and AcoustID), so they never reach the browser or git. `GET /api/identify` tells the page which service is active and what clip to record (length and sample rate), never the key. AudioTag doesn't allow browser calls anyway (it sends no CORS headers); the server route uploads the clip and polls for the result.
-
-> **Windows PowerShell:** if `npm` says scripts are disabled, use `npm.cmd` (for example `npm.cmd run dev`).
-
-### Testing on a phone (including the AR camera)
-
-Phones only allow the microphone and camera on an https page. `npm run dev:phone` tries a free [Cloudflare quick tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/do-more-with-tunnels/trycloudflare/) first and, if Cloudflare refuses it (`status 429` rate limit) or `cloudflared` isn't installed, automatically falls back to **local-network HTTPS** with a self-signed certificate and prints a QR code in the terminal. You can also skip the tunnel and go straight to local HTTPS with `npm run dev:lan`.
-
-1. Optional (for the tunnel): install cloudflared once with `winget install --id Cloudflare.cloudflared` (macOS: `brew install cloudflared`).
-2. Run `npm run dev:phone` (or `npm run dev:lan` on the same Wi-Fi).
-3. Open the printed `/ar.html` link — or scan the terminal QR code — on your phone, tap **Start camera and microphone** and allow both.
-
-**Accepting the self-signed certificate in local HTTPS mode** (once per phone):
-- **iPhone (Safari):** tap **Show Details** → **visit this website** → **Visit Website**.
-- **Android (Chrome):** tap **Advanced** → **Proceed to `<LAN-IP>` (unsafe)**.
-- Both devices must be on the same Wi-Fi network. On first run, Windows Firewall may ask to allow Node.js on Private networks. Guest or school Wi-Fi with client isolation blocks device-to-device connections.
-
-**Testing without a live band & diagnostics:**
-- **Demo mode:** tap **Demo** on the AR start screen to play a built-in `C – Am – F – G` progression with a click track (synthesised with Web Audio, no audio files) through the same live tracker.
-- **Debug overlay (`?debug`):** open `/ar.html?debug` to show a compact diagnostic overlay with frame rate, input level (dBFS), detected chord & confidence, melody note, tempo (BPM), beat count, audio-to-light latency, beat prediction lead, analysis time per chunk, source, cross-origin isolation, and wake-lock status.
-- **Melody beam:** the right-hand beam follows the live melody note using the lightweight spectral pitch estimator (falling back to the key colour when silent); pass `?melody=off` to disable it for CPU comparison.
-
-**Adding to your home screen (full screen):**
-- **iPhone (Safari):** open `/ar.html`, tap the **Share** button → **Add to Home Screen**.
-- **Android (Chrome):** open `/ar.html`, tap the **⋮** menu → **Add to Home screen** (or **Install app**).
-
-**Notes:**
-- The Cloudflare tunnel link is public and changes every run; local HTTPS exposes the dev server to anyone on your Wi-Fi. In both phone modes, online song identification would use your API keys, and the checklist API stays off.
-- **iPhone Safari & headers:** Safari ignores `Cross-Origin-Embedder-Policy: credentialless`, so `crossOriginIsolated` is `false` there. The AR page (`ar.html`) runs only the harmony tracker with no ML workers or `SharedArrayBuffer`, so it works normally on iPhone Safari.
+**On a phone:** run `npm run dev:phone` and open the link it prints. [More about phones](docs/guide.md#testing-on-a-phone-including-the-ar-camera).
 
 ## How it works
 
-```
- microphone (any input) / file
-        │
-        ▼
- AudioWorklet ── all channels ──► mix to mono (dominant channel wins) ──► ring buffer (last 6 s)
-                                                     │  as soon as the model is free, if louder than -68 dBFS
-                                                     ▼
-                              boost to -20 dBFS (max +45 dB) ─► resample to 16 kHz and 48 kHz
-                                                     │
-                                                     ▼
-              Web Worker ─┬─ AST (AudioSet): WebGPU 4-bit, or CPU 8-bit on 4 threads ─► genre scores ──┐
-                          └─ CLAP audio model (8-bit) ─► audio embedding                                │
-                                     │  compared with stored text embeddings of style descriptions     │
-                                     ▼                                                                  ▼
-                        Japanese-style scores ─► smoothing ─────────────────────────► summary ─► React UI
+```mermaid
+flowchart LR
+  A([🎤 Microphone or file]) --> B[Beat, chords, key, melody]
+  A --> C[Style, mood, instruments]
+  B --> D{{Colour}}
+  C --> D
+  D --> E([Live ribbons])
+  D --> F([AR camera])
+  D --> G([Posters])
 ```
 
-- **MAEST** ([MTG-UPF](https://huggingface.co/mtg-upf/discogs-maest-30s-pw-73e-ts), 8-bit ONNX copy `Xenova/discogs-maest-30s-pw-73e-ts`) runs in its own worker (`src/model/deep.worker.js`). transformers.js has no MAEST preprocessing, so `src/maest/features.js` reimplements it: Hann window, 512-point FFT, hop 256, 96 Slaney mel bands, log10(1 + 10000·x), padded to 30 s. It is tested against a direct DFT and the mel maths. On a synthetic 128 BPM acid-style loop it answers House 59%, Acid 34%, Techno 30%; the AudioSet model only says "Electronic music" 13%.
-- **How the models combine** (`src/ui/display.js`): AudioSet decides "is it music?" and gives the first genre; MAEST's genre and styles replace it once its top style reaches 15%; CLAP and MAEST's J-pop, City Pop and Kayōkyoku scores are combined into the Japanese verdict.
-- **Speed:** the dev and preview servers send cross-origin isolation headers (COOP/COEP), so the CPU model can use several threads. With WebGPU the genre model runs on the graphics card instead (about 0.7 s per analysis on an integrated GPU, against about 5.6 s on the CPU). If the GPU path fails, it falls back to the CPU automatically.
-- **Japanese styles:** [CLAP](https://huggingface.co/laion/clap-htsat-unfused) matches audio against text. Each style (and some contrasting non-Japanese styles) is described in words in `src/style/styles.js`. Their text embeddings are computed once (`npm run build:styles`), so the browser only loads CLAP's 34 MB audio model.
-- **Model:** the [Audio Spectrogram Transformer](https://huggingface.co/MIT/ast-finetuned-audioset-10-10-0.4593) trained on AudioSet. It runs through [transformers.js](https://huggingface.co/docs/transformers.js) using the 8-bit copy at `Xenova/ast-finetuned-audioset-10-10-0.4593`.
-- **Multi-label scores:** AudioSet clips can have several labels at once, so each label gets its own sigmoid score instead of sharing a softmax. A family is as strong as its strongest genre.
-- **Smoothing:** an exponential moving average stops the genre from flickering between updates.
-- **More labels for free:** the same model also scores instruments (guitar, drums, violin…) and moods (happy, sad, exciting…). These are the next things to add to the output.
+Built with React, WebGL and small models that run inside the browser. The chord, key and instrument models were trained for this project.
 
-## Vision test build
+## Good to know
 
-The camera side is being built and tested on **still images** first, so each part can be checked on its own before it runs live.
+SeeSound is a student project and still a prototype. Chords are estimates, and loud or crowded mixes are harder. It has been tested in Chrome on a computer, but **not yet on a real phone**. [All known limits](docs/guide.md#known-limits).
 
-```
- image ─► detector (OWL-ViT, text prompts) ─► normalize ─► score threshold ─► NMS ─► who holds what + drop audience ─► stage position ─► SceneFrame
-          src/vision/detector.js               └──────── src/vision/postprocess.js ────────┘  assign.js, audience.js          position.js     pipeline.js
-```
+## Learn more
 
-- **One slow stage, the rest instant.** Only the detector needs the model. Its raw output is kept (with a very low threshold), so every later stage can be re-run with new settings in milliseconds: move a slider in the lab, or use `--raw-in` on the command line.
-- **Every stage's output is kept** (`runPipeline().stages`), so a wrong answer can be traced. The lab draws them as switchable layers: all detections, after threshold + NMS, final performers, the labels (green dashed) and the errors (red).
-- **Errors name their cause:** `detector`, `threshold`, `nms`, `assignment`, `audience` or `position`. The report counts errors by cause, so you know which stage to fix first.
-- **Oracle mode** feeds the labels' own boxes in place of the detector. Anything still wrong is then a bug in assignment or position, not the model.
-- **Who holds what** is geometric for now: an instrument belongs to the person it overlaps most (a drummer who is mostly *inside* the kit's box counts too). Each person gets at most one instrument; microphones lose ties against real instruments. Pose ("hands on the instrument") can replace `associationScore()` later without touching the rest.
-- **The audience is left out** (`src/vision/audience.js`), by two rules with their own settings: people **cut off by the bottom edge** who start low in the frame (heads in front of the camera, `audienceLine`), and people **well below the highest instrument player** (a crowd further back, `belowStage`). Holding a real instrument always makes someone a performer; a microphone doesn't, because mic stands stand in front of the crowd. People on stage pick instruments first, so a head in front of the drum kit can't take it from the drummer. The lab shows removed audience as a grey layer, and labels can list `audience` boxes to measure the filter.
-- **How to use it:** with `npm run dev` running, open `http://localhost:5173/vision-lab.html`, add images, press *Load model* then *Run model on new images*, and load a labels file. The labelling format, metrics and command-line examples are in [`data/vision_testset/README.md`](data/vision_testset/README.md). The lab can run ten detectors (OWL-ViT, OWLv2, Grounding DINO, D-FINE Objects365, RF-DETR, RT-DETR) on the CPU or the GPU (WebGPU).
-
-### Comparing detectors on the GPU (prototype)
-
-`eval/vision_bench/` is a Python bench that runs 28 detectors on an NVIDIA GPU: OWL-ViT/OWLv2, Grounding DINO, MM-Grounding-DINO, YOLO-World, YOLOE, D-FINE (Objects365 and COCO), RF-DETR, RT-DETR, YOLO11 and YOLO26. It saves each one's raw output in the same format the lab reads. All scoring stays in the JavaScript above, so every model is judged the same way. Classes, prompts and each model's label names live in one file, `src/vision/classes.json`, shared by both sides.
-
-```bash
-cd eval/vision_bench
-export UV_PROJECT_ENVIRONMENT=~/.seesound-bench-venv     # keep the ~5 GB environment out of synced folders
-uv sync                                                  # Python 3.12, PyTorch + CUDA, transformers, ultralytics, rfdetr
-uv run --no-sync python -m seesound_bench.run --list
-uv run --no-sync python -m seesound_bench.run --labels labels.json --images <folder> --models all --out out/
-cd ../.. && npm run compare:vision -- --labels labels.json --raw-dir eval/vision_bench/out --sweep --combine yolo26n+owlvit-b32
-```
-
-`--combine person+instrument` pairs a people-only detector with an instrument detector. `--sweep` finds each model's best score thresholds, because models score on different scales; it's tuned on the test images themselves, so it's optimistic. A first run on 4 photos (too few to trust) found people easy (YOLO26n: 31 ms), while instrument type (bass vs electric vs acoustic guitar) was the weak point for every fast model. YOLO-World v2 L was the best fast option: 46 ms per image, every instrument family right, guitar type often wrong. All licences are fine for this non-commercial project. Ultralytics models are AGPL-3.0.
-
-## Project structure
-
-```
-src/
-├── audio/          capture (AudioWorklet routing), resampling, ring buffer: no framework code
-├── genre/          genre taxonomy, scoring, smoothing, MusicFrame builder: pure functions
-├── model/          Web Worker that loads and runs the model
-├── hooks/          useGenreListener: connects audio, worker and React state
-├── components/     React UI (StartScreen, Stage, Controls, Scores, inspector)
-├── ui/             pure helpers for UI text and colour strength
-├── vision/         camera side: detector, pipeline stages, SceneFrame (no React)
-│   └── eval/       labels, matching, metrics with error causes, reports
-├── vision-lab/     the vision test lab page (vision-lab.html)
-├── App.jsx
-└── main.jsx
-public/
-└── capture-worklet.js   audio-thread processor
-tests/              Vitest unit and component tests, plus the AudioSet label list
-data/               taxonomy.json and dataset manifests (no audio files)
-docs/               project plan and week-1 checklists
-scripts/            build helpers
-```
-
-Planned folders: `src/visual/` (colour renderer), `eval/` (evaluation notebooks and reports) and `design/` (exported design work).
-
-## The shared data formats
-
-Every module talks through two small formats. That way the audio, vision and visual work can happen in parallel using fake data.
-
-```js
-// MusicFrame: what the audio side hears
-{
-  t: 18342.5,                    // ms, performance.now()
-  isMusic: 0.93,
-  genre: { top: "Techno", family: "Electronic",
-           scores: { "Techno": 0.61, "House music": 0.34 } },
-  mood: { "Exciting music": 0.52 },                 // planned
-  instruments: { "Synthesizer": 0.71 },             // planned
-  features: { loudness: 0.72, pitchHz: 220, beat: true }  // planned
-}
-
-// SceneFrame: what the camera sees (planned)
-{
-  t: 18340.0,
-  performers: [
-    { id: 3, box: [0.12, 0.30, 0.18, 0.55],        // x, y, w, h as 0–1 fractions
-      instrument: "Electric guitar", conf: 0.88, playing: true,
-      position: "left" }                            // left | center | right, as the camera sees it (proposed)
-  ]
-}
-```
-
-The genre part of `MusicFrame` is already produced by `toMusicFrame()` in `src/genre/scoring.js`. `SceneFrame` is produced by `runPipeline()` in `src/vision/pipeline.js` (from still images for now). `playing` stays `null` until pose or sound matching exists. `position` is a proposed addition: agree it with the team before relying on it.
-
-## Roadmap
-
-| Phase | Demo | Main work |
-|---|---|---|
-| **0 · Week 1** | Genre from the mic or a file ✅ | Genre prototype, test set and baseline accuracy, research and wireframes |
-| **1 · Weeks 2–4** | Music becomes live colour | Real-time pitch, beat and loudness; instruments and mood; renderer v1 with 3 presets |
-| **2 · Weeks 5–7** | Colour around each player on camera | Instrument and performer detector, "who is playing", tracking, camera overlay |
-| **3 · Weeks 8–10** | Field test at a real gig | Matching sounds to players, phone performance, profile editor, installable web app (PWA) |
-| **4 · Later** | Plug into other apps | JS SDK for music apps, native or AR app |
-
-## Team
-
-| Role | Owns |
-|---|---|
-| **ML and integration** | Audio and vision models, the shared data formats, the repo, the weekly demo |
-| **Data** | Datasets and labelling, evaluation reports, colour-mapping data |
-| **UI/UX** | Synesthesia research and interviews, Figma designs, the React UI and colour renderer, usability tests |
-
-The full plan is in `docs/plan.html` and the day-1 checklists are in `docs/week1-checklist.html`. Open either file in a browser.
-
-## Contributing
-
-1. **Branch from `main`** using `feat/…`, `fix/…`, `data/…` or `design/…`, for example `feat/beat-detection`.
-2. **Write the test first** for any new logic. Keep coverage at 80% or more (`npm run coverage`).
-3. **Commit messages** follow [Conventional Commits](https://www.conventionalcommits.org/): `feat:`, `fix:`, `test:`, `docs:`, `refactor:`, `chore:`, `perf:`.
-4. **Open a pull request** with a short description and a screenshot or clip for anything visual. One other teammate reviews it.
-5. Don't change `MusicFrame` or `SceneFrame` without agreement from all three people.
-
-**Code style:** keep functions small and pure where you can, and never mutate shared data (return new objects). Audio and ML code must not import React.
-
-## Data and privacy rules
-
-- **No audio, video or datasets in git.** Keep them on the team's shared drive, and commit only manifests (`*.csv`), notebooks and reports.
-- **Record the source and licence** of every clip. GTZAN and YouTube clips are for internal evaluation only.
-- **Ask for consent before any interview or recording.** Keep personal data out of the repo.
-- **The camera and mic stay on the device** unless "Identify songs online" is switched on: then short clips (5 s for Shazam, 12 s for AudioTag) go to the configured service for recognition. It's off by default, and nothing is ever recorded or stored.
-
-## Licences of the models
-
-| Model | Licence | Use |
-|---|---|---|
-| AST (AudioSet) | BSD-3-Clause | quick genres, music check |
-| [Basic Pitch (Spotify)](https://github.com/spotify/basic-pitch/blob/v0.4.0/LICENSE) | Apache-2.0 | polyphonic notes |
-| CLAP (LAION) | Apache-2.0 | Japanese styles |
-| [MediaPipe Selfie Segmentation](https://huggingface.co/onnx-community/mediapipe_selfie_segmentation) (Google) | Apache-2.0 | AR: people's outlines, so ribbons pass behind them |
-| stream-audio-fingerprint (landmark fingerprinting) | MPL-2.0 | offline library recognition |
-| rusty-chromaprint-wasm (Chromaprint) | MIT | file fingerprints |
-| AcoustID database | free for non-commercial use (CC BY-SA data) | file identification; needs a free key |
-| Shazam API by apidojo (RapidAPI, unofficial) | RapidAPI terms; free Basic plan ≈ 500 requests a month | opt-in; sends 5 s of audio per identification |
-| AudioTag (song recognition) | free for non-commercial use (3 h of audio a month) | opt-in; sends 12 s of audio per identification |
-| LRCLIB (lyrics) | open, free | lyrics text belongs to its rights holders. Display only, don't redistribute |
-| [Lyrica](https://github.com/Wilooper/Lyrica) | MIT (software) | Optional lyric lookup. Lyrics remain subject to their respective rights and provider terms. |
-| iTunes Search / Apple Music artwork | Apple's terms | album art and genre, display only |
-| **MAEST (MTG-UPF)** | **CC BY-NC-SA 4.0** | detailed styles: **non-commercial use only**. Fine for this prototype, but it would need replacing or licensing before any commercial release |
-
-## Known limits
-
-- AudioSet's genre labels come from YouTube and lean towards Western music, so some genres will be confused. The baseline evaluation will measure how much.
-- Library recognition only knows songs you've added. Album art and genre for library songs come from iTunes, and only when the artist and title match exactly.
-- AcoustID identifies whole files; it isn't meant for short mic clips (Shazam, AudioTag or the library handle those).
-- The live chord colours fold every chord into major or minor (Sound details shows sevenths, sus, dim, aug and power chords). Chords lag a real change by a few hundred milliseconds, strummed guitar with loud drums is the hardest case, and dense mixes or heavy distortion can blur it. The real-song benchmark uses real chord charts and timings but a synthesized band, so it is not yet a measurement on real recordings.
-- Instrument detection depends on the AudioSet model hearing the instrument; bass is hard to hear through a phone microphone, which removes most sound below about 180 Hz. Beat tracking needs a clear pulse (drums or strong attacks) and can lock onto half or double time; tuning is assumed to be A = 440 Hz.
-- MAEST takes about 10–15 s per analysis in the browser (it runs on the CPU, over 30 s of audio), so detailed styles lag a song change by up to about 30 s. The quick genre reacts within a few seconds.
-- Japanese-style detection relies on text descriptions and **hasn't been measured on real Japanese recordings yet**. Expect mistakes, especially between J-pop, K-pop and Western pop.
-- The 4-bit GPU model is less confident than the 8-bit CPU model: it ranks genres the same way, with lower percentages.
-- Without WebGPU (older browsers, or some laptops), each analysis takes several seconds on the CPU.
-- Cross-origin isolation uses `credentialless`, which Chromium browsers support. Other browsers fall back to a single CPU thread.
-- Not yet tested with loud, distorted concert audio.
-- Only tested in Chromium browsers so far.
-- The vision test build uses a general zero-shot detector, not one trained on stages. A first check on two real gig photos found every performer, but mixed up bass and electric guitar, and gave a drummer hidden behind the kit the wrong instrument. Expect many false instrument boxes until there's a trained detector; the real numbers will come from the labelled test set. Stage position uses fixed thirds of the image, so a performer near a boundary can land in the next column.
+- [Full guide](docs/guide.md): every feature, command and setting
+- [How the chord model is trained](scripts/chord-model/README.md) and [how well it does](eval/reports/chords.md)
+- [Where the music data comes from](data/progressions/SOURCES.md) and [model licences](docs/guide.md#licences-of-the-models)
+- [What chromesthesia is](docs/chromesthesia-research.md): the research behind it
+- [How to contribute](docs/guide.md#contributing)
 
 ---
 
-*Private project. All rights reserved for now; a licence will be chosen before any public release.*
+<sub>All rights reserved for now. Some parts, such as the MAEST style model, are for non-commercial use only.</sub>

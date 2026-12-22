@@ -7,6 +7,8 @@ import { MAX_PLAYERS } from './playerMask.js';
 
 /** Strands of light: up to four chord notes, and the melody in the last slot. */
 export const MAX_NOTES = 5;
+/** Melody notes whose forms of light can be on screen at once (blooms.js). */
+export const MAX_BLOOMS = 6;
 export const VERTEX = `
 attribute vec2 aPos;
 varying vec2 vUv;
@@ -30,6 +32,8 @@ uniform float uPulse;
 uniform float uWave;      // age of the last beat's ripple: 0 = just landed, 1 = gone
 uniform vec4 uSound;      // leading note's RGB and the smoothed energy
 uniform vec4 uNotes[${MAX_NOTES}]; // each strand's RGB and strength; the last one is the melody
+uniform vec4 uBlooms[${MAX_BLOOMS}];      // each form's place in the view, age (0–1) and size
+uniform vec4 uBloomColors[${MAX_BLOOMS}]; // each form's RGB and strength
 uniform float uAmount;    // 0 = no light (silence), 1 = full
 uniform float uPrism;
 uniform float uGlitch;
@@ -40,6 +44,8 @@ uniform vec4 uRects[${MAX_PLAYERS}];
 uniform float uRectCount;
 uniform sampler2D uPeople; // the people's outline over the view, unmirrored
 uniform float uHasPeople;
+uniform sampler2D uPeopleBefore; // the outline before that one, and how far the view has moved on from it (0–1)
+uniform float uPeopleTurn;
 
 vec2 toVideo(vec2 s) {
   float va = uVideoSize.x / uVideoSize.y;
@@ -62,7 +68,7 @@ float stageOnly(vec2 s) { return 1.0 - smoothstep(uLine - 0.12, uLine + 0.03, s.
 float behindPeople(vec2 s) {
   if (uHasPeople > 0.5) {
     vec2 m = uMirror > 0.5 ? vec2(1.0 - s.x, s.y) : s;
-    return 1.0 - smoothstep(0.3, 0.6, texture2D(uPeople, m).r);
+    return 1.0 - smoothstep(0.3, 0.6, mix(texture2D(uPeopleBefore, m).r, texture2D(uPeople, m).r, uPeopleTurn));
   }
   vec2 v = toVideo(s);
   float open = 1.0;
@@ -151,6 +157,39 @@ vec2 petals(vec2 d) {
 }
 `;
 
+const BLOOMS = `
+// One form per melody note: it opens quickly, drifts up and fades. Round, or square with the equaliser's bars; petals
+// with the turning pattern.
+vec4 blooms(vec2 p) {
+  vec4 light = vec4(0.0);
+  for (int i = 0; i < ${MAX_BLOOMS}; i++) {
+    vec4 tone = uBloomColors[i];
+    if (tone.a <= 0.0) continue;
+    vec4 form = uBlooms[i];
+    float age = form.z;
+    vec2 d = p - metric(form.xy) + vec2(0.0, 0.1 * age);
+    float reach = form.w * (0.35 + 0.65 * (1.0 - exp(-age * 7.0))) * (1.0 + 0.25 * age);
+    float far = mix(length(d), max(abs(d.x), abs(d.y)), uGlitch);
+    far *= 1.0 + 0.16 * uKaleido * cos(6.0 * atan(d.y, d.x + 0.0001) + age * 2.0);
+    float r = far / reach;
+    if (r > 1.6) continue;
+    float soft = 0.2 + 0.14 * uDream + 0.15 * age;
+    float body = (1.0 - smoothstep(0.35, 1.1, r)) * (0.75 - 0.3 * age);
+    float rim = exp(-pow((r - 0.85) / soft, 2.0)) * (0.35 + 0.35 * age); // the glow opens into a ring as it fades
+    float core = exp(-r * r * 14.0) * (1.0 - age);
+    float shown = tone.a * smoothstep(0.0, 0.05, age) * pow(1.0 - age, 1.4);
+    vec3 c = tone.rgb * (body + rim) + vec3(core * 0.45);
+    if (uPrism > 0.5) { // the rim parts into a fine spectrum, like the strands
+      vec3 q = (vec3(r - 0.95) + vec3(-0.12, 0.0, 0.12)) / soft;
+      c += exp(-q * q) * 0.16;
+    }
+    light.rgb += c * shown;
+    light.a = 1.0 - (1.0 - light.a) * (1.0 - clamp((body + rim) * shown, 0.0, 1.0));
+  }
+  return light;
+}
+`;
+
 const MAIN = `
 void main() {
   vec2 p = metric(vUv);
@@ -162,9 +201,10 @@ void main() {
   float ring = (length(p - middle) - uWave * 1.5) / 0.02;
   ring = exp(-ring * ring) * (1.0 - uWave) * (1.0 - uWave) * step(uWave, 0.999);
   light += vec4(uSound.rgb, 0.4) * ring * 0.35;
+  light += blooms(p) * (1.0 - 0.6 * clamp(light.a, 0.0, 1.0)); // the notes lie behind the strands
   light = clamp(light, 0.0, 1.0);
   light += colorField(vUv) * (1.0 - light.a); // the colour lies behind the strands
   gl_FragColor = clamp(light, 0.0, 1.0) * behindPeople(vUv) * stageOnly(vUv) * uAmount; // premultiplied
 }`;
 
-export const FRAGMENT = COMMON + CLEARING + COLOR_FIELD + RIBBONS + MAIN;
+export const FRAGMENT = COMMON + CLEARING + COLOR_FIELD + RIBBONS + BLOOMS + MAIN;
