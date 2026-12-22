@@ -62,3 +62,11 @@ The [pinned ChoCo distribution](https://github.com/smashub/choco/tree/5fe168fd55
 | Classical | 5 % | ChoCo When in Rome (449), Schubert Winterreise (240) |
 
 All ChoCo partitions come from the [pinned release](https://github.com/smashub/choco/tree/5fe168fd55be5c84512abcfbc4e6f1b1f8f0092a) as its converted Harte annotations, under [CC BY 4.0](https://github.com/smashub/choco/blob/main/LICENSE.md). Left out on purpose: Chordify, Mozart piano sonatas and JAAH (CC BY-NC-SA: share-alike would bind the shipped statistics) and the four partitions the real-song benchmark tests on. Only aggregate probabilities are shipped, about 9 kB; no chart, title or artist from these collections.
+
+### Chord model fine-tuning (candidate, not shipped)
+
+Used by `scripts/chord-model/` and reported in `eval/reports/chord_finetune.md`. No recording is in the repository.
+
+- [GuitarSet](https://zenodo.org/records/3371780), Xi et al. (ISMIR 2018), CC BY 4.0: accompaniment takes and performed chords.
+- [Schubert Winterreise Dataset v2.1](https://zenodo.org/records/10839767), Weiß et al., CC BY 3.0 for the dataset. Performance HU33 is public domain and was trained on. Performance SC06 (Randall Scarlata and Jeremy Denk, Isabella Stewart Gardner Museum) is CC BY-NC-ND 3.0 in its licence file and was only tested on.
+- The four ChoCo partitions of the real-song benchmark above, CC BY 4.0, rendered as a synthesized band.

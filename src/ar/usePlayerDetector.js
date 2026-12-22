@@ -1,6 +1,6 @@
 import { motionReader } from './bodyMotion.js';
 import { useEffect, useRef, useState } from 'react';
-import { runPipeline } from '../vision/pipeline.js';
+import { resolveConfig, runPipeline } from '../vision/pipeline.js';
 import {
   AR_MODEL_ID, DETECT_EVERY_MS, DETECT_SIDE, SLOW_LIMIT, SLOW_MS,
   canRunDetector, detectorDevice, holdPlayers, nextDetectDelay, performerBoxes, spotTargets,
@@ -8,9 +8,12 @@ import {
 
 const HAVE_CURRENT_DATA = 2;
 const JPEG_QUALITY = 0.84;
+// personThreshold: low, because weak person boxes are already filtered by shape before the pipeline.
+// instrumentThreshold: D-FINE scores higher than the OWL-ViT the defaults are for; 0.2 beat 0.1 on both labelled sets.
+const PIPELINE = resolveConfig({ personThreshold: 0.14, instrumentThreshold: 0.2 });
 const IDLE = Object.freeze({ status: 'off', boxes: [], targets: [], error: null });
 
-const makeWorker = () => new Worker(new URL('../vision/detector.worker.js', import.meta.url), { type: 'module' });
+const makeWorker = () => new Worker(new URL('./detector.worker.js', import.meta.url), { type: 'module' });
 
 /** A small JPEG of the current camera frame, or null when there is no frame yet. */
 export async function grabFrame(video, doc = globalThis.document) {
@@ -25,7 +28,7 @@ export async function grabFrame(video, doc = globalThis.document) {
 
 /**
  * Finds the band (people + instruments, audience set apart) in the camera picture with the vision detector,
- * about every 1.5 s while `enabled`. Weak phones, slow detections and load errors fall back to status
+ * every 0.6 to 1.5 s while `enabled`. Weak phones, slow detections and load errors fall back to status
  * 'unavailable' | 'slow' | 'error' with no boxes, and the crowd line takes over.
  * @param {{ current: HTMLVideoElement|null }} videoRef
  * @param {boolean} enabled
@@ -49,13 +52,7 @@ export function usePlayerDetector(videoRef, enabled, { createWorker = makeWorker
       setState({ status: 'unavailable', boxes: [], targets: [], error: null });
       return undefined;
     }
-    let worker;
-    try {
-      worker = create();
-    } catch (error) {
-      setState({ status: 'error', boxes: [], targets: [], error: error.message });
-      return undefined;
-    }
+    let worker = null;
     const read = motionReader();
     let frame = null;
     let timer = null;
@@ -65,11 +62,10 @@ export function usePlayerDetector(videoRef, enabled, { createWorker = makeWorker
     const phone = navigator.maxTouchPoints > 0;
     let device = detectorDevice(navigator);
     let frameErrors = 0;
-    const loadModel = () => worker.postMessage({ type: 'load', modelId: AR_MODEL_ID, device });
     const fail = (status, error = null) => {
       isStopped = true;
       clearTimeout(timer);
-      worker.terminate();
+      worker?.terminate();
       heldRef.current = { boxes: [], targets: [], seenAt: 0 };
       setState({ status, boxes: [], targets: [], error });
     };
@@ -88,7 +84,21 @@ export function usePlayerDetector(videoRef, enabled, { createWorker = makeWorker
       worker.postMessage({ type: 'detect', id: nextId, blob });
       nextId += 1;
     }
-    worker.onmessage = ({ data }) => {
+    /** Loads the model in a worker of its own: once the GPU has failed in one, the CPU fails there too. */
+    function start() {
+      worker?.terminate();
+      try {
+        worker = create();
+      } catch (error) {
+        fail('error', error.message);
+        return;
+      }
+      worker.onmessage = onMessage;
+      worker.onerror = (event) => fail('error', event.message || 'the detector stopped');
+      setState({ status: 'loading', boxes: [], targets: [], error: null });
+      worker.postMessage({ type: 'load', modelId: AR_MODEL_ID, device });
+    }
+    function onMessage({ data }) {
       if (isStopped) return;
       if (data.type === 'ready') {
         setState({ status: 'ready', boxes: [], targets: [], error: null });
@@ -110,7 +120,7 @@ export function usePlayerDetector(videoRef, enabled, { createWorker = makeWorker
           const w = box.xmax - box.xmin;
           return h >= 12 && h <= data.height * 0.34 && h >= w * 1.5 && h <= w * 6;
         });
-        const { stages } = runPipeline(raw, { width: data.width, height: data.height }, { personThreshold: 0.14 });
+        const { stages } = runPipeline(raw, { width: data.width, height: data.height }, PIPELINE);
         heldRef.current = holdPlayers(heldRef.current, performerBoxes(stages.performers), performance.now());
         setState({ status: 'ready', frame, boxes: heldRef.current.boxes, targets: spotTargets(stages.performers), audience: spotTargets(stages.audience), error: null });
         schedule(nextDetectDelay(data.ms));
@@ -118,19 +128,16 @@ export function usePlayerDetector(videoRef, enabled, { createWorker = makeWorker
         // Some phones expose WebGPU but cannot run this model on their adapter.
         if (device === 'webgpu' && (data.id === undefined || ++frameErrors >= 2)) {
           device = 'wasm';
-          setState({ ...IDLE, status: 'loading' });
-          loadModel();
+          start();
         } else if (data.id === undefined) fail('error', data.message);
         else schedule(DETECT_EVERY_MS); // one bad frame: try the next
       }
-    };
-    worker.onerror = (event) => fail('error', event.message || 'the detector stopped');
-    setState({ status: 'loading', boxes: [], targets: [], error: null });
-    loadModel();
+    }
+    start();
     return () => {
       isStopped = true;
       clearTimeout(timer);
-      worker.terminate();
+      worker?.terminate();
     };
   }, [enabled, videoRef]);
 

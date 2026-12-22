@@ -26,6 +26,8 @@ testImages/
 *.jpeg
 *.png
 *.webp
+# drawn by the app itself for the README, no photos
+!docs/readme/*.webp
 *.avif
 testImages/
 eval/vision_bench/out/

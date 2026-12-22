@@ -43,6 +43,10 @@ test('a song heard by the microphone becomes a poster that can be named and is k
   await page.getByRole('textbox', { name: 'Song name' }).fill('Busker at the station');
   await page.waitForTimeout(500);
   await page.screenshot({ path: join(RENDER_DIR, 'heard-poster.png') });
+  await page.getByRole('button', { name: 'Shuffle' }).click();
+  expect(await page.evaluate(() => Object.values(JSON.parse(localStorage.getItem('seesound.posters')))[0].version)).toBe(1);
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: join(RENDER_DIR, 'heard-poster-shuffled.png') });
   await page.getByRole('button', { name: 'Close' }).click();
   await page.getByRole('tab', { name: 'Songs' }).click();
   await expect(page.getByRole('button', { name: 'Poster of Busker at the station' })).toBeVisible();

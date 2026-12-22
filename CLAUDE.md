@@ -1,6 +1,6 @@
 # Notes for Claude
 
-SeeSound shows music as colour. `README.md` says what each part does; this file holds what the code does not say.
+SeeSound shows music as colour. `README.md` is the front page and `docs/guide.md` says what each part does; this file holds what the code does not say.
 Keep it current when a decision changes. The repository is public: no private details, keys or local paths here.
 
 ## Where things stand (22 December 2026)
@@ -8,15 +8,20 @@ Keep it current when a decision changes. The repository is public: no private de
 Finished, and covered by unit and browser tests:
 
 - The app rebuilt from the design boards: Listen, Explore, Play and Songs, with one main job per screen.
-- AR camera: ribbons behind people, recording to one video.
+- AR looks that grow from the song alone (`src/ar/vision/`): Bloom (default), Door and World, with a finished flower per song and a garden (`src/garden/`). They must not use detection: the user found that ribbons missed objects and the main subject. Ribbons stay as the fourth choice; their style is in the settings.
+- AR camera ribbons: ribbons behind people, a form of light for each melody note (`src/ar/blooms.js`), recording to one video. The band detector runs on the GPU in its own worker (`src/ar/detector.worker.js`); do not move it back to the vision lab's runtime, which cannot run D-FINE there.
 - Trained models for chords, key and instruments (`src/sound/harmony/chordModel.json`, `src/harmony/chordKeyWeights.json`, `src/sound/instrumentModel.json`).
-- Song posters in four styles, the voice glider game, posters of whatever is heard (`src/heard/`), and note colours in the header.
+- Song posters in twelve styles, each with several compositions picked by the song and changed with Shuffle (`src/poster/styles/`), the voice glider game, posters of whatever is heard (`src/heard/`), and note colours in the header.
 
 Not done or not known:
 
 - Never tried on a real phone: recording, sharing, the glider with a real voice, posters through a phone microphone.
-- Songs that follow each other without a pause share one poster.
+- Songs that follow each other without a pause share one poster unless a second one is recognised. After a song from Songs, only another song from Songs is: online identification waits while one plays.
+- The AR rule against fans and air conditioners (`MACHINE` in `src/ar/musicDetector.js`) is set on generated hums, not yet on real recordings: run `eval/music_gate.mjs` on some. Solo singing and distant music are still often missed.
+- The AR band camera's person and instrument limits were not tried on a real stage after the settings fix.
 - The AR camera page makes no posters.
+- On an Android phone World fell into blocks of 8 by 8 pixels: it seems to keep moving pixels that have left a shader loop. In the looks' shaders, running on after a `break` or `continue` must change nothing (`e2e/ar-vision-gpu.spec.js`). The fix was confirmed there. On a desktop GPU, per pixel, Bloom costs about 0.6 of the ribbons, Door 1.2 and World 1.5. Each look draws as sharply as the device keeps smooth (`src/ar/vision/sharpness.js`): the user found 512 pixels far too coarse. Slowing the processor in Chrome does not slow the GPU: time the GPU too.
+- Chord model v6 stays: a fine-tuned candidate is better live but not on opened files (`eval/reports/chord_finetune.md`), and the 27 held-out songs are no longer available.
 - Bass guitar in a full band is mostly missed.
 - Titles found online and Japanese-style detection are not measured on real Japanese songs.
 
@@ -25,7 +30,7 @@ Not done or not known:
 - **Design first.** Draw a redesign on the Claude Design canvas (artifact "SeeSound AR — seeing music like a chromesthete"), then build it and match the boards.
 - **Calm screens.** No layout jumps or flicker: live values get fixed sizes. Few values at a glance, readable text, detail one press away. Do not squeeze everything into one screen.
 - **Little text.** Short, natural Japanese, with type as good as the English. Every string goes in both `src/ui/i18n/en.js` and `ja.js`; Japanese is the default.
-- **AR.** Never blur faces or the picture. It must suit daily life, not only concerts. Colours must be easy to see and tell apart. Ribbons go behind people.
+- **AR.** Looks must be beautiful first, not a camera filter or loose shapes floating about, and give people a reason to come back. Never blur faces or the picture. It must suit daily life, not only concerts. Colours must be easy to see and tell apart. Ribbons go behind people.
 - **Cheap phone microphones.** Detection must work through one. Score every accuracy change under the "Cheap phone mic" condition in `src/sound/eval/degrade.js` as well as clean.
 - **Non-commercial.** Data under licences such as CC BY-NC is allowed, with credit in `data/progressions/SOURCES.md`.
 - **Private by default.** Sound stays on the device.

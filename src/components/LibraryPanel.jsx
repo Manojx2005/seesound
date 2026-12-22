@@ -35,7 +35,7 @@ export function stripeGradient(stripe) {
 export const coverOf = (song) => (song?.stripe?.length ? stripeGradient(song.stripe.slice(0, COVER_CHORDS)) : null);
 
 /** A song as a cover made of its own chords. The whole tile opens it; the corner buttons show its poster and remove it. */
-const SongCover = memo(function SongCover({ song, style, onRemove, onOpen, onPoster }) {
+const SongCover = memo(function SongCover({ song, style, version, onRemove, onOpen, onPoster }) {
   const text = chordText(song);
   const hasArt = song.stripe?.length > 0;
   const canOpen = Boolean(onOpen) && song.chordCount > 0;
@@ -44,7 +44,7 @@ const SongCover = memo(function SongCover({ song, style, onRemove, onOpen, onPos
     <li className="song-cover">
       <div className="cover-art">
         {hasArt
-          ? <CoverArt song={song} style={style} label={text} />
+          ? <CoverArt song={song} style={style} version={version} label={text} />
           : <p className="cover is-empty">{text}</p>}
         {hasArt && <button type="button" className="cover-poster" aria-label={t('poster.open', { title: song.title })} onClick={() => onPoster(song.id)}>{t('poster.title')}</button>}
       </div>
@@ -58,10 +58,10 @@ const SongCover = memo(function SongCover({ song, style, onRemove, onOpen, onPos
 });
 
 /** A song that was heard, not added: its whole tile opens its poster. */
-const HeardCover = memo(function HeardCover({ song, title, style, onRemove, onPoster }) {
+const HeardCover = memo(function HeardCover({ song, title, style, version, onRemove, onPoster }) {
   return (
     <li className="song-cover">
-      <div className="cover-art"><CoverArt song={song} style={style} /><span className="cover-poster" aria-hidden="true">{t('poster.title')}</span></div>
+      <div className="cover-art"><CoverArt song={song} style={style} version={version} /><span className="cover-poster" aria-hidden="true">{t('poster.title')}</span></div>
       <button type="button" className="cover-name" aria-label={t('poster.open', { title })} onClick={() => onPoster(song.id)}>{title}</button>
       <button type="button" className="icon-button cover-remove" onClick={() => onRemove(song.id)} aria-label={t('library.remove', { title })}><Icon name="close" size={16} /></button>
     </li>
@@ -69,7 +69,7 @@ const HeardCover = memo(function HeardCover({ song, title, style, onRemove, onPo
 });
 
 /** The songs heard lately, by the microphone or from a file. */
-function HeardSongs({ heard, styleOf, onPoster }) {
+function HeardSongs({ heard, posters, onPoster }) {
   const lang = useLang();
   const [isAllShown, setAllShown] = useState(false);
   const { songs, remove } = heard;
@@ -78,7 +78,7 @@ function HeardSongs({ heard, styleOf, onPoster }) {
     <section className="heard-songs" aria-labelledby="heard-title">
       <h2 id="heard-title">{t('heard.songs')}</h2>
       <ul>{(isAllShown ? songs : songs.slice(0, MAX_HEARD_LISTED)).map((song) => (
-        <HeardCover key={song.id} song={song} title={heardTitle(song, lang)} style={styleOf(song.id)} onRemove={remove} onPoster={onPoster} />
+        <HeardCover key={song.id} song={song} title={heardTitle(song, lang)} style={posters.styleOf(song.id)} version={posters.versionOf(song.id)} onRemove={remove} onPoster={onPoster} />
       ))}</ul>
       {hidden > 0 && <button type="button" className="text-button" onClick={() => setAllShown(true)}>{t('library.more', { count: hidden })}</button>}
     </section>
@@ -95,7 +95,7 @@ export function LibraryPanel({ library, heard = NOTHING_HEARD, onOpen = null, on
   const lang = useLang();
   const [isAllShown, setAllShown] = useState(false);
   const [posterId, setPosterId] = useState(null);
-  const { styleOf, setStyle } = usePosterStyles();
+  const posters = usePosterStyles();
   const { songs, adding, error, addFiles, removeSong } = library;
   const heardOf = heard.songs.find(({ id }) => id === posterId);
   const posterOf = heardOf ? { ...heardOf, title: heardTitle(heardOf, lang) } : songs.find(({ id }) => id === posterId);
@@ -118,14 +118,14 @@ export function LibraryPanel({ library, heard = NOTHING_HEARD, onOpen = null, on
       {isEmpty && adding.length === 0 && (
         <FilePicker className="library-empty" isMultiple onFiles={addFiles}><span className="listen-disc"><Icon name="plus" size={34} /></span>{t('library.empty')}</FilePicker>
       )}
-      {hasHeard && <HeardSongs heard={heard} styleOf={styleOf} onPoster={setPosterId} />}
+      {hasHeard && <HeardSongs heard={heard} posters={posters} onPoster={setPosterId} />}
       {hasHeard && (songs.length > 0 || children) && <h2 className="covers-title">{t('library.added')}</h2>}
       <div className="covers">
         {children}
-        <ul>{(isAllShown ? songs : songs.slice(0, MAX_LISTED)).map((song) => <SongCover key={song.id} song={song} style={styleOf(song.id)} onRemove={removeSong} onOpen={onOpen} onPoster={setPosterId} />)}</ul>
+        <ul>{(isAllShown ? songs : songs.slice(0, MAX_LISTED)).map((song) => <SongCover key={song.id} song={song} style={posters.styleOf(song.id)} version={posters.versionOf(song.id)} onRemove={removeSong} onOpen={onOpen} onPoster={setPosterId} />)}</ul>
       </div>
       {hidden > 0 && !isAllShown && <button type="button" className="text-button" onClick={() => setAllShown(true)}>{t('library.more', { count: hidden })}</button>}
-      {posterOf && <PosterSheet song={posterOf} style={styleOf(posterId)} onStyle={(style) => setStyle(posterId, style)}
+      {posterOf && <PosterSheet song={posterOf} style={posters.styleOf(posterId)} version={posters.versionOf(posterId)} onStyle={(...choice) => posters.setStyle(posterId, ...choice)}
         onRename={heardOf ? (name) => heard.rename(heardOf, name) : null} onClose={() => setPosterId(null)} />}
     </section>
   );

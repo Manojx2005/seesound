@@ -23,6 +23,7 @@ const SHAPES = {
   search: <><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.500 4.500" /></>,
   settings: <><path d="M4 7h10M18 7h2M4 17h2M10 17h10" /><circle cx="16" cy="7" r="2" /><circle cx="8" cy="17" r="2" /></>,
   poster: <><rect x="5" y="3" width="14" height="18" rx="2" /><path d="M5 17l5-5 3.500 3.500 2-2L19 17" /><circle cx="14.500" cy="8" r="1.500" /></>,
+  shuffle: <path d="M3 7h3.500c5 0 5.500 10 10.500 10h4M3 17h3.500c1.700 0 2.800-1.100 3.700-2.600M13.300 9.600C14.200 8.100 15.300 7 17 7h4M18 4l3 3-3 3M18 14l3 3-3 3" />,
   game: <><rect x="2.500" y="7" width="19" height="11" rx="5.500" /><path d="M8 10.500v4M6 12.500h4M15 13.500v.1M17.500 11.500v.1" /></>,
   songs: <><path d="M4 6h10M4 11h10M4 16h6" /><circle cx="16" cy="17" r="2.5" /><path d="M18.5 17V7l3 1" /></>,
 };

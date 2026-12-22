@@ -34,6 +34,50 @@ node eval/real_chords_batch.mjs <held-out songs>
 `--align-model` lines untimed sheets up with an earlier model's probabilities instead of note templates (far fewer
 songs dropped); the sheet's chord order still decides every label.
 
+## Fine-tuning on openly licensed music
+
+The songs v6 learned from are not kept with the project, so this second route starts from the shipped weights and trains
+on open recordings, in plain JavaScript (no Python, no install). It never writes the shipped file.
+
+```sh
+D=<folder outside the repository>
+node scripts/chord-model/fetch-open.mjs $D                    # lists sizes and licences; --yes downloads, after the owner agreed
+node scripts/chord-model/zip-stream.mjs $D/<set>/<file>.zip $D/<new folder>       # once per archive
+node scripts/chord-model/open-sets.mjs $D/songs.json --guitarset <dir> --winterreise <dir> --aam <dir>
+node scripts/chord-model/open-features.mjs $D/songs.json $D/features
+node scripts/chord-model/train.mjs $D/features $D/run
+node scripts/chord-model/select.mjs $D/songs.json $D/run $D/chosen.json           # tuning songs only
+node scripts/chord-model/compare.mjs $D/songs.json $D/chosen.json                 # test songs: once, at the end
+node scripts/chord-model/held-triads.mjs $D/chosen.json
+```
+
+`trial-set.mjs` renders a practice set to try all of this without recordings (`--choco <dir>` renders the chart benchmark).
+
+- **Splits** are fixed in `open-sets.mjs`: GuitarSet by player (player 00 is every clip of `real_charts.json`, so it is
+  never trained on), Winterreise by song (both singers together), AAM by song. Different GuitarSet players do play the
+  same pieces, so its test is of a new player, not of new music.
+- **Phones.** The app's "Cheap phone mic" always has the same room and noise. Training uses random phones and keeps that
+  one, and a second one, for testing (`augment.mjs`).
+- **Not forgetting.** The new model is held to v6's answers on the clean version of what it hears and to v6's weights,
+  and can be mixed back towards v6 (`train.mjs`, `select.mjs`).
+- The label readers were run on the real GuitarSet and Winterreise archives. AAM was never downloaded, so its reader is untried.
+- Winterreise has other versions of its recordings under the same file names (`03_ExtraMaterial`); only the main ones are read.
+  The singer SC06 is CC BY-NC-ND in its own licence file, so those recordings are tested on and never trained on.
+- Results: [`eval/reports/chord_finetune.md`](../../eval/reports/chord_finetune.md). The 27 held-out songs are no longer available to the team.
+
+### When a new model may replace the shipped one (fixed before training)
+
+1. On every set of real recordings, clean and cheap phone, live and file: the mean change is not below zero, and its 95%
+   interval does not reach below −1 point.
+2. On at least one of them the whole interval is above zero.
+3. The 27 held-out songs are among those sets. Without them nothing shows that it still reads real pop, and v6 stays.
+4. `held-triads.mjs` finds no chord newly wrong, and all tests pass.
+
+### Known weakness of v6 (2026-12-22)
+
+`held-triads.mjs` shows that v6 reads a plain held E minor without room or noise as E major (E2 bass) or B augmented
+(close position). The rules alone read it right, and so does v6 through the cheap phone.
+
 ## Shipped model (2026-12-22, v6, 256 hidden units)
 
 Chord score on the 27 held-out U-FRET songs, against the v4 model it replaces (same analysis code):

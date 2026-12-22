@@ -11,6 +11,7 @@
   :root:active-view-transition { scrollbar-width: none; }
   /* The page needs its own layer: the ribbons' layer lies over everything that has none, and would cover it. */
   .app > main { view-transition-name: page; }
+  ::view-transition { pointer-events: none; } /* a quick second press still counts */
   ::view-transition-group(*) { animation-duration: 320ms; animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1); }
   ::view-transition-old(root), ::view-transition-old(page) { animation-duration: 120ms; }
   ::view-transition-new(root), ::view-transition-new(page) { animation-duration: 240ms; }
@@ -48,6 +49,9 @@
     transition: background-color var(--fast), color var(--fast), border-color var(--fast), opacity var(--fast), transform var(--fast);
   }
   :is(.icon-button, .segmented button, .lens-button, .tabs button):active { transform: scale(0.95); }
+  .top-link:active, .lang-button:active { transform: scale(0.95); }
+  :is(.text-button, .row, .stage-more, .live-poster:enabled) { transition: opacity var(--fast); }
+  :is(.text-button, .row, .stage-more, .live-poster:enabled):active { opacity: 0.6; }
   .row .icon, .text-button .icon, .look-list > div > button .icon { transition: transform 220ms var(--ease); }
   .row:hover .icon, .text-button:hover .icon { transform: translateX(4px); }
   .listen-disc { transition: transform var(--fast), box-shadow 320ms var(--ease); }
@@ -56,9 +60,12 @@
   .mood-point { transition: transform 900ms var(--ease); }
   .mood-point::before { transition: opacity 400ms; }
   .cover, .cover-remove { transition: transform 260ms var(--ease), opacity var(--fast); }
-  .song-cover:has(button.cover-name):hover .cover { transform: translateY(-4px); }
   .tile { transition: transform 260ms var(--ease); }
-  .tile:hover { transform: translateY(-3px); }
+  @media (hover: hover) {
+    .song-cover:has(button.cover-name):hover .cover { transform: translateY(-4px); }
+    .tile:hover { transform: translateY(-3px); }
+  }
+  .tile:active, .song-cover:has(button.cover-name:active) .cover { transform: scale(0.98); }
 
   /* The white marker behind the chosen tab or option slides to the new one. */
   @supports (anchor-scope: --chosen) {

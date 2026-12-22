@@ -6,7 +6,7 @@ import { ColoursSheet } from '../src/components/ColoursSheet.jsx';
 import { LibraryPanel } from '../src/components/LibraryPanel.jsx';
 import { LivePoster } from '../src/heard/LivePoster.jsx';
 import { MAX_HEARD, heardTitle, putHeard, readHeard } from '../src/heard/heardStore.js';
-import { addChanges, chartSong, levelCurve, newTake, takeSong } from '../src/heard/take.js';
+import { addChanges, chartSong, levelCurve, newTake, songBeganAt, takeSong } from '../src/heard/take.js';
 import { useHeardSongs } from '../src/heard/useHeardSongs.js';
 
 const changes = (count, from = 1, every = 8) => Array.from({ length: count }, (_, i) => ({ id: from + i, time: (from + i) * every, root: ((from + i) * 5) % 12, quality: 'major' }));
@@ -39,6 +39,14 @@ describe('a song being heard', () => {
     expect(levelCurve([1])).toBeNull();
     expect(levelCurve([0, 0, 0])).toBeNull();
     expect(levelCurve(Array.from({ length: 500 }, (_, i) => i))).toHaveLength(64);
+  });
+
+  it('works out when a matched song began', () => {
+    const match = { clipStartedAt: 100_000, identifiedAt: 106_000, song: { timecode: 30 } };
+    expect(songBeganAt(match)).toBe(70_000);
+    expect(songBeganAt({ ...match, song: { timecode: null } })).toBe(100_000); // not known: at the latest when it was recorded
+    expect(songBeganAt({ ...match, position: 20 })).toBe(86_000); // the library knows the end of the clip
+    expect(songBeganAt({ ...match, position: 2 })).toBe(100_000);
   });
 
   it('reads a file from its chart', () => {
@@ -110,6 +118,103 @@ describe('useHeardSongs', () => {
     hear(hook, { harmony, match });
     hear(hook, { harmony: { changes: changes(10), key: null }, match });
     expect(hook.result.current.current.title).toBeNull();
+  });
+
+  describe('songs that follow each other without a pause', () => {
+    const named = (title, secondsIn = 0) => ({ identifiedAt: Date.now(), clipStartedAt: Date.now() - 5000, song: { title, artist: 'X', timecode: secondsIn - 5 } });
+    const harmony = (count) => ({ changes: changes(count), key: { label: 'C major' } });
+    /** Song A with five chords in its first 40 s, then five chords of the next song, 30 s into it. */
+    const playTwo = (hook, between = {}) => {
+      hear(hook, { harmony: harmony(5) });
+      const match = named('A');
+      hear(hook, { harmony: harmony(5), match });
+      act(() => vi.advanceTimersByTime(40_000));
+      hear(hook, { harmony: harmony(10), match, ...between });
+      act(() => vi.advanceTimersByTime(25_000));
+    };
+
+    it('gives each its own poster, name and chords', () => {
+      vi.useFakeTimers();
+      const hook = start();
+      playTwo(hook);
+      expect(readHeard()[0].stripe).toHaveLength(10);
+      const match = named('B', 30);
+      hear(hook, { harmony: harmony(10), match });
+      const [b, a] = readHeard();
+      expect(readHeard()).toHaveLength(2);
+      expect(a).toMatchObject({ title: 'A', artist: 'X' });
+      expect(a.stripe).toHaveLength(5);
+      expect(b).toMatchObject({ title: 'B' });
+      expect(b.stripe).toHaveLength(5);
+      expect(b.id).not.toBe(a.id);
+      expect(hook.result.current.current).toMatchObject({ id: b.id, title: 'B' });
+      hear(hook, { harmony: harmony(12), match });
+      expect(readHeard().map(({ stripe }) => stripe.length)).toEqual([7, 5]);
+    });
+
+    it('leaves the song before whole when the next one is joined halfway through', () => {
+      vi.useFakeTimers();
+      const hook = start();
+      playTwo(hook);
+      hear(hook, { harmony: harmony(10), match: named('B', 180) }); // 3 min into it, 65 s after A was recognised
+      expect(readHeard().map(({ title }) => title)).toContain('A');
+    });
+
+    it('stays one song when it is recognised under another name at the same place', () => {
+      vi.useFakeTimers();
+      const hook = start();
+      playTwo(hook);
+      const own = record('lib', 1, { title: 'A (my file)' });
+      const match = { ...named('A (my file)', 70), libraryId: 'lib' };
+      hear(hook, { harmony: harmony(10), match: { ...match, song: { ...match.song, artist: '' } }, ownSong: own });
+      expect(hook.result.current).toMatchObject({ current: own, isOwn: true });
+      expect(readHeard()).toEqual([]);
+    });
+
+    it('does not name a file after the song the microphone heard before', () => {
+      vi.useFakeTimers();
+      const hook = start();
+      hear(hook, { harmony: harmony(5) });
+      const match = named('A');
+      hear(hook, { harmony: harmony(5), match });
+      hear(hook, { harmony: harmony(5), match, session: { status: 'silent' } });
+      act(() => vi.advanceTimersByTime(5000));
+      hear(hook, { harmony: harmony(5), match });
+      const file = { name: 'Aki - Night song.mp3', size: 9 };
+      const opened = { file, sessionKey: 2, harmony: harmony(5) };
+      hear(hook, { ...opened, match });
+      hear(hook, { ...opened, match: null });
+      expect(hook.result.current.current).toMatchObject({ title: 'Night song', artist: 'Aki' });
+    });
+
+    it('still knows the song before when nothing was recognised in between', () => {
+      vi.useFakeTimers();
+      const hook = start();
+      playTwo(hook, { match: null });
+      expect(hook.result.current.current.title).toBe('A');
+      hear(hook, { harmony: harmony(10), match: named('B', 30) });
+      expect(readHeard().map(({ title }) => title)).toEqual(['B', 'A']);
+    });
+
+    it('stays one song when the same one is recognised again', () => {
+      vi.useFakeTimers();
+      const hook = start();
+      playTwo(hook);
+      hear(hook, { harmony: harmony(10), match: named('a', 65) });
+      expect(readHeard()).toHaveLength(1);
+      expect(readHeard()[0].stripe).toHaveLength(10);
+    });
+
+    it('does not bring back a removed song, or list one from the library', () => {
+      vi.useFakeTimers();
+      const hook = start();
+      playTwo(hook);
+      act(() => hook.result.current.remove(hook.result.current.current.id));
+      const own = record('lib', 1, { title: 'B' });
+      hear(hook, { harmony: harmony(10), match: { ...named('B', 30), libraryId: 'lib' }, ownSong: own });
+      expect(hook.result.current).toMatchObject({ current: own, isOwn: true });
+      expect(readHeard()).toEqual([]);
+    });
   });
 
   it('reads a whole file, once, under its own name', () => {

@@ -5,23 +5,29 @@ import { coverScale } from './playerMask.js';
 const HAVE_CURRENT_DATA = 2;
 const IDLE_MS = 300; // no picture, a hidden page or no music: look again soon
 const MIN_PAUSE_MS = 25;
+const SECTIONS = 2; // read at a time: the whole view and one part of it
 const NOBODY = Object.freeze({ mask: null, version: 0 });
 
 const makeWorker = () => new Worker(new URL('./personMask.worker.js', import.meta.url), { type: 'module' });
 
-/** A reader that copies one section of the visible camera picture into the model's square. */
+/**
+ * A reader that copies sections of the visible camera picture into the model's squares. All of them are drawn first and
+ * read back once: every read makes the page wait for the graphics card.
+ */
 function sectionReader() {
   const canvas = document.createElement('canvas');
   canvas.width = MASK_SIDE;
-  canvas.height = MASK_SIDE;
-  const context = canvas.getContext('2d', { willReadFrequently: true });
+  canvas.height = MASK_SIDE * SECTIONS;
+  const context = canvas.getContext('2d');
   if (!context) return null;
-  return (video, [x, y, w, h], [shownX, shownY]) => {
+  return (video, rects, [shownX, shownY]) => {
     const { videoWidth, videoHeight } = video;
-    context.drawImage(video,
+    rects.forEach(([x, y, w, h], i) => context.drawImage(video,
       ((1 - shownX) / 2 + x * shownX) * videoWidth, ((1 - shownY) / 2 + y * shownY) * videoHeight,
-      w * shownX * videoWidth, h * shownY * videoHeight, 0, 0, MASK_SIDE, MASK_SIDE);
-    return context.getImageData(0, 0, MASK_SIDE, MASK_SIDE).data;
+      w * shownX * videoWidth, h * shownY * videoHeight, 0, i * MASK_SIDE, MASK_SIDE, MASK_SIDE));
+    const { data } = context.getImageData(0, 0, MASK_SIDE, MASK_SIDE * SECTIONS);
+    const size = data.length / SECTIONS;
+    return rects.map((_, i) => data.slice(i * size, (i + 1) * size));
   };
 }
 
@@ -68,7 +74,7 @@ export function usePersonMask(videoRef, enabled, isMusicOn, { createWorker = mak
       turn = (turn + 1) % (layers.length - 1);
       asked = [0, turn + 1];
       const shown = coverScale({ width: video.videoWidth, height: video.videoHeight }, view);
-      const pictures = asked.map((i) => read(video, layers[i].rect, shown));
+      const pictures = read(video, asked.map((i) => layers[i].rect), shown);
       worker.postMessage({ pictures }, pictures.map((picture) => picture.buffer));
     }
     function stop() {

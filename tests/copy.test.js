@@ -26,8 +26,8 @@ describe('statusLine', () => {
     expect(statusLine({ status: 'loading', loaded: 0, total: 0 }, session('silent')).text).toBe('Getting ready…');
   });
 
-  test('model errors win over session state', () => {
-    const line = statusLine({ status: 'error', error: 'boom' }, session('listening'));
+  test('a model error is said while nothing is listening', () => {
+    const line = statusLine({ status: 'error', error: 'boom' }, { status: 'stopped' });
     expect(line).toEqual({ text: 'boom', tone: 'error' });
   });
 

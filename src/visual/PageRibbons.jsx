@@ -29,17 +29,37 @@ export const liveDrive = (levelStore) => ({
 });
 
 /**
+ * The strands of the chord and, while a melody is heard, one more in its colour. Read by the canvas on every frame, so
+ * a new note never renders React.
+ */
+export function liveStrands(chord, musicalKey, melodyStore) {
+  let shown = { melody: null, notes: strandColors(chord, musicalKey, null).notes };
+  return () => {
+    const melody = melodyStore?.get() ?? null;
+    if (melody !== shown.melody) shown = { melody, notes: strandColors(chord, musicalKey, melody).notes };
+    return shown;
+  };
+}
+
+/**
  * The ribbons of sound across the top of a page: one per note of the chord playing, in that note's colour, swelling
  * with loudness and rippling on the beat. view picks how tall they are and how far the page fades over them.
+ * melodyStore (optional): the melody gets a strand of its own, and each of its notes opens as a form of light, higher,
+ * smaller and lighter for higher notes.
  */
-export function PageRibbons({ harmony, levelStore, isListening, view }) {
+export function PageRibbons({ harmony, levelStore, melodyStore = null, isListening, view }) {
   const isReduced = useReducedMotion();
   const calmChord = useCalmChord(!isListening && !isReduced);
   const chord = isListening ? harmony.changes.at(-1) ?? null : null;
   const drive = useMemo(() => (isListening ? liveDrive(levelStore) : { current: CALM_DRIVE }), [isListening, levelStore]);
-  const { notes, tint } = strandColors(chord ?? (isListening && harmony.key ? null : calmChord), harmony.key, null);
+  const shownChord = chord ?? (isListening && harmony.key ? null : calmChord);
+  const { tint } = strandColors(shownChord, harmony.key, null);
+  const melody = isListening && !isReduced ? melodyStore : null; // with Reduce Motion, nothing changes on every note
+  const strands = useMemo(() => liveStrands(shownChord, harmony.key, melody), [shownChord, harmony.key, melody]);
   const settings = {
-    drive, notes, tint, fx: FX, line: WHOLE_VIEW, boxes: [], isMusicOn: true, isReduced,
+    get notes() { return strands().notes; },
+    get melody() { return strands().melody; },
+    drive, tint, fx: FX, line: WHOLE_VIEW, boxes: [], isMusicOn: true, isReduced,
     isRippleOn: isListening, mirror: false, minSide: MIN_SIDE, beatAt: isListening ? harmony.beats.at(-1)?.flashAt ?? null : null,
   };
   return <div className="page-ribbons" data-view={view} aria-hidden="true"><FxCanvas settings={settings} /></div>;

@@ -1,20 +1,13 @@
 // A finished poster: the picture with the song's name, and the file made from it.
-import { DEFAULT_STYLE, POSTER, drawArt } from './drawArt.js';
+import { POSTER, drawArt, wordsOf } from './drawArt.js';
 import { mainChords } from './posterSong.js';
 
-const EDGE = 56;
 const TITLE_FONT = "'Zen Kaku Gothic New', 'Hiragino Sans', 'Yu Gothic', Meiryo, sans-serif";
-const TITLE_SIZES = [104, 88, 74, 62, 52, 44];
+const TITLE_SIZES = [118, 104, 88, 74, 62, 52, 44];
+const ARTIST_SIZES = [36, 31, 27];
 const LINE = 1.14;
 const FONT_WAIT_MS = 1500;
 const EXPORT_SCALE = 2;
-
-const LOOKS = Object.freeze({
-  hills: (song) => (song.isMinor ? { ink: '#ffffff', soft: '#d9d2f2' } : { ink: '#14203a', soft: '#33466b' }),
-  rings: () => ({ ink: '#14101f', soft: '#4b4560' }),
-  blocks: () => ({ ink: '#ffffff', soft: '#cfc8d9' }),
-  ribbon: () => ({ ink: '#ffffff', soft: '#cfc8d9' }),
-});
 
 const NOT_FIRST = /^[\s\p{Pe}\p{Pf}\p{Po}\p{Pd}ー々っゃゅょぁぃぅぇぉッャュョァィゥェォ]/u; // these may not start a line
 const NOT_LAST = /[\p{Ps}\p{Pi}]$/u; // an opening bracket or quote may not end one
@@ -38,13 +31,13 @@ export function wrapText(text, width, measure) {
   }, ['']).map((line) => line.trimEnd()).filter(Boolean);
 }
 
-/** The largest size at which the title fits on `maxLines` lines; the last resort is cut with "…". */
-export function fitTitle(ctx, title, width, { maxLines = 2, largest = TITLE_SIZES[0] } = {}) {
+/** The largest size at which the title fits on `maxLines` lines and in `room`; the last resort is cut with "…". */
+export function fitTitle(ctx, title, width, { maxLines = 2, largest = TITLE_SIZES[1], room = Infinity } = {}) {
   const measureAt = (size) => (text) => { ctx.font = `900 ${size}px ${TITLE_FONT}`; return ctx.measureText(text).width; };
   for (const size of TITLE_SIZES.filter((value) => value <= largest)) {
     const measure = measureAt(size);
     const lines = wrapText(title, width, measure);
-    if (lines.length <= maxLines && lines.every((line) => measure(line) <= width)) return { size, lines };
+    if (lines.length <= maxLines && lines.length * size * LINE <= room && lines.every((line) => measure(line) <= width)) return { size, lines };
   }
   const size = TITLE_SIZES.at(-1);
   const measure = measureAt(size);
@@ -54,33 +47,55 @@ export function fitTitle(ctx, title, width, { maxLines = 2, largest = TITLE_SIZE
   return { size, lines: [...lines.slice(0, -1), `${last}…`] };
 }
 
-function drawTitle(ctx, { size, lines }, top, color) {
-  ctx.font = `900 ${size}px ${TITLE_FONT}`;
-  ctx.fillStyle = color;
-  ctx.textBaseline = 'top';
-  lines.forEach((line, i) => ctx.fillText(line, EDGE, top + i * size * LINE));
-}
-
-function drawArtist(ctx, artist, baseline, color, width) {
-  ctx.font = `500 24px ${TITLE_FONT}`;
-  ctx.fillStyle = color;
-  ctx.textBaseline = 'alphabetic';
-  ctx.fillText(artist, EDGE, baseline, width);
-}
-
-function drawBrand(ctx, baseline, color) {
-  ctx.font = '700 20px Unbounded, sans-serif';
-  ctx.fillStyle = color;
-  ctx.textBaseline = 'alphabetic';
-  ctx.textAlign = 'right';
-  ctx.fillText('SeeSound', POSTER.width - EDGE, baseline);
+function write(ctx, text, { x, y, align = 'left', width }) {
+  ctx.textAlign = align;
+  ctx.fillText(text, x, y, width);
   ctx.textAlign = 'left';
 }
 
-function drawLegend(ctx, chords, y, color) {
+/** Writes the title and returns where it ends. shadow: the same words under it, a little out of place. */
+function drawTitle(ctx, text, { x, y, isUp = false, align, width, largest, room, lines: maxLines, shadow = null }, color) {
+  const { size, lines } = fitTitle(ctx, text, width, { largest, maxLines, room });
+  const tall = lines.length * size * LINE;
+  const top = isUp ? y - tall : y;
+  const layers = [...(shadow ? [{ ...shadow }] : []), { dx: 0, dy: 0, color }];
+  ctx.font = `900 ${size}px ${TITLE_FONT}`;
+  ctx.textBaseline = 'top';
+  layers.forEach((layer) => {
+    ctx.fillStyle = layer.color;
+    lines.forEach((line, i) => write(ctx, line, { x: x + layer.dx, y: top + i * size * LINE + layer.dy, align, width }));
+  });
+  return top + tall;
+}
+
+/** The artist, readable on a phone too: smaller when long, and cut with "…" when longer still. */
+function drawArtist(ctx, artist, { width, ...at }, color) {
+  const fits = (size, text) => { ctx.font = `700 ${size}px ${TITLE_FONT}`; return ctx.measureText(text).width <= width; };
+  let text = artist;
+  if (!ARTIST_SIZES.some((size) => fits(size, artist))) while (text.length > 1 && !fits(ARTIST_SIZES.at(-1), `${text}…`)) text = text.slice(0, -1);
+  ctx.fillStyle = color;
+  ctx.textBaseline = 'alphabetic';
+  write(ctx, text === artist ? artist : `${text}…`, at);
+}
+
+/** The name of the app, on a small plate where the picture is busy. */
+function drawBrand(ctx, { x, y, align, plate = null, ink }) {
+  if (plate) {
+    ctx.fillStyle = plate;
+    ctx.beginPath();
+    ctx.roundRect(align === 'right' ? x - 146 : x - 20, y - 31, 166, 48, 24);
+    ctx.fill();
+  }
+  ctx.font = '700 20px Unbounded, sans-serif';
+  ctx.fillStyle = ink;
+  ctx.textBaseline = 'alphabetic';
+  write(ctx, 'SeeSound', { x, y, align });
+}
+
+function drawLegend(ctx, chords, { x: left, y }, color) {
   ctx.font = '700 21px Unbounded, sans-serif';
   ctx.textBaseline = 'middle';
-  let x = EDGE;
+  let x = left;
   chords.forEach(({ name, color: dot }) => {
     ctx.fillStyle = dot;
     ctx.beginPath();
@@ -93,38 +108,24 @@ function drawLegend(ctx, chords, y, color) {
 }
 
 function drawWords(ctx, style, song) {
-  const { ink, soft } = LOOKS[style](song);
-  const width = POSTER.width - EDGE * 2;
-  if (style === 'hills') {
-    const title = fitTitle(ctx, song.title, width);
-    drawTitle(ctx, title, 64, ink);
-    drawArtist(ctx, song.artist, 64 + title.lines.length * title.size * LINE + 34, soft, width);
-    ctx.fillStyle = '#0a0418';
-    ctx.beginPath();
-    ctx.roundRect(POSTER.width - EDGE - 146, 1108, 166, 48, 24);
-    ctx.fill();
-    drawBrand(ctx, 1139, '#ffffff');
-    return;
-  }
-  const title = fitTitle(ctx, song.title, width, { largest: style === 'rings' ? 74 : 88 });
-  const bottom = style === 'rings' ? 1050 : 1090;
-  drawTitle(ctx, title, bottom - title.lines.length * title.size * LINE, ink);
-  if (style === 'rings') drawLegend(ctx, mainChords(song.chords), 1078, ink);
-  drawArtist(ctx, song.artist, 1144, soft, width - 180);
-  drawBrand(ctx, 1144, ink);
+  const { ink, soft, title, artist, brand, chords } = wordsOf(style, song);
+  const end = drawTitle(ctx, song.title, title, ink);
+  if (chords) drawLegend(ctx, mainChords(song.chords), chords, ink);
+  if (song.artist) drawArtist(ctx, song.artist, { ...artist, y: artist.y ?? end + 42 }, soft);
+  drawBrand(ctx, { ink, ...brand });
 }
 
 /** Loads the letters this poster needs, but never waits long: the device's own Japanese font is good enough. */
 export async function loadPosterFonts(song, fonts = globalThis.document?.fonts) {
   if (!fonts?.load) return;
   const loads = Promise.all([
-    fonts.load("900 72px 'Zen Kaku Gothic New'", song.title), fonts.load("500 24px 'Zen Kaku Gothic New'", song.artist || 'a'), fonts.load('700 20px Unbounded', 'SeeSound'),
+    fonts.load("900 72px 'Zen Kaku Gothic New'", song.title), fonts.load("700 36px 'Zen Kaku Gothic New'", song.artist || 'a'), fonts.load('700 20px Unbounded', 'SeeSound'),
   ]).catch(() => {}); // offline: drawn with the fallback fonts
   await Promise.race([loads, new Promise((resolve) => { setTimeout(resolve, FONT_WAIT_MS); })]);
 }
 
 /** Draws picture and words, filling the canvas. */
-export function drawPoster(canvas, style = DEFAULT_STYLE, song) {
+export function drawPoster(canvas, style, song) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
   const scale = canvas.width / POSTER.width;

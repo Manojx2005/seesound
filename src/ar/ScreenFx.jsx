@@ -13,7 +13,7 @@ export function maskFor(target, boxes) {
 }
 
 // Without camera input: the chord's colours fill the room behind (or, without WebGL, instead of) the ribbons.
-function ChordWash({ isMusicOn, chord, musicalKey, melody }) {
+export function ChordWash({ isMusicOn, chord, musicalKey, melody }) {
   const harmony = chord ?? (musicalKey && { root: musicalKey.tonic, quality: musicalKey.mode });
   const notes = chordVoicing(harmony);
   const root = notes[0]?.pc ?? melody?.pc;
@@ -65,7 +65,7 @@ export function ScreenFx({ drive, videoRef, effect, target, isMusicOn, beat, isR
   const bottom = mask === MASK.all ? 1 : stageBottom(mask === MASK.players ? boxes : [], videoSize, view, crowdLine);
   const { notes, tint } = strandColors(chord, musicalKey, melody);
   const settings = {
-    drive, tint, notes, onFrame,
+    drive, tint, notes, melody, onFrame,
     fx: shaderSettings(effect), line: hasCamera && target === 'band' ? crowdLine : WHOLE_VIEW, boxes: hasCamera ? boxes : [], peopleRef, videoRef, isMusicOn, isReduced, isRippleOn,
     mirror: isMirrored, beatAt: Number.isFinite(beat?.flashAt) ? beat.flashAt : null,
   };

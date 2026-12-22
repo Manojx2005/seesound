@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { beamsFor, rightBeamFor } from '../visual/stageLight.js';
 import { SEESOUND } from '../harmony/colors.js';
+import { useReducedMotion } from '../hooks/useReducedMotion.js';
+import { useBeamGlide } from './beamGlide.js';
 import { aimBeams } from './spotTargets.js';
 
 const FLOOR_PEAK = Object.freeze({ change: 0.95, beat: 0.55 }); // a chord change lights the floor brighter
@@ -13,6 +15,7 @@ export function StageLight({ chord, musicalKey, melody = null, beat, isFlashOn =
   const lamps = beamsFor(chord);
   const rightBeam = rightBeamFor(melody, musicalKey);
   const beams = aimBeams(lamps, targets ?? [], rightBeam);
+  const beamRef = useBeamGlide(beams, useReducedMotion());
   const accentFor = (id) => SEESOUND[(lamps.length ? lamps[id % lamps.length].pc : null) ?? melody?.pc ?? musicalKey?.tonic ?? id % 12];
   return (
     <div className="stage-light" aria-hidden="true">
@@ -30,8 +33,7 @@ export function StageLight({ chord, musicalKey, melody = null, beat, isFlashOn =
           </mask>
         </defs>
         {beams.map((beam) => (
-          <g key={beam.name} className="stage-beam" data-held={beam.held}
-            style={{ transform: beam.transform, color: beam.color }}>
+          <g key={beam.name} ref={beamRef(beam.name)} className="stage-beam" data-held={beam.held} style={{ color: beam.color }}>
             <defs>
               <linearGradient id={`shaft-${beam.name}`} x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0.24" stopColor="currentColor" />

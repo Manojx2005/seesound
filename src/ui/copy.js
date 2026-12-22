@@ -14,7 +14,9 @@ function downloadText(model) {
 
 /** The small status line above the headline. tone: 'idle' | 'live' | 'error' */
 export function statusLine(model, session) {
-  if (model.status === 'error') return { text: model.error, tone: 'error' };
+  if (session.status === 'error') return { text: session.error, tone: 'error' };
+  // Colours and chords are heard without the models: while the microphone is open, the line says so.
+  if (model.status === 'error' && !ACTIVE.has(session.status)) return { text: model.error, tone: 'error' };
   if (model.status === 'loading') {
     const progress = downloadText(model);
     if (ACTIVE.has(session.status)) {
@@ -29,7 +31,6 @@ export function statusLine(model, session) {
     case 'silent': return { text: t('status.silent'), tone: 'live' };
     case 'ended': return { text: t('status.ended'), tone: 'idle' };
     case 'stopped': return { text: t('status.stopped'), tone: 'idle' };
-    case 'error': return { text: session.error, tone: 'error' };
     default: return { text: t('status.ready'), tone: 'idle' };
   }
 }

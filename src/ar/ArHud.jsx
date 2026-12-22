@@ -6,7 +6,7 @@ import { shortName } from '../harmony/theory.js';
 import { t } from '../ui/i18n/index.js';
 import { EffectIcon } from './EffectIcon.jsx';
 import { clipTime } from './recording/clip.js';
-import { EFFECT_MODES } from './screenFx.js';
+import { DEFAULT_RIBBON, VISIONS, isRibbon } from './screenFx.js';
 
 /**
  * Top left: what SeeSound hears, as one short reading (the chord now, or that it is waiting for music).
@@ -62,16 +62,20 @@ export function HudTop({ chord, isMusicOn, fallback, isSettingsOpen, onSettings,
   );
 }
 
-/** The bottom: the four effects in one bar, then the round record button with the button that ends the camera beside it. */
-export function HudBottom({ effect, onEffect, onStop, isResumeBlocked = false, onResume, recorder = null }) {
+/**
+ * The bottom: the looks in one bar, then the round record button between the one that ends the camera and the song's flower.
+ * ribbon: the style 'Ribbons' brings back; onFlower: opens the flower; hasFlower: the song has been heard long enough for one.
+ */
+export function HudBottom({ effect, ribbon = DEFAULT_RIBBON, onEffect, onStop, isResumeBlocked = false, onResume, recorder = null, onFlower = null, hasFlower = false }) {
   const isRecording = recorder?.status === 'recording' || recorder?.status === 'finishing';
   return (
     <div className="hud-bottom">
       {isResumeBlocked && <button type="button" className="hud-pill hud-resume" onClick={onResume}>{t('ar.resume')}</button>}
       <div className="hud-effects" role="group" aria-label={t('ar.fx.label')}>
-        {EFFECT_MODES.map((id) => (
+        {VISIONS.map((id) => (
           <button key={id} type="button" className="hud-effect" aria-pressed={effect === id} onClick={() => onEffect(id)}><EffectIcon effect={id} />{t(`ar.fx.${id}`)}</button>
         ))}
+        <button type="button" className="hud-effect" aria-pressed={isRibbon(effect)} onClick={() => onEffect(ribbon)}><EffectIcon effect="ribbons" />{t('ar.fx.ribbons')}</button>
       </div>
       <div className="hud-actions">
         {!isRecording && (
@@ -82,6 +86,9 @@ export function HudBottom({ effect, onEffect, onStop, isResumeBlocked = false, o
         {recorder?.isSupported && (
           <button type="button" className="hud-record" aria-label={t(isRecording ? 'ar.rec.stop' : 'ar.rec.start')} data-on={isRecording}
             disabled={recorder.status === 'finishing'} onClick={isRecording ? recorder.stop : recorder.start}><span aria-hidden="true" /></button>
+        )}
+        {onFlower && !isRecording && (
+          <button type="button" className="hud-flower" aria-label={t('garden.songFlower')} disabled={!hasFlower} onClick={onFlower}><EffectIcon effect="bloom" /></button>
         )}
       </div>
     </div>

@@ -7,7 +7,7 @@ import { MAX_NOTES } from '../src/ar/fxShader.js';
 import { SEESOUND } from '../src/harmony/colors.js';
 import { MASK, MAX_SIDE, bufferSize, createFxRenderer, rectArray } from '../src/ar/fxRenderer.js';
 import {
-  AR_MODEL_ID, DETECT_EVERY_MS, HOLD_MS, MAX_PLAYERS, SLOW_MS,
+  AR_MODEL_ID, DETECT_EVERY_MS, DETECT_FAST_MS, HOLD_MS, MAX_PLAYERS, SLOW_MS,
   canRunDetector, coverScale, detectorDevice, holdPlayers, nextDetectDelay, padBox, performerBoxes, stageBottom, unionBox, videoYToView,
 } from '../src/ar/playerMask.js';
 import { ScreenFx, maskFor } from '../src/ar/ScreenFx.jsx';
@@ -26,7 +26,7 @@ afterEach(() => {
 
 describe('screen effect settings', () => {
   it('has the four designed effects plus off, each with shader settings', () => {
-    expect(EFFECTS).toEqual(['off', 'prism', 'glitch', 'dream', 'kaleido']);
+    expect(EFFECTS).toEqual(['off', 'bloom', 'door', 'world', 'prism', 'glitch', 'dream', 'kaleido']);
     expect(shaderSettings('glitch')).toEqual({ prism: 0, glitch: 1, dream: 0, kaleido: 0 });
     expect(shaderSettings('nope')).toEqual(shaderSettings(DEFAULT_EFFECT));
     expect(shaderSettings('off')).toEqual({ prism: 0, glitch: 0, dream: 0, kaleido: 0 });
@@ -176,7 +176,8 @@ describe('player mask', () => {
   });
 
   it('backs off after a slow detection', () => {
-    expect(nextDetectDelay(100)).toBe(DETECT_EVERY_MS);
+    expect(nextDetectDelay(100)).toBe(DETECT_FAST_MS);
+    expect(nextDetectDelay(700)).toBe(DETECT_EVERY_MS);
     expect(nextDetectDelay(SLOW_MS + 1000)).toBe((SLOW_MS + 1000) * 2);
   });
 });
@@ -249,9 +250,12 @@ describe('WebGL renderer', () => {
     renderer.draw({ ...FRAME, people });
     renderer.draw({ ...FRAME, people });
     expect(gl.uniform1f).toHaveBeenCalledWith('uHasPeople', 1);
-    expect(gl.texImage2D).toHaveBeenCalledTimes(1);
+    expect(gl.texImage2D).toHaveBeenCalledTimes(2); // the first fills both textures: nothing to ease from
+    expect(gl.uniform1f).toHaveBeenCalledWith('uPeopleTurn', 1);
     renderer.draw({ ...FRAME, people: { mask: new Uint8Array(256 * 256) } });
-    expect(gl.texImage2D).toHaveBeenCalledTimes(2);
+    expect(gl.texImage2D).toHaveBeenCalledTimes(3);
+    const turn = gl.uniform1f.mock.calls.filter(([name]) => name === 'uPeopleTurn').at(-1)[1];
+    expect(turn).toBeLessThan(1); // eases from the outline before
   });
 
   it('gives the shader the players and the mirroring', () => {
@@ -367,6 +371,27 @@ describe('usePlayerDetector', () => {
     expect(result.current.targets[0].box[0]).toBeCloseTo(100 / 640);
   });
 
+  it('joins players with their instruments, merges duplicates and sets the audience apart', () => {
+    const worker = fakeWorker();
+    const { result } = renderHook(() => usePlayerDetector(video, true, { nav: STRONG, createWorker: () => worker }));
+    const box = (xmin, ymin, xmax, ymax) => ({ xmin, ymin, xmax, ymax });
+    const raw = [
+      { label: 'Person', score: 0.9, box: box(100, 60, 200, 260) },
+      { label: 'Person', score: 0.8, box: box(103, 62, 203, 262) }, // the same person, found twice
+      { label: 'Electric guitar', score: 0.8, box: box(110, 140, 300, 200) },
+      { label: 'Person', score: 0.9, box: box(450, 60, 520, 260) },
+      { label: 'Microphone', score: 0.15, box: box(460, 90, 480, 120) }, // too weak to make a singer
+      { label: 'Person', score: 0.9, box: box(320, 260, 400, 360) }, // a head in front of the camera
+    ];
+    worker.send({ type: 'result', id: 1, width: 640, height: 360, raw, ms: 200 });
+    const { boxes, targets, audience } = result.current;
+    expect(targets.map(({ box: [x] }) => Math.round(x * 640))).toEqual([100, 450]);
+    expect(targets.some(({ isSinger }) => isSinger)).toBe(false);
+    expect(audience.map(({ box: [x] }) => Math.round(x * 640))).toEqual([320]);
+    const guitarist = boxes.find(([x]) => x < 0.2);
+    expect(guitarist[0] + guitarist[2]).toBeGreaterThan(300 / 640); // the guitar neck is covered too
+  });
+
   it('falls back to the crowd line after two slow detections', () => {
     const worker = fakeWorker();
     const { result } = renderHook(() => usePlayerDetector(video, true, { nav: STRONG, createWorker: () => worker }));
@@ -386,6 +411,21 @@ describe('usePlayerDetector', () => {
     worker.send({ type: 'error', message: 'no adapter' });
     expect(worker.posted[1]).toEqual({ type: 'load', modelId: AR_MODEL_ID, device: 'wasm' });
     worker.send({ type: 'ready' });
+    expect(result.current.status).toBe('ready');
+  });
+
+  it('moves to the CPU in a new worker after the GPU fails on frames: the failed worker cannot run it', () => {
+    const workers = [];
+    const createWorker = () => { workers.push(fakeWorker()); return workers.at(-1); };
+    const { result } = renderHook(() => usePlayerDetector(video, true, { nav: { ...STRONG, gpu: {} }, createWorker }));
+    workers[0].send({ type: 'ready' });
+    workers[0].send({ type: 'error', id: 1, message: 'kernel' });
+    expect(workers).toHaveLength(1); // one bad frame is not enough
+    workers[0].send({ type: 'error', id: 2, message: 'kernel' });
+    expect(workers).toHaveLength(2);
+    expect(workers[0].terminate).toHaveBeenCalled();
+    expect(workers[1].posted).toEqual([{ type: 'load', modelId: AR_MODEL_ID, device: 'wasm' }]);
+    workers[1].send({ type: 'ready' });
     expect(result.current.status).toBe('ready');
   });
 
@@ -493,15 +533,15 @@ describe('ScreenFx', () => {
 });
 
 describe('HUD and CrowdLine', () => {
-  it('shows the four designed effects in one bar and a round stop button', () => {
+  it('shows the three looks and the ribbons in one bar and a round stop button', () => {
     const onEffect = vi.fn();
     const onStop = vi.fn();
     render(<HudBottom effect="prism" onEffect={onEffect} onStop={onStop} />);
     const bar = screen.getByRole('group', { name: 'Screen effect' });
-    expect([...bar.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Prism', 'Glitch', 'Dream', 'Kaleido']);
-    expect(screen.getByRole('button', { name: 'Prism' }).getAttribute('aria-pressed')).toBe('true');
-    fireEvent.click(screen.getByRole('button', { name: 'Glitch' }));
-    expect(onEffect).toHaveBeenCalledWith('glitch');
+    expect([...bar.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Bloom', 'Door', 'World', 'Ribbons']);
+    expect(screen.getByRole('button', { name: 'Ribbons' }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'World' }));
+    expect(onEffect).toHaveBeenCalledWith('world');
     fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
     expect(onStop).toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: 'Resume' })).toBeNull();

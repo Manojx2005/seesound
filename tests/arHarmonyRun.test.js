@@ -106,7 +106,7 @@ describe('arStatusLine', () => {
 
 describe('AR bundle isolation guard', () => {
   const workers = {
-    'usePlayerDetector.js': '../vision/detector.worker.js',
+    'usePlayerDetector.js': './detector.worker.js',
     'useFaces.js': './faceModel.js',
     'usePersonMask.js': './personMask.worker.js',
   };

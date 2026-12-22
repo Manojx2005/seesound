@@ -59,6 +59,7 @@ export function createHarmonyRun({
   function push(chunk, quality) {
     const start = now();
     const trackerEvents = tracker.push(chunk);
+    music.hear(chunk);
     trackerEvents.forEach((event) => music.push(event));
     // Background noise (talk, a fan, claps) must not move the chord cards or flash the light: until the sound is
     // judged to be music, its chords and beats are dropped. Ticks (tempo, key) still pass.
