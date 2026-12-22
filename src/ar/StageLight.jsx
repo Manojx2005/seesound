@@ -1,57 +1,54 @@
 import { useEffect, useState } from 'react';
-import { beamsFor, hazeFor, rightBeamFor } from '../visual/stageLight.js';
-import { aimBeams, beamOnto, hazeOnBeams, singerTarget } from './spotTargets.js';
+import { beamsFor, rightBeamFor } from '../visual/stageLight.js';
+import { SEESOUND } from '../harmony/colors.js';
+import { aimBeams } from './spotTargets.js';
 
 const FLOOR_PEAK = Object.freeze({ change: 0.95, beat: 0.55 }); // a chord change lights the floor brighter
 
-const MELODY_LAMP = 86;
-const FIXED_MELODY_BEAM = '86,4 66,86 96,86';
-
-/**
- * The chord's notes as coloured stage light over the camera: one beam per note (named at its lamp),
- * a melody-coloured (or key-coloured fallback) beam on the right, fog in the beams' colours, and a warm floor pool on every beat.
- * targets: what the detector found to light (players, loudspeakers, in view %). null = no detector: the beams keep
- * their fixed stage positions. [] = nothing there: no beams, since lighting empty background shows nothing.
+/** One beam per visible person. The chord and melody supply its colour.
  * @param {{ chord: object|null, musicalKey: object|null, melody?: object|null, beat: object|null, isFlashOn?: boolean,
  *   onPulse?: Function|null, targets?: object[]|null, showLabels?: boolean }} props showLabels: the note names at the lamps
  */
-export function StageLight({ chord, musicalKey, melody = null, beat, isFlashOn = true, onPulse = null, targets = null, showLabels = true }) {
+export function StageLight({ chord, musicalKey, melody = null, beat, isFlashOn = true, onPulse = null, targets = [], showLabels = true }) {
   const lamps = beamsFor(chord);
-  const beams = targets ? aimBeams(lamps, targets) : lamps;
-  const haze = targets ? hazeOnBeams(beams) : hazeFor(beams);
   const rightBeam = rightBeamFor(melody, musicalKey);
-  const singer = targets ? singerTarget(targets) : null;
-  const rightPoints = targets ? (singer ? beamOnto(MELODY_LAMP, singer).points : null) : FIXED_MELODY_BEAM;
+  const beams = aimBeams(lamps, targets ?? [], rightBeam);
+  const accentFor = (id) => SEESOUND[(lamps.length ? lamps[id % lamps.length].pc : null) ?? melody?.pc ?? musicalKey?.tonic ?? id % 12];
   return (
     <div className="stage-light" aria-hidden="true">
       <svg className="stage-beams" viewBox="0 0 100 100" preserveAspectRatio="none">
         <defs>
-          {beams.map((beam, i) => (
-            <linearGradient key={beam.name} id={`beam-${i}`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor={beam.color} stopOpacity={beam.opacity} />
-              <stop offset="0.8" stopColor={beam.color} stopOpacity="0.06" />
-              <stop offset="1" stopColor={beam.color} stopOpacity="0" />
-            </linearGradient>
-          ))}
-          {rightBeam && (
-            <linearGradient id="beam-key" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor={rightBeam.color} stopOpacity="0.55" />
-              <stop offset="0.8" stopColor={rightBeam.color} stopOpacity="0.05" />
-              <stop offset="1" stopColor={rightBeam.color} stopOpacity="0" />
-            </linearGradient>
-          )}
+          <linearGradient id="stage-shaft">
+            <stop stopColor="white" stopOpacity="0" />
+            <stop offset="0.18" stopColor="white" stopOpacity="0.52" />
+            <stop offset="0.5" stopColor="white" stopOpacity="0.85" />
+            <stop offset="0.82" stopColor="white" stopOpacity="0.52" />
+            <stop offset="1" stopColor="white" stopOpacity="0" />
+          </linearGradient>
+          <mask id="stage-soft" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
+            <rect width="100" height="100" fill="url(#stage-shaft)" />
+          </mask>
         </defs>
-        {beams.map((beam, i) => (
-          <g key={beam.name} className="stage-beam" style={{ animationDelay: `${-i * 1.7}s` }}>
-            <polygon points={beam.points} fill={`url(#beam-${i})`} />
+        {beams.map((beam) => (
+          <g key={beam.name} className="stage-beam" data-held={beam.held}
+            style={{ transform: beam.transform, color: beam.color }}>
+            <defs>
+              <linearGradient id={`shaft-${beam.name}`} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0.24" stopColor="currentColor" />
+                <stop offset="1" stopColor={accentFor(beam.name)} />
+              </linearGradient>
+              <radialGradient id={`pool-${beam.name}`}>
+                <stop stopColor="currentColor" stopOpacity="0.78" />
+                <stop offset="0.6" stopColor={accentFor(beam.name)} stopOpacity="0.38" />
+                <stop offset="1" stopColor="currentColor" stopOpacity="0" />
+              </radialGradient>
+            </defs>
+            <polygon points="32,0 68,0 100,94 0,94" mask="url(#stage-soft)" fill={`url(#shaft-${beam.name})`} opacity={beam.opacity * 0.72} />
+            <ellipse cx="50" cy="94" rx="50" ry="5.5" fill={`url(#pool-${beam.name})`} />
           </g>
         ))}
-        {rightBeam && rightPoints && <g className="stage-beam" style={{ animationDelay: '-2.5s' }}><polygon points={rightPoints} fill="url(#beam-key)" /></g>}
       </svg>
-      {haze.map((cloud, i) => (
-        <span key={i} className="stage-haze" style={{ '--c': cloud.color, left: `${cloud.x}%`, top: `${cloud.y}%`, animationDelay: `${cloud.delay}s` }} />
-      ))}
-{showLabels && (
+      {showLabels && (
         <ol className="stage-lamps">
           {lamps.map((beam) => <li key={beam.name} style={{ left: `${beam.lamp}%`, color: beam.color }}>{beam.letter + beam.accidental}</li>)}
           {rightBeam?.label && <li key="melody" className="is-melody" style={{ left: '81%', color: rightBeam.color }}>{rightBeam.label}</li>}

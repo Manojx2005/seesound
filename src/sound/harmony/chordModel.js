@@ -2,19 +2,10 @@
 // spectrum (spectrum.js semitoneSpectrum) -> probabilities of 37 classes: root * 3 + (major, minor, dim), 36 = none.
 // Causal (it only looks back), so the same model serves live listening and file charts.
 import { CHORD_TEMPLATES } from './chord.js';
+import { decodePacked } from '../packedLayer.js';
 
 export const MODEL_FAMILIES = Object.freeze(['major', 'minor', 'dim']);
 export const MODEL_NO_CHORD = 36;
-
-/** A layer packed by scripts/chord-model/pack-model.mjs: int8 weights (base64) with one scale per row. */
-function decodePacked({ rows, cols, scales, q, b }) {
-  const bytes = Int8Array.from(atob(q), (ch) => (ch.charCodeAt(0) << 24) >> 24);
-  const weights = new Float32Array(rows * cols);
-  for (let r = 0; r < rows; r += 1) {
-    for (let c = 0; c < cols; c += 1) weights[r * cols + c] = bytes[r * cols + c] * scales[r];
-  }
-  return { rows, cols, weights, bias: Float32Array.from(b) };
-}
 
 function decodeLayer(layer) {
   if (layer.q) return decodePacked(layer);
@@ -84,10 +75,10 @@ const FAMILY_INDEX = Object.freeze({ major: 0, 7: 0, maj7: 0, aug: 0, minor: 1, 
 const PROB_FLOOR = 1e-6;
 
 export const MODEL_MIX = Object.freeze({
-  weight: 0.25, // score per nat of model log-probability (the rules' scores live on about a 0–1 scale)
+  weight: 0.2, // score per nat of model log-probability (the rules' scores live on about a 0–1 scale)
   ruleMix: 0.3, // share of the rule score kept, only to tell C from C7 or Cmaj7 inside one family
   neutralShare: 0.3, // sus and power chords: this share of the likelier of major and minor on the same root
-  ruleBlend: 0.3, // share of the full rule score added to every chord: the rules still read clean tones and low bass well
+  ruleBlend: 0.4, // share of the full rule score added to every chord: the rules still read clean tones and low bass well
 });
 
 /**

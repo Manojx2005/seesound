@@ -1,178 +1,105 @@
-/* Play along: two big chord cards, a colour lane, and the colour chart. Every row has a fixed height. */
-.learn-view {
-  position: relative;
-  max-width: 1400px;
-  margin: 0 auto;
-  padding: clamp(16px, 2.5vw, 32px) max(5vw, 16px) 48px;
-  display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr);
-  gap: 14px;
-  align-items: start;
-}
-@media (max-width: 860px) { .learn-view { grid-template-columns: minmax(0, 1fr); } }
+/* Play: the chord now and how to hold it, the one to get ready for, a lane of colour, one row of tools.
+   Every row has a fixed height, so chords changing never move the page. */
+.learn-view { justify-content: space-between; gap: clamp(12px, 2.4svh, 22px); }
+.learn-stage { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 32px; padding: 0 var(--gutter); }
+.chord-card { --shape: clamp(170px, 32svh, 300px); display: flex; align-items: center; gap: clamp(24px, 3.6vw, 52px); }
+.chord-card .big-chord { --chord-size: clamp(90px, min(16vw, 28svh), 260px); overflow: visible; }
+.chord-card-hint { height: 24px; margin: 6px 0 0; color: var(--soft); white-space: nowrap; }
+.chord-card.is-next { --shape: clamp(100px, 16svh, 150px); flex: none; flex-direction: column; gap: 10px; width: 190px; text-align: center; }
+.chord-card.is-next .chord-card-text { width: 100%; }
+.app .chord-card-title { font: 600 16px/1.3 var(--font-sans); letter-spacing: 0; }
+.chord-card.is-next .big-chord { --chord-size: clamp(38px, 6svh, 52px); justify-content: center; }
+.chord-card.is-next .big-chord[data-size] { font-size: calc(var(--chord-size) * 0.72); }
+/* A prediction is lighter than what is really sounding. */
+.chord-card.is-guess .big-chord { opacity: 0.78; }
 
-.learn-top-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
-.learn-mode { margin: 0; min-height: 20px; font-size: 14px; line-height: 20px; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1 1 200px; }
-.learn-capo-wrap { display: flex; align-items: center; gap: 8px; flex: none; }
-.learn-capo-sounding { font-size: 12px; color: var(--mute); white-space: nowrap; }
-.learn-capo { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--mute); }
-.learn-capo select {
-  padding: 4px 8px;
-  border-radius: 8px;
-  border: 1px solid var(--line);
-  background: rgba(11, 10, 15, 0.7);
-  color: var(--ink);
-  font: 500 13px var(--font-sans);
-  cursor: pointer;
-}
-.learn-cards { display: grid; grid-template-columns: 1.25fr 1fr; gap: 12px; }
-.learn-lyrics { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
-.learn-lyrics summary, .phrase-header { color: var(--mute); font-size: 14px; }
-.learn-lyrics summary { cursor: pointer; }
-.phrase-header, .lyric-offset { display: flex; align-items: center; gap: 6px; }
-.phrase-header { justify-content: space-between; flex-wrap: wrap; }
-.lyric-offset output { min-width: 6ch; text-align: center; font-variant-numeric: tabular-nums; }
-.lyric-offset button { cursor: pointer; font-size: 18px; width: 36px; height: 36px; border: 1px solid var(--line); background: transparent; color: var(--ink); border-radius: 50%; }
-.plain-lyrics { margin-top: 12px; max-height: 12rem; overflow-y: auto; line-height: 1.7; }
-.find-lyrics { margin-top: 16px; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
-.phrase { margin-top: 12px; font-size: clamp(20px, 2.4vw, 30px); line-height: 1.45; font-weight: 600; }
-.phrase strong { text-decoration: underline 3px; text-underline-offset: 5px; }
-.phrase.upcoming { color: var(--mute); font-size: clamp(16px, 1.7vw, 21px); font-weight: 400; }
-.phrase-chords { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
-.phrase-chords span { border: 1px solid var(--c, var(--line)); border-radius: 6px; padding: 2px 9px; font-size: 14px; font-weight: 600; }
-.phrase-chords [aria-current="true"] { background: var(--c, white); color: #0c0b11; }
-.learn-progression { margin: 8px 0 0; height: 20px; line-height: 20px; font-size: 14px; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chord-shape { flex: none; display: grid; grid-template-rows: minmax(0, 1fr); place-items: center; width: var(--shape); height: var(--shape); padding: calc(var(--shape) * 0.09); border-radius: 24px; background: rgba(7, 5, 11, 0.72); }
+.chord-diagram { width: 100%; height: 100%; color: var(--ink); overflow: visible; }
+.chord-diagram-line { stroke: var(--soft); stroke-width: 1; }
+.chord-diagram-open { fill: none; stroke: var(--ink); stroke-width: 1.5; }
+.chord-diagram-mark, .chord-diagram-fret { fill: var(--soft); font: 600 12px var(--font-sans); }
+.chord-diagram-dot { stroke: rgba(255, 255, 255, 0.85); stroke-width: 1; }
+.chord-diagram-key { stroke: #07050b; stroke-width: 1; }
 
-.chord-card {
-  position: relative;
-  padding: 16px 18px;
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--line);
-  background:
-    linear-gradient(160deg, color-mix(in srgb, var(--c) 55%, transparent), color-mix(in srgb, var(--c) 12%, transparent) 70%),
-    rgba(11, 10, 15, 0.6);
-  box-shadow: 0 0 40px -8px var(--c);
-  transition: background 500ms var(--ease), box-shadow 500ms var(--ease);
-  overflow: hidden;
-}
-.chord-card.is-guess { border: 2px dashed var(--c); background: rgba(11, 10, 15, 0.6); box-shadow: none; }
-.chord-card.is-empty { box-shadow: none; }
-.chord-card > * { margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.chord-card-title { font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--mute); height: 18px; }
-.chord-card-name { font: 400 clamp(52px, 9vw, 88px)/1 var(--font-serif); height: 1.05em; text-shadow: 0 2px 16px rgba(0, 0, 0, 0.5); }
-.chord-card-role { font-size: 15px; font-weight: 600; height: 22px; margin-top: 6px; }
-.chord-card-tones { font-size: 14px; color: var(--mute); height: 20px; font-variant-numeric: tabular-nums; }
-.chord-card-hint { font-size: 14px; height: 20px; margin-top: 6px; }
+/* Not inherited: --t changes every frame, and an inherited variable would restyle every chord block each time. */
+@property --t { syntax: '<number>'; inherits: false; initial-value: 0; }
 
-/* The lane: 70 px per second, the "now" line a quarter of the way in. --t (seconds) is set every frame. */
-.chord-lane {
-  --px: 70px;
-  position: relative;
-  height: 56px;
-  margin: 14px 0 0;
-  border-radius: var(--radius-sm);
-  background: rgba(255, 255, 255, 0.04);
-  overflow: hidden;
-  container-type: inline-size;
+/* The lane, edge to edge: --px per second, with the "now" line near the left. --t (seconds) is set every frame. */
+.chord-lane { --px: 84px; --now: 200px; position: relative; flex: none; width: 100%; height: clamp(84px, 15svh, 140px); margin: 0; overflow: hidden; }
+.chord-lane::after { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--now); background: linear-gradient(to right, #07050b, transparent); pointer-events: none; }
+.chord-lane-track { position: absolute; inset: 0; transform: translateX(calc(var(--now) - var(--t, 0) * var(--px))); will-change: transform; }
+.lane-block, .lane-slot {
+  display: flex; align-items: flex-end; padding: 11px; border-radius: 10px; background: var(--c); color: var(--on-c);
+  font: 700 22px/1 var(--font-display); letter-spacing: -0.02em; white-space: nowrap; overflow: hidden;
 }
-.chord-lane-track { position: absolute; inset: 0; transform: translateX(calc(25cqw - var(--t, 0) * var(--px))); will-change: transform; }
-.lane-block {
-  position: absolute;
-  top: 6px;
-  bottom: 6px;
-  left: calc(var(--start) * var(--px));
-  width: calc(var(--length) * var(--px) - 3px);
-  display: flex;
-  align-items: center;
-  padding: 0 8px;
-  border-radius: 6px;
-  background: var(--c);
-  color: #0b0a0f;
-  font-weight: 700;
-  font-size: 15px;
-  white-space: nowrap;
-  overflow: hidden;
-}
-.lane-block.is-past { opacity: 0.3; }
-.lane-block.is-now { box-shadow: 0 0 18px var(--c); }
-.chord-lane-now { position: absolute; top: 0; bottom: 0; left: 25%; width: 2px; background: var(--ink); box-shadow: 0 0 8px var(--ink); }
-
-.chord-lane.is-live { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; padding: 6px; list-style: none; container-type: normal; }
-.lane-slot {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 6px;
-  background: var(--c);
-  color: #0b0a0f;
-  font-weight: 700;
-  font-size: 14px;
-  white-space: nowrap;
-  overflow: hidden;
-}
-.lane-slot.is-now { box-shadow: 0 0 16px var(--c); }
-.lane-slot.is-next { background: transparent; border: 2px dashed var(--c); color: var(--ink); }
+.lane-block { position: absolute; top: 0; bottom: 0; left: calc(var(--start) * var(--px)); width: calc(var(--length) * var(--px) - 4px); }
+.lane-block.is-past { opacity: 0.45; }
+.chord-lane-now { position: absolute; z-index: 1; top: 0; bottom: 0; left: var(--now); width: 4px; margin-left: -2px; background: var(--ink); }
+.chord-lane.is-live { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; padding: 0 var(--gutter); list-style: none; }
+.chord-lane.is-live::after { display: none; }
+.lane-slot.is-now { box-shadow: inset 0 0 0 4px var(--ink); }
+.lane-slot.is-next { background: transparent; border: 3px dashed var(--c); color: var(--ink); }
 .lane-slot.is-next.is-empty { border-color: var(--line); }
 
-/* The colour chart: rows round the circle of fifths, so neighbouring colours are related chords. */
-.chart-note { margin: 0 0 6px; font-size: 13px; color: var(--mute); }
-.chart-key { margin: 0 0 10px; height: 20px; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.chart-table { width: 100%; border-collapse: separate; border-spacing: 0 4px; font-size: 15px; }
-.chart-table th { font-size: 12px; font-weight: 600; color: var(--mute); text-align: left; padding: 0 8px; }
-.chart-table tbody th { width: 3em; font-size: 14px; color: var(--ink); }
-.chart-cell { padding: 0; }
-.chart-cell > * { vertical-align: middle; }
-.chart-swatch { display: inline-block; width: 30px; height: 22px; margin-right: 8px; border-radius: 5px; background: var(--c); }
-.chart-name { display: inline-block; width: 3.2em; font-weight: 600; }
-.chart-numeral { display: inline-block; min-width: 2.4em; font-size: 13px; color: var(--mute); }
-.chart-table.has-key .chart-cell:not(.in-key) { opacity: 0.45; }
-.chart-cell.is-current .chart-swatch { outline: 2px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 14px var(--c); }
+/* A saved song playing its chords in silence, in the dock's place. */
+.saved-song-name { flex: 0 1 140px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-@media (prefers-reduced-motion: reduce) {
-  .chord-card { transition: none; }
+/* Lyrics for a song that has no name yet. */
+.lyrics-search form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; padding-bottom: 16px; }
+.lyrics-search label { display: grid; gap: 6px; color: var(--soft); font-size: 15px; }
+.lyrics-search .pill { justify-self: start; }
+
+.learn-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; padding: 0 var(--gutter); }
+.practice-bar { display: flex; align-items: center; gap: 10px; }
+.learn-controls .pill { min-height: calc(var(--control) + 2px); padding: 0 16px; font-size: 14px; }
+.learn-controls .pill[aria-expanded="true"] { background: var(--ink); color: var(--on-light); }
+.learn-controls output { min-width: 5.5em; display: grid; place-items: center; font-weight: 600; font-size: 14px; }
+
+.chord-notes { padding-bottom: 14px; }
+.chord-notes h3 { margin: 0 0 8px; font: 700 34px/1.1 var(--font-display); letter-spacing: -0.04em; }
+.chord-notes p { margin: 8px 0 0; color: var(--soft); }
+.chord-notes ol { display: flex; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.chord-notes li { flex: 1; padding: 22px 10px 10px; border-radius: 8px; background: var(--c); color: var(--on-c); font: 700 18px/1 var(--font-display); }
+.note-colours { padding-top: 16px; border-top: 1px solid var(--line); }
+.sheet-head + .note-colours { padding-top: 4px; border-top: 0; }
+.note-keyboard { position: relative; display: flex; height: clamp(170px, 27svh, 230px); margin: 0 0 14px; padding: 0; list-style: none; }
+.note-keyboard li { position: relative; flex: 1; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 14px; border: solid var(--panel-solid); border-width: 0 2px; border-radius: 6px 6px 16px 16px; background: var(--c); color: var(--on-c); font: 700 18px/1 var(--font-display); }
+.note-keyboard .is-black { position: absolute; z-index: 1; top: 0; width: 10%; height: 58%; padding: 0; border-width: 0 4px 4px; border-radius: 0 0 14px 14px; transform: translateX(-50%); }
+.note-keyboard li::before { content: ""; position: absolute; bottom: 44px; left: 50%; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: var(--on-c); opacity: 0; transition: opacity var(--fast); }
+.note-keyboard .is-black::before { bottom: 12px; }
+.note-keyboard .is-sounding::before { opacity: 1; }
+.song-sheet ol { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0 0 20px; list-style: none; }
+.song-sheet li { min-width: 50px; padding: 10px 8px; border-radius: 4px; background: var(--c); color: var(--on-c); font: 700 14px/1 var(--font-display); }
+
+.learn-lyrics { overflow-wrap: anywhere; }
+.phrase-header, .lyric-offset { display: flex; align-items: center; gap: 6px; }
+.phrase-header { justify-content: space-between; flex-wrap: wrap; color: var(--soft); }
+.lyric-offset output { min-width: 6ch; text-align: center; font-variant-numeric: tabular-nums; }
+.lyric-offset button { width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 50%; background: transparent; color: var(--ink); font-size: 18px; cursor: pointer; }
+.plain-lyrics { max-height: 14rem; margin-top: 12px; overflow-y: auto; line-height: 1.7; }
+.phrase { margin-top: 12px; font-size: clamp(20px, 2.2vw, 28px); line-height: 1.45; font-weight: 600; }
+.phrase strong { text-decoration: underline 3px; text-underline-offset: 5px; }
+.phrase.upcoming { color: var(--soft); font-size: clamp(16px, 1.6vw, 20px); font-weight: 400; }
+.phrase-chords { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+.phrase-chords span { padding: 2px 9px; border: 1px solid var(--c, var(--line)); border-radius: 6px; font-size: 15px; font-weight: 600; }
+.phrase-chords [aria-current="true"] { background: var(--ink); color: var(--on-light); }
+
+/* Lyrics stay open beside the music, so the page makes room for them. */
+@media (min-width: 1101px) { .learn-view.has-lyrics { margin-right: 432px; } .has-lyrics .practice-bar { order: 1; } .app:has(.has-lyrics) .dock { translate: -208px 0; } }
+@media (max-width: 720px) {
+  .learn-stage { position: relative; align-items: stretch; padding: 0 20px; }
+  .chord-card:not(.is-next) { --shape: clamp(140px, 30svh, 270px); flex: 1; flex-direction: column-reverse; align-items: stretch; justify-content: center; gap: 8px; }
+  .chord-card:not(.is-next) .chord-shape { width: 100%; }
+  .chord-card .big-chord { --chord-size: clamp(64px, 13svh, 112px); }
+  .chord-card.is-next { position: absolute; top: 0; right: 20px; width: 96px; gap: 4px; }
+  .is-next .chord-shape { display: none; }
+  .chord-card.is-next .big-chord { --chord-size: 34px; }
+  .chord-lane { --px: 64px; --now: 72px; height: 76px; }
+  .chord-lane.is-live { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .chord-lane.is-live .lane-slot:nth-child(-n + 3) { display: none; }
+  .lane-block, .lane-slot { padding: 9px; font-size: 16px; }
+  /* One row of tools that scrolls sideways, rather than three rows. */
+  .learn-controls { flex: none; flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; padding: 0 16px; scrollbar-width: none; }
+  .learn-controls > *, .practice-bar > * { flex: none; }
+  .saved-song-name { flex-basis: 72px; }
 }
-
-/* Right column: how to play the chord, then the colour chart (folded away by default). */
-.learn-side { display: grid; gap: 14px; align-content: start; min-width: 0; }
-.how-to-play-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
-.how-to-play-head h2 { margin: 0; font-size: 17px; }
-.how-to-play-shapes { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 14px; align-items: end; }
-.how-to-play-next { min-width: 0; opacity: 0.75; }
-.how-to-play-label { margin: 0 0 4px; font-size: 12px; color: var(--mute); text-transform: uppercase; letter-spacing: 0.08em; }
-
-/* Fixed sizes, so changing chords never moves the layout. */
-.chord-shape { margin: 0; display: grid; justify-items: center; gap: 6px; }
-.chord-shape figcaption { font: 600 22px/1.1 var(--font-serif); height: 26px; }
-.chord-shape.is-small figcaption { font-size: 17px; height: 22px; }
-.chord-shape.is-large { min-height: 200px; }
-.chord-shape.is-small { min-height: 140px; }
-.chord-diagram { width: 100%; max-width: 150px; height: auto; color: var(--ink); overflow: visible; }
-.chord-shape.is-small .chord-diagram { max-width: 96px; }
-.chord-diagram.is-piano { max-width: 230px; }
-.chord-shape.is-small .chord-diagram.is-piano { max-width: 140px; }
-.chord-diagram-line { stroke: var(--mute); stroke-width: 1; }
-.chord-diagram-open { fill: none; stroke: var(--ink); stroke-width: 1.5; }
-.chord-diagram-mark, .chord-diagram-fret { fill: var(--mute); font: 600 12px var(--font-sans); }
-.chord-diagram-key { stroke: #0b0a0f; stroke-width: 1; transition: fill 200ms var(--ease); }
-
-.learn-chart-details > summary { cursor: pointer; font-weight: 600; font-size: 15px; list-style-position: inside; }
-.learn-chart-details[open] > summary { margin-bottom: 12px; }
-
-/* Speed and loop for a charted file. */
-.practice-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
-.practice-label { font-size: 13px; color: var(--mute); }
-.learn-view .segmented { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
-.learn-view .segmented button {
-  padding: 5px 12px; border: 0; background: transparent; color: var(--mute);
-  font: 500 13px var(--font-sans); cursor: pointer; transition: background var(--fast) var(--ease), color var(--fast) var(--ease);
-}
-.learn-view .segmented button:hover { color: var(--ink); }
-.learn-view .segmented button.is-on { background: rgba(255, 255, 255, 0.14); color: var(--ink); }
-.learn-view .segmented button:focus-visible, .practice-loop:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
-.practice-loop {
-  margin-left: auto; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--line);
-  background: transparent; color: var(--ink); font: 500 13px var(--font-sans); cursor: pointer;
-}
-.practice-loop.is-on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
-.practice-loop:disabled { opacity: 0.4; cursor: default; }
-@media (prefers-reduced-motion: reduce) { .chord-diagram-key, .learn-view .segmented button { transition: none; } }

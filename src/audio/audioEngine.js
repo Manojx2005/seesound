@@ -46,7 +46,10 @@ export async function createAudioEngine({ onChunk, context }) {
   mute.gain.value = 0;
   capture.connect(mute).connect(ctx.destination);
 
+  const heard = ctx.createGain(); // everything listened to, for a recording; it never reaches the speakers
+
   let teardown = () => {};
+  let speaker = null; // what is heard of a file, apart from what is analysed
 
   function stop() {
     teardown();
@@ -61,6 +64,7 @@ export async function createAudioEngine({ onChunk, context }) {
     const stream = await navigator.mediaDevices.getUserMedia(micConstraints(deviceId));
     const source = ctx.createMediaStreamSource(stream);
     source.connect(capture);
+    source.connect(heard);
     teardown = () => {
       source.disconnect();
       stream.getTracks().forEach((track) => track.stop());
@@ -74,11 +78,13 @@ export async function createAudioEngine({ onChunk, context }) {
     await ctx.resume();
     const url = URL.createObjectURL(file);
     const element = new Audio(url);
-    element.controls = true;
     const source = ctx.createMediaElementSource(element);
     audible = true;
     source.connect(capture);
-    source.connect(ctx.destination);
+    source.connect(heard);
+    speaker = ctx.createGain();
+    source.connect(speaker);
+    speaker.connect(ctx.destination);
     teardown = () => {
       element.pause();
       source.disconnect();
@@ -98,6 +104,7 @@ export async function createAudioEngine({ onChunk, context }) {
     await ctx.resume();
     const source = ctx.createMediaStreamSource(stream);
     source.connect(capture);
+    source.connect(heard);
     teardown = () => {
       source.disconnect();
       stream.getTracks().forEach((track) => track.stop());
@@ -116,6 +123,7 @@ export async function createAudioEngine({ onChunk, context }) {
     audible = true;
     source.buffer = buffer;
     source.connect(capture);
+    source.connect(heard);
     source.connect(ctx.destination);
     source.onended = () => {
       source.disconnect();
@@ -129,5 +137,17 @@ export async function createAudioEngine({ onChunk, context }) {
     };
   }
 
-  return { sampleRate: ctx.sampleRate, context: ctx, useMicrophone, useFile, useStream, useBuffer, stop, close: () => ctx.close() };
+  /** Silences the file for the listener; it is still analysed. */
+  function setMuted(isMuted) {
+    if (speaker) speaker.gain.value = isMuted ? 0 : 1;
+  }
+
+  /** The sound being listened to, for recording. It follows a change of source. Call close() when done. */
+  function openRecording() {
+    const output = ctx.createMediaStreamDestination();
+    heard.connect(output);
+    return { stream: output.stream, close: () => heard.disconnect(output) };
+  }
+
+  return { openRecording, setMuted, sampleRate: ctx.sampleRate, context: ctx, useMicrophone, useFile, useStream, useBuffer, stop, close: () => ctx.close() };
 }

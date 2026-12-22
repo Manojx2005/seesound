@@ -1,5 +1,6 @@
 // A chord chart for a whole audio file, worked out before it plays, so a learner sees the next
 // chord coming. Runs the live harmony tracker over the decoded samples. Pure (no browser APIs).
+import { keyFromChords } from '../harmony/chordKey.js';
 import { harmonyColor } from '../harmony/colors.js';
 import { createHarmonyTracker, trackerChord } from '../harmony/tracker.js';
 import { chordPath } from '../sound/harmony/chord.js';
@@ -138,7 +139,7 @@ export function offlineChords(chords, options = OFFLINE) {
   });
 }
 
-/** The key heard for longest across the file. */
+/** The key heard for longest across the file (used when there are too few chords to tell it from them). */
 function mainKey(spans) {
   const time = new Map();
   for (const { key, start, end } of spans) {
@@ -161,7 +162,8 @@ export function chartFromEvents({ beats, ticks, chords = [] }, offline = OFFLINE
   const timing = canSmooth ? { lag: offline.lagSeconds, minSeconds: offline.minChordSeconds } : {};
   const rawSegments = stream.length > 0 ? segmentsFromChords(stream, beats, beatSeconds, timing) : dropBlips(joinSpans(spans));
   const segments = rawSegments.map((segment) => ({ ...segment, color: harmonyColor(segment.root, segment.quality) }));
-  return { segments, key: mainKey(spans), beatSeconds, beats: beats.map((beat) => beat.time) };
+  const triads = segments.filter(({ kind }) => kind !== 'dim').map(({ root, quality, start, end }) => ({ root, quality, seconds: end - start }));
+  return { segments, key: keyFromChords(triads, { isWholeSong: true }) ?? mainKey(spans), beatSeconds, beats: beats.map((beat) => beat.time) };
 }
 
 export const analyseChart = (samples, sampleRate, offline = OFFLINE) => chartFromEvents(trackFile(samples, sampleRate), offline);

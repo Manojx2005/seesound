@@ -1,6 +1,10 @@
 // Screen effects for the AR camera view (design: "Effects on the screen" on the SeeSound AR canvas).
 // Pure: the effect table, what the shader is told each frame, overlay positions, and the saved settings.
 
+import { SEESOUND } from '../harmony/colors.js';
+import { chordVoicing, gelColor } from '../visual/stageLight.js';
+import { MAX_NOTES } from './fxShader.js';
+
 export const EFFECTS = Object.freeze(['off', 'prism', 'glitch', 'dream', 'kaleido']);
 /** The four effects of the design, shown in the bar on the camera screen ('off' lives in the settings). */
 export const EFFECT_MODES = Object.freeze(EFFECTS.filter((id) => id !== 'off'));
@@ -8,13 +12,13 @@ export const DEFAULT_EFFECT = 'prism';
 
 /**
  * Where the music comes from, and so where the effects go:
- *   band:    the players (stage light aimed at them)
- *   speaker: a speaker in the room, e.g. a presentation (effects over the whole view)
+ *   band:    players on a stage (stage light aimed at them, nothing over the audience)
+ *   speaker: anywhere: music in the room, the street, a café (ribbons over the whole view, no stage light)
  *   device:  this phone or computer itself, e.g. Spotify or YouTube Music playing on it (effects over the whole view,
  *            no stage light: there is no stage to light)
  */
-export const TARGETS = Object.freeze(['band', 'speaker', 'device']);
-export const DEFAULT_TARGET = 'band';
+export const TARGETS = Object.freeze(['speaker', 'band', 'device']);
+export const DEFAULT_TARGET = 'speaker'; // everyday places first: a room, a street, a café
 
 /** Sources whose music comes out of this device itself: they count as the 'device' target whatever is chosen. */
 const DEVICE_SOURCES = new Set(['song', 'computer']);
@@ -22,8 +26,8 @@ const DEVICE_SOURCES = new Set(['song', 'computer']);
 /** The target in effect: a song or this computer's sound is always music from the device. */
 export const effectiveTarget = (target, source) => (DEVICE_SOURCES.has(source) ? 'device' : target);
 
-/** The stage light (beams, haze, floor) belongs to a band or a room; music from the device gets none. */
-export const hasStageLight = (target) => target !== 'device';
+/** The stage light (beams, haze, floor) belongs to a band on a stage; everyday places get none. */
+export const hasStageLight = (target) => target === 'band';
 
 /** One beat of the design's demo (89 bpm). Used for the zoom pulse when a beat arrives. */
 export const PULSE_MS = 675;
@@ -33,14 +37,11 @@ const PULSE_ZOOM = 0.05; // the picture breathes from 105 % back to 100 % on eac
 export const DEFAULT_CROWD_LINE = 0.7;
 export const CROWD_LINE_RANGE = Object.freeze([0.3, 0.95]);
 
-// Each effect as shader settings. split: red/cyan drift in CSS px; bloom, echo (dream), kaleido, glitch: 0–1 strengths;
-// base: how much of the live picture stays under the dream echo; grain: film grain strength.
+// Each effect is a shape of light over the untouched camera picture. prism: strands with spectrum edges; glitch: stepped
+// equaliser bars; dream: soft strands with an aurora; kaleido: the strands folded into a turning six-fold pattern.
+const shape = (name) => Object.freeze({ prism: 0, glitch: 0, dream: 0, kaleido: 0, ...(name ? { [name]: 1 } : {}) });
 const SHADER = Object.freeze({
-  off: { split: 0, bloom: 0, glitch: 0, dream: 0, kaleido: 0, grain: 0, base: 1 },
-  prism: { split: 5, bloom: 0.55, glitch: 0, dream: 0, kaleido: 0, grain: 0.25, base: 1 },
-  glitch: { split: 9, bloom: 0, glitch: 1, dream: 0, kaleido: 0, grain: 0.45, base: 1 },
-  dream: { split: 0, bloom: 0.9, glitch: 0, dream: 1, kaleido: 0, grain: 0.18, base: 0.8 },
-  kaleido: { split: 0, bloom: 0.4, glitch: 0, dream: 0, kaleido: 1, grain: 0.2, base: 1 },
+  off: shape(null), prism: shape('prism'), glitch: shape('glitch'), dream: shape('dream'), kaleido: shape('kaleido'),
 });
 
 // Light leaks (Prism and Dream only): two soft coloured glows drifting at the corners.
@@ -64,21 +65,55 @@ export const isTarget = (value) => TARGETS.includes(value);
 
 // Positions as fractions of the view, taken from the design's phone frame (390 × 844). The landscape and tablet
 // frames use the same fractions, so one table fits every screen and orientation.
-const STREAK_COLORS = ['#ff3fd2', '#3ff0ff', '#ffc23f', '#3ff0ff', '#ff3fd2'];
-export const STREAKS = Object.freeze([0.154, 0.328, 0.5, 0.672, 0.846].map((x, i) => Object.freeze({
-  x, y: 0.116, color: STREAK_COLORS[i], delay: -i * 0.27,
-})));
-
-const BOKEH_COLORS = ['#ff3fd2', '#3ff0ff', '#ffc23f', '#b48cff'];
+const BOKEH_COLORS = [11, 6, 2, 9, 5, 0, 7, 3, 10, 8].map((pc) => SEESOUND[pc]);
 const BOKEH_SPOTS = [[40, 210, 26], [300, 170, 38], [210, 300, 18], [70, 360, 44], [330, 330, 22], [150, 230, 30], [260, 470, 34], [30, 500, 20], [350, 520, 28], [180, 160, 16]];
 const DESIGN = Object.freeze({ width: 390, height: 844 });
 export const BOKEH = Object.freeze(BOKEH_SPOTS.map(([x, y, size], i) => Object.freeze({
   x: x / DESIGN.width,
   y: y / DESIGN.height,
   size: (size / DESIGN.width) * 100, // in vmin, so the spots keep their size relative to the shorter side
-  color: BOKEH_COLORS[i % BOKEH_COLORS.length],
   delay: -i * 0.31,
 })));
+
+// Follow the stage palette: pitch class sets hue, register sets lightness (docs/chromesthesia-research.md).
+// Use the key's tonic triad between chords. Dream softens the same colours by one register.
+export function overlayColors(effect, chord, musicalKey, melody) {
+  const defaults = leakColors(effect);
+  if (!defaults) return null;
+  const harmony = chord ?? (musicalKey && { root: musicalKey.tonic, quality: musicalKey.mode });
+  const lift = effect === 'dream' ? 1 : 0;
+  const notes = chordVoicing(harmony);
+  const tones = notes.map(({ pc, octave }) => gelColor(pc, octave - 1 + lift));
+  const lead = melody && gelColor(melody.pc, melody.octave + lift);
+  const accents = notes.map(({ pc }) => gelColor(pc, 2 + lift, SEESOUND));
+  const spots = tones.length ? [...tones, ...accents] : BOKEH_COLORS;
+  const highlights = lead ? [lead, gelColor(melody.pc, melody.octave - 1 + lift, SEESOUND)] : [];
+  return {
+    left: tones[0] ?? defaults[0],
+    right: lead ?? tones[1] ?? defaults[1],
+    spots: [...highlights, ...spots],
+  };
+}
+
+const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+
+/**
+ * The ribbons of sound: one strand per chord note in exactly that note's palette colour, and one for the melody. Between chords the
+ * key's home triad stays. notes: RGB and strength per strand, flat, as the shader takes them; tint: the leading colour.
+ */
+export function strandColors(chord, musicalKey, melody) {
+  const melodySlot = MAX_NOTES - 1;
+  const harmony = chord ?? (musicalKey && { root: musicalKey.tonic, quality: musicalKey.mode });
+  const strands = chordVoicing(harmony).slice(0, melodySlot)
+    .map(({ pc }) => [...rgb(SEESOUND[pc]), 1]);
+  const lead = melody ? rgb(SEESOUND[melody.pc]) : null;
+  const slots = Array.from({ length: MAX_NOTES }, (_, i) => {
+    if (i === melodySlot) return lead ? [...lead, 1] : [0, 0, 0, 0];
+    return strands[i] ?? [0, 0, 0, 0];
+  });
+  const [r = 0, g = 0, b = 0] = lead ?? strands[0] ?? [];
+  return { notes: slots.flat(), tint: [r, g, b] };
+}
 
 /**
  * The zoom pulse 0–1 for the latest beat: 1 when it lands, easing to 0 over one PULSE_MS.
@@ -89,6 +124,13 @@ export function beatPulse(now, beatAt) {
   if (!Number.isFinite(beatAt) || now < beatAt) return 0;
   const left = 1 - (now - beatAt) / PULSE_MS;
   return left > 0 ? left * left : 0;
+}
+
+/** The beat's ripple: 0 when the beat lands, 1 when it has crossed the picture and gone. */
+export const WAVE_MS = 850;
+export function beatWave(now, beatAt) {
+  if (!Number.isFinite(beatAt) || now < beatAt) return 1;
+  return Math.min(1, (now - beatAt) / WAVE_MS);
 }
 
 /** How much the picture is zoomed for a pulse value. */

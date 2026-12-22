@@ -1,21 +1,23 @@
-// The camera screen's controls, as in the "Effects on the screen" design: a status pill and the effect's name on top,
-// the effect bar and one big round button at the bottom (a column on the right in landscape). Everything else lives
+// The camera screen's controls, as in the "Ribbons of sound" design: the chord, large, on top; the effect bar and one
+// big round button at the bottom (a column on the right in landscape). Everything else lives
 // behind the settings button, so the camera and its effects fill the screen.
 import { harmonyColor } from '../harmony/colors.js';
 import { shortName } from '../harmony/theory.js';
 import { t } from '../ui/i18n/index.js';
+import { EffectIcon } from './EffectIcon.jsx';
+import { clipTime } from './recording/clip.js';
 import { EFFECT_MODES } from './screenFx.js';
 
 /**
  * Top left: what SeeSound hears, as one short reading (the chord now, or that it is waiting for music).
- * Fixed height and an ellipsis, so changing chords never move anything.
+ * The chord is large and glows in its own colour. Fixed height and an ellipsis, so changing chords never move anything.
  */
 export function StatusPill({ chord, isMusicOn, fallback }) {
   const text = isMusicOn ? (chord ? shortName(chord) : '…') : fallback;
   const dot = isMusicOn && chord ? harmonyColor(chord.root, chord.quality) : null;
   return (
-    <p className="hud-pill hud-status" role="status" data-live={isMusicOn}>
-      <span className="hud-dot" style={dot ? { '--c': dot } : undefined} aria-hidden="true" />
+    <p className={isMusicOn ? 'hud-status is-chord' : 'hud-pill hud-status'} role="status" data-live={isMusicOn} style={dot ? { '--c': dot } : undefined}>
+      {!isMusicOn && <span className="hud-dot" aria-hidden="true" />}
       <span className="hud-status-text">{text}</span>
     </p>
   );
@@ -39,13 +41,13 @@ function FullscreenIcon({ isOn }) {
   );
 }
 
-/** The top bar: status on the left; the effect's name, full screen and the settings button on the right. */
-export function HudTop({ chord, isMusicOn, fallback, effect, isSettingsOpen, onSettings, fullscreen = null }) {
+/** The top bar: the chord or status on the left; full screen and settings on the right, or the time while recording. */
+export function HudTop({ chord, isMusicOn, fallback, isSettingsOpen, onSettings, fullscreen = null, recordedSeconds = null }) {
   return (
     <header className="hud-top">
       <StatusPill chord={chord} isMusicOn={isMusicOn} fallback={fallback} />
-      <div className="hud-top-right">
-        <p className="hud-pill hud-effect-name">{t(`ar.fx.${effect}`)}</p>
+      {recordedSeconds !== null && <p className="hud-pill hud-timer" role="timer"><span aria-hidden="true" />{clipTime(recordedSeconds)}</p>}
+      {recordedSeconds === null && <div className="hud-top-right">
         {fullscreen?.isSupported && (
           <button type="button" className="hud-icon" aria-label={t(fullscreen.isOn ? 'ar.exitFullscreen' : 'ar.fullscreen')}
             aria-pressed={fullscreen.isOn} onClick={fullscreen.toggle}>
@@ -55,22 +57,33 @@ export function HudTop({ chord, isMusicOn, fallback, effect, isSettingsOpen, onS
         <button type="button" className="hud-icon" aria-label={t('ar.settings')} aria-expanded={isSettingsOpen} onClick={onSettings}>
           <GearIcon />
         </button>
-      </div>
+      </div>}
     </header>
   );
 }
 
-/** The bottom: the four effects in one bar, and the big round stop button. */
-export function HudBottom({ effect, onEffect, onStop, isResumeBlocked = false, onResume }) {
+/** The bottom: the four effects in one bar, then the round record button with the button that ends the camera beside it. */
+export function HudBottom({ effect, onEffect, onStop, isResumeBlocked = false, onResume, recorder = null }) {
+  const isRecording = recorder?.status === 'recording' || recorder?.status === 'finishing';
   return (
     <div className="hud-bottom">
       {isResumeBlocked && <button type="button" className="hud-pill hud-resume" onClick={onResume}>{t('ar.resume')}</button>}
       <div className="hud-effects" role="group" aria-label={t('ar.fx.label')}>
         {EFFECT_MODES.map((id) => (
-          <button key={id} type="button" className="hud-effect" aria-pressed={effect === id} onClick={() => onEffect(id)}>{t(`ar.fx.${id}`)}</button>
+          <button key={id} type="button" className="hud-effect" aria-pressed={effect === id} onClick={() => onEffect(id)}><EffectIcon effect={id} />{t(`ar.fx.${id}`)}</button>
         ))}
       </div>
-      <button type="button" className="hud-stop" aria-label={t('ar.stop')} onClick={onStop}><span aria-hidden="true" /></button>
+      <div className="hud-actions">
+        {!isRecording && (
+          <button type="button" className="hud-stop" aria-label={t('ar.stop')} onClick={onStop}>
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+          </button>
+        )}
+        {recorder?.isSupported && (
+          <button type="button" className="hud-record" aria-label={t(isRecording ? 'ar.rec.stop' : 'ar.rec.start')} data-on={isRecording}
+            disabled={recorder.status === 'finishing'} onClick={isRecording ? recorder.stop : recorder.start}><span aria-hidden="true" /></button>
+        )}
+      </div>
     </div>
   );
 }

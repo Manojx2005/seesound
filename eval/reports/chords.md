@@ -350,3 +350,19 @@ The gains are slowing; trained listeners agree on chords about 90% of the time, 
 check. The score counts which chords are shown in order, not how late: live chords still appear about half a second
 after they start. The template scores keep a 0.3 share (`MODEL_MIX.ruleBlend`): it costs nothing on these songs and
 keeps clean synthetic tones and low-register voicings right (tests/harmonyHeld, tests/learnFingerpicking).
+
+## Key from the chords (2026-12-22)
+
+The key used to be read from pitch energy alone. It is now worked out from the chords (`src/harmony/chordKey.js`).
+Same 27 held-out U-FRET recordings. No human key labels exist for them, so the reference is the key of the aligned chord
+sheet, counted only for the 20 songs where the old profile method and the new model agree on what the sheet's key is.
+
+| Condition | Whole-file key exact | Live: share of time in the right key | Live: key changes per minute |
+| --- | --- | --- | --- |
+| Clean, before | 10 / 20 | 42% | 7.5 |
+| Clean, now | 18 / 20 | 79% | 0.9 |
+| Phone mic, before | 9 / 20 | 39% | 7.3 |
+| Phone mic, now | 18 / 20 | 79% | 0.9 |
+
+Chord scores are unchanged. With human key labels (313 held-out songs of POP909, Isophonics and MPB, chords given) the
+model names the exact key 90% of the time. The usual miss is the relative major or minor.

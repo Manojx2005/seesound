@@ -3,7 +3,7 @@ import { t } from '../ui/i18n/index.js';
 import { phoneAccess, phoneArAddress, qrPath } from './phoneAddress.js';
 
 export const POLL_MS = 1000;
-export const MAX_POLLS = 45; // the tunnel gives up after 30 s; this is a safety net on top
+export const MAX_POLLS = 100; // the tunnel gives up after 90 s; this is a safety net on top
 
 const FAILURE_KEYS = Object.freeze({ missing: 'arQr.failed.missing', 'rate-limited': 'arQr.failed.rate-limited' });
 const failureKey = (reason) => FAILURE_KEYS[reason] ?? 'arQr.failed.other';
@@ -44,7 +44,12 @@ export function PhoneQr({ fetcher = globalThis.fetch, location = globalThis.loca
       if (next.state === 'off') return setAccess({ state: 'failed', phone: null, reason: 'exit' });
       if (next.state === 'starting' && polls >= MAX_POLLS) return setAccess({ state: 'failed', phone: null, reason: 'timeout' });
       setAccess(next);
-      if (next.state !== 'starting') return undefined;
+      if (next.state === 'ready' && next.phone?.kind === 'tunnel') {
+        polls = 0;
+        timer = setTimeout(() => phoneAccess(fetcher).then(settle), 10000);
+        return;
+      }
+      if (next.state !== 'starting') return;
       polls += 1;
       timer = setTimeout(() => phoneAccess(fetcher).then(settle), POLL_MS);
     };

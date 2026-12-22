@@ -15,7 +15,7 @@ export function useLibrary() {
   const [adding, setAdding] = useState([]); // titles being added
   const [error, setError] = useState(null);
   const workerRef = useRef(null);
-  const pendingMatches = useRef(new Map());
+  const pendingMatches = useRef(new Map()); // song matches and saved charts, by request id
   const pendingAdds = useRef(new Map());
   const requestId = useRef(0);
 
@@ -32,7 +32,7 @@ export function useLibrary() {
         imports.get(data.id)?.();
         imports.delete(data.id);
       } else if (data.type === 'error') setError(data.message);
-      else if (data.type === 'match') {
+      else if (data.type === 'match' || data.type === 'chart') {
         pending.get(data.requestId)?.(data.result);
         pending.delete(data.requestId);
       }
@@ -80,13 +80,19 @@ export function useLibrary() {
 
   const removeSong = useCallback((id) => workerRef.current?.postMessage({ type: 'remove', id }), []);
 
-  /** Match mono samples at 22,050 Hz. Resolves the matched song (with position, s) or null. */
-  const match = useCallback((samples) => new Promise((resolve) => {
+  /** Ask the worker something; resolves its answer, or null when the library is not running. */
+  const ask = useCallback((message, transfer = []) => new Promise((resolve) => {
     if (!workerRef.current) { resolve(null); return; }
     const id = ++requestId.current;
     pendingMatches.current.set(id, resolve);
-    workerRef.current.postMessage({ type: 'match', requestId: id, samples }, [samples.buffer]);
+    workerRef.current.postMessage({ ...message, requestId: id }, transfer);
   }), []);
 
-  return { songs, adding, error, addFiles, removeSong, match };
+  /** Match mono samples at 22,050 Hz. Resolves the matched song (with position, s) or null. */
+  const match = useCallback((samples) => ask({ type: 'match', samples }, [samples.buffer]), [ask]);
+
+  /** The saved chord chart of a song ({ segments, key, beatSeconds }), or null. */
+  const loadChart = useCallback((id) => ask({ type: 'chart', id }), [ask]);
+
+  return { songs, adding, error, addFiles, removeSong, match, loadChart };
 }

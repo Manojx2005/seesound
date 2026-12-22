@@ -9,8 +9,9 @@ import { genreName, keyLabel, referenceLabel, visualWord } from '../src/ui/i18n/
 import { PARAMETERS, parameterById } from '../src/sound/registry.js';
 import { REFERENCES } from '../src/sound/references.js';
 import { statusLine, headline, levelReadout } from '../src/ui/copy.js';
+import { formatReading } from '../src/components/inspector/ParamRow.jsx';
 import { SoundInspector } from '../src/components/inspector/SoundInspector.jsx';
-import { AppHeader, LangSwitch, TabBar } from '../src/components/nav/AppHeader.jsx';
+import { AppHeader, LangSwitch, SectionLinks, TabBar } from '../src/components/nav/AppHeader.jsx';
 import { useHashTab } from '../src/components/nav/useHashTab.js';
 import { toLensFrame } from '../src/sound/lensFrame.js';
 import { ReviewArchive } from '../src/sound-lab/ReviewArchive.jsx';
@@ -46,7 +47,7 @@ describe('dictionaries', () => {
 describe('t()', () => {
   it('fills placeholders, runs function entries and falls back', () => {
     expect(t('row.confidence', { percent: '80%' })).toBe('確信度 80%');
-    expect(t('status.listeningDownload', { progress: '1 / 2 MB' })).toBe('聴いています。モデルのダウンロード完了後に解析が始まります（1 / 2 MB）。');
+    expect(t('status.listeningDownload', { progress: '1 / 2 MB' })).toBe('準備中… 1 / 2 MB');
     expect(t('row.expected', {})).toBe('期待値 {value}');
     expect(t('no.such.key')).toBe('no.such.key');
     setLang('en');
@@ -69,11 +70,11 @@ describe('t()', () => {
 });
 
 describe('music terms', () => {
-  it('writes keys the Japanese way and leaves chords alone', () => {
-    expect(keyLabel('C major')).toBe('ハ長調（C major）');
-    expect(keyLabel('F♯ minor')).toBe('嬰ヘ短調（F♯ minor）');
-    expect(keyLabel('B♭ major')).toBe('変ロ長調（B♭ major）');
-    expect(keyLabel('Bb minor')).toBe('変ロ短調（Bb minor）');
+  it('writes keys the way Japanese musicians say them and leaves chords alone', () => {
+    expect(keyLabel('C major')).toBe('Cメジャー');
+    expect(keyLabel('F♯ minor')).toBe('F♯マイナー');
+    expect(keyLabel('B♭ major')).toBe('B♭メジャー');
+    expect(keyLabel('Bb minor')).toBe('Bbマイナー');
     expect(keyLabel('Cmaj7/E')).toBe('Cmaj7/E');
     expect(keyLabel(undefined)).toBeUndefined();
     setLang('en');
@@ -92,8 +93,8 @@ describe('music terms', () => {
     const ready = { status: 'ready', loaded: 0, total: 0 };
     expect(statusLine(ready, { status: 'listening' }).text).toBe('聴いています');
     expect(statusLine({ status: 'loading', loaded: 45e6, total: 91e6 }, { status: 'idle' }).text).toContain('45 / 91 MB');
-    expect(headline(null, { status: 'listening', source: 'song.mp3' }).subtitle).toBe('「song.mp3」を数秒間集めています。');
-    expect(levelReadout(0.001, 30, true, 30).hint).toContain('マイクを近づける');
+    expect(headline(null, { status: 'listening', source: 'song.mp3' }).subtitle).toBe('少しお待ちください');
+    expect(levelReadout(0.001, 30, true, 30).hint).toContain('近づけてください');
   });
 });
 
@@ -108,10 +109,10 @@ describe('inspector in Japanese', () => {
     const save = vi.fn();
     render(<SoundInspector inline lens={{ store: storeOf(history) }} stopLive={vi.fn()} saveReview={save} />);
     expect(screen.getByRole('region', { name: '音の詳細パネル' })).toBeTruthy();
-    expect(screen.getByText('信号レベル')).toBeTruthy();
-    expect(screen.getAllByText('ハ長調（C major）').length).toBeGreaterThan(0);
-    expect(screen.getByRole('navigation', { name: 'セクションへ移動' })).toBeTruthy();
+    expect(screen.getAllByText('Cメジャー').length).toBeGreaterThan(0);
     expect(screen.getByRole('option', { name: 'A4（440 Hz）の正弦波' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^音量/ }));
+    expect(screen.getByText('信号レベル')).toBeTruthy();
     fireEvent.change(screen.getByLabelText('あなたの立場'), { target: { value: 'theory-teacher' } });
     fireEvent.click(screen.getByRole('button', { name: '信号レベル — 間違い' }));
     fireEvent.change(screen.getByLabelText('信号レベル の正しい値'), { target: { value: '−13 dBFS' } });
@@ -120,15 +121,18 @@ describe('inspector in Japanese', () => {
       verdicts: [{ param: 'level.rms', verdict: 'wrong', correction: '−13 dBFS' }] });
   });
 
-  it('jumps to a group and reopens it when it was collapsed', () => {
+  it('names a chord as a chord, not as a key', () => {
+    expect(formatReading({ root: 9, quality: 'minor', label: 'A minor' }, '', 'category')).toBe('Am');
+    expect(formatReading({ tonic: 9, mode: 'minor', label: 'A minor' }, '', 'category')).toBe('Aマイナー');
+  });
+
+  it('shows one group at a time, the one chosen', () => {
     render(<SoundInspector inline startReviewing={false} lens={{ store: storeOf([]) }} stopLive={vi.fn()} />);
     expect(screen.queryByLabelText('あなたの立場')).toBeNull();
-    const group = document.getElementById('lens-group-rhythm');
-    group.open = false;
-    group.scrollIntoView = vi.fn();
-    fireEvent.click(screen.getByRole('link', { name: 'リズム' }));
-    expect(group.open).toBe(true);
-    expect(group.scrollIntoView).toHaveBeenCalledOnce();
+    expect(screen.getByRole('region', { name: 'ハーモニー' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^リズム/ }));
+    expect(screen.getByRole('region', { name: 'リズム' })).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'ハーモニー' })).toBeNull();
   });
 
   it('switches its text when the language changes', () => {
@@ -140,14 +144,14 @@ describe('inspector in Japanese', () => {
 });
 
 describe('navigation', () => {
-  const tabs = [{ id: 'listen', label: '聴く' }, { id: 'details', label: '音の詳細' }, { id: 'songs', label: '曲', badge: '3' }];
+  const tabs = [{ id: 'listen', label: '聴く' }, { id: 'details', label: '音の詳細' }, { id: 'songs', label: '曲' }];
 
   it('selects tabs by click and arrow keys, wrapping around', () => {
     const onChange = vi.fn();
     render(<TabBar tabs={tabs} current="listen" onChange={onChange} />);
     const first = screen.getByRole('tab', { name: '聴く' });
     expect(first.getAttribute('aria-selected')).toBe('true');
-    expect(screen.getByRole('tab', { name: '曲3' }).tabIndex).toBe(-1);
+    expect(screen.getByRole('tab', { name: '曲' }).tabIndex).toBe(-1);
     fireEvent.keyDown(first, { key: 'ArrowLeft' });
     fireEvent.keyDown(first, { key: 'ArrowRight' });
     fireEvent.keyDown(first, { key: 'End' });
@@ -171,12 +175,13 @@ describe('navigation', () => {
   });
 
   it('switches the whole header between Japanese and English', () => {
-    render(<AppHeader tabs={tabs} current="listen" onChange={vi.fn()} labHref="/sound-lab.html" />);
-    expect(screen.getByRole('link', { name: /専門家レビュー/ })).toBeTruthy();
+    render(<AppHeader arHref="/ar.html"><SectionLinks baseHref="/" /></AppHeader>);
+    expect(screen.getByRole('link', { name: 'カメラ' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'English' }));
     expect(getLang()).toBe('en');
-    expect(screen.getByRole('link', { name: /Review lab/ })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'English' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('link', { name: 'Camera' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Explore' }).getAttribute('href')).toBe('/#details');
+    expect(screen.getByRole('button', { name: '日本語' })).toBeTruthy(); // the button always names the other language
   });
 
   it('renders the language switch on its own', () => {

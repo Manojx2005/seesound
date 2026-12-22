@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 const RENDER_DIR = join(process.cwd(), 'testImages', 'ar-renders');
 
-// The four frames of the design's "Effects on the screen" row, plus small and short screens.
+// The four frames of the design's "Ribbons of sound" row, plus small and short screens.
 const SCREENS = [
   { name: 'phone-portrait', width: 390, height: 844 },
   { name: 'phone-landscape', width: 844, height: 390 },
@@ -17,8 +17,8 @@ const SCREENS = [
 
 // Japanese labels are wider, so every layout is checked in both languages.
 const LANGS = [
-  { lang: 'en', start: 'Start camera and microphone', settings: 'Settings', speaker: 'Speaker' },
-  { lang: 'ja', start: 'カメラとマイクを開始', settings: '設定', speaker: 'スピーカー' },
+  { lang: 'en', start: 'Start camera and microphone', settings: 'Settings', speaker: 'Around me' },
+  { lang: 'ja', start: 'カメラとマイクを開始', settings: '設定', speaker: 'まわりの音' },
 ];
 
 async function useSettings(context, lang) {
@@ -40,7 +40,7 @@ async function layout(page) {
       const r = el?.getBoundingClientRect();
       return r ? { left: r.left, right: r.right, top: r.top, bottom: r.bottom } : null;
     };
-    const controls = [...document.querySelectorAll('.hud-top .hud-pill, .hud-top button, .hud-effect, .hud-stop')]
+    const controls = [...document.querySelectorAll('.hud-status, .hud-top button, .hud-effect, .hud-stop')]
       .map((el) => ({ label: el.textContent || el.getAttribute('aria-label'), ...rect(el) }));
     const effects = [...document.querySelectorAll('.hud-effect')].map((el) => rect(el));
     return {
@@ -91,7 +91,7 @@ for (const words of LANGS) test(`the camera screen follows the design on every s
     await page.screenshot({ path: join(RENDER_DIR, `e2e-fx-${words.lang}-${size.name}.png`) });
   }
 
-  // Music from a speaker (a presentation): chosen in the settings, the effects cover the whole view.
+  // Music in a room or on the street: chosen in the settings, the effects cover the whole view.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('button', { name: words.settings }).click();
   await page.screenshot({ path: join(RENDER_DIR, `e2e-fx-${words.lang}-settings.png`) });

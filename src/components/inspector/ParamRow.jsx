@@ -1,7 +1,9 @@
 import { memo, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { PITCH_NAMES } from '../../harmony/chroma.js';
+import { shortLabel } from '../../harmony/theory.js';
 import { VERDICTS, sameReviewRow } from '../../sound/review.js';
 import { referenceComparison } from '../../sound/references.js';
+import { Icon } from '../../ui/icons.jsx';
 import { t, useLang } from '../../ui/i18n/index.js';
 import { paramText } from '../../ui/i18n/params.js';
 import { keyLabel, visualWord } from '../../ui/i18n/terms.js';
@@ -41,6 +43,7 @@ export function formatReading(raw, unit, kind) {
   if ('lra' in raw && 'crest' in raw) return fmt(raw.lra) + ' ' + unit + ' · ' + t('reading.crest', { db: fmt(raw.crest) });
   if ('rise' in raw) return raw.rise > 0 ? '+' + fmt(raw.rise) + ' ' + unit : t('reading.noAccent');
   if ('time' in raw) return fmt(raw.time) + ' ' + unit;
+  if ('root' in raw) return shortLabel(raw.label); // a chord, not a key
   return keyLabel(raw.label) ?? raw.top ?? t('reading.unclear');
 }
 
@@ -89,7 +92,6 @@ export function useInView(ref) {
   return visible;
 }
 
-/** Always mounted while reviewing: without a reading the buttons are disabled instead of vanishing. */
 /** The history to draw: frozen if marked, live while on screen, and a one-off read while scrolled away. */
 export function useLiveHistory(store, frozen, ref) {
   const visible = useInView(ref);
@@ -97,18 +99,28 @@ export function useLiveHistory(store, frozen, ref) {
   return frozen ?? (visible ? live : store.snapshot());
 }
 
-function RowReview({ label, row, saved, onRecord }) {
+/** What a verdict is recorded against: this reading at this moment, or null without a reading. */
+export function reviewRowOf(snapshot, param) {
+  const raw = snapshot?.frame.params[param.id]?.raw;
+  if (raw == null) return null;
+  return { generation: snapshot.generation, clip: snapshot.clip, t: Math.round(snapshot.elapsed * 1000) / 1000, param: param.id, shown: raw };
+}
+
+export const savedVerdict = (verdicts, row) => (row ? verdicts.find((item) => sameReviewRow(row, item)) ?? null : null);
+
+/** Always mounted while reviewing: without a reading the buttons are disabled instead of vanishing. */
+export function RowReview({ label, row, saved, onRecord }) {
   return <div className="lens-verdict">
-    {Object.keys(VERDICTS).map((verdict) => {
+    <div className="segmented" role="group" aria-label={t('row.answer', { label })}>{Object.keys(VERDICTS).map((verdict) => {
       const text = t('verdict.' + verdict);
-      return <button className="lens-button" key={verdict} type="button" disabled={!row} aria-pressed={saved?.verdict === verdict}
+      return <button key={verdict} type="button" disabled={!row} aria-pressed={saved?.verdict === verdict}
         data-verdict={verdict} aria-label={t('row.verdictLabel', { label, verdict: text })}
         onClick={() => onRecord({ ...row, verdict })}>{text}</button>;
-    })}
+    })}</div>
     {saved && <div className="lens-review-fields">
-      <label>{t('row.correction')} <input aria-label={t('row.correctionLabel', { label })} value={saved.correction ?? ''}
+      <label>{t('row.correction')} <input className="field" aria-label={t('row.correctionLabel', { label })} value={saved.correction ?? ''}
         onChange={(event) => onRecord({ ...saved, correction: event.target.value })} /></label>
-      <label>{t('row.comment')} <input aria-label={t('row.commentLabel', { label })} value={saved.comment ?? ''}
+      <label>{t('row.comment')} <input className="field" aria-label={t('row.commentLabel', { label })} value={saved.comment ?? ''}
         onChange={(event) => onRecord({ ...saved, comment: event.target.value })} /></label>
     </div>}
   </div>;
@@ -116,6 +128,7 @@ function RowReview({ label, row, saved, onRecord }) {
 
 export const ParamRow = memo(function ParamRow({ param, store, frozen, reviewing, verdicts, onRecord }) {
   useLang();
+  const [isHelpOpen, setHelpOpen] = useState(false);
   const text = paramText(param);
   const ref = useRef(null);
   const visible = useInView(ref);
@@ -125,38 +138,34 @@ export const ParamRow = memo(function ParamRow({ param, store, frozen, reviewing
   const snapshot = history.at(-1);
   const sample = snapshot?.frame.params[param.id];
   const value = sample?.value ?? (param.plot === 'confidence' && sample?.raw != null ? sample.conf : null);
-  const row = snapshot && sample?.raw != null ? {
-    generation: snapshot.generation, clip: snapshot.clip, t: Math.round(snapshot.elapsed * 1000) / 1000, param: param.id, shown: sample.raw,
-  } : null;
-  const saved = reviewing && row ? verdicts.find((item) => sameReviewRow(row, item)) : null;
+  const row = reviewRowOf(snapshot, param);
+  const saved = reviewing ? savedVerdict(verdicts, row) : null;
   const expected = snapshot?.expected?.[param.id];
   const comparison = expected ? referenceComparison(snapshot.clip, param.id, sample?.raw, snapshot.elapsed) : null;
   return <li className="lens-row" ref={ref}>
     <div className="lens-row-heading">
-      <strong title={text.explain}>{text.label}</strong>
-      <span className="lens-badge" data-status={param.verification.status}>
-        {[t('verification.' + param.verification.status), param.verification.checks[0]].filter(Boolean).join(' · ')}
-      </span>
-    </div>
-    <div className="lens-reading">
+      <span className="lens-row-name">{text.label}</span>
+      <button type="button" className="lens-info" aria-expanded={isHelpOpen} aria-label={t('row.about', { label: text.label })} onClick={() => setHelpOpen(!isHelpOpen)}><Icon name="info" size={16} /></button>
       <ReadingValue raw={sample?.raw} unit={param.unit} kind={param.kind} />
-      <span className="lens-confidence">{sample?.raw != null ? t('row.confidence', { percent: percent(sample.conf) }) : t('row.noConfidence')}</span>
     </div>
+    <meter min="0" max="1" value={value ?? 0} aria-label={t('row.normalised', { label: text.label })} />
     {expected && <div className="lens-expected">{t('row.expected', { value: expected })}
       {comparison !== null && <span className="lens-reference-result" data-matches={comparison}>
         {comparison ? t('row.matches') : t('row.differs')}
       </span>}
     </div>}
-    <div className="lens-trends">
-      <meter min="0" max="1" value={value ?? 0} aria-label={t('row.normalised', { label: text.label })} />
-      <Sparkline history={visible ? history : EMPTY} id={param.id} plot={param.plot} />
-    </div>
-    <details className="lens-help">
-      <summary aria-label={t('row.about', { label: text.label })}>?</summary>
+    {isHelpOpen && <div className="lens-help">
+      <div className="lens-trends">
+        <span>{sample?.raw != null ? t('row.confidence', { percent: percent(sample.conf) }) : t('row.noConfidence')}</span>
+        <Sparkline history={visible ? history : EMPTY} id={param.id} plot={param.plot} />
+      </div>
       <p>{text.explain}</p>
       <p>{text.method}</p>
       <p>{t('row.research', { visual: param.visual.map(visualWord).join(', '), research: param.research.join(', ') })}</p>
-    </details>
+      <p className="lens-badge" data-status={param.verification.status}>
+        {[t('verification.' + param.verification.status), param.verification.checks[0]].filter(Boolean).join(' · ')}
+      </p>
+    </div>}
     {reviewing && <RowReview label={text.label} row={row} saved={saved} onRecord={(entry) => onRecord(entry, history)} />}
   </li>;
 });

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, renderHook, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { harmonyColor } from '../src/harmony/colors.js';
 import { initialHarmony } from '../src/harmony/state.js';
@@ -7,7 +7,6 @@ import { ChordCard } from '../src/learn/ChordCard.jsx';
 import { ColorChart } from '../src/learn/ColorChart.jsx';
 import { PlayAlong, fileMoment } from '../src/learn/PlayAlong.jsx';
 import { encodeChord } from '../src/progressions/degrees.js';
-import { ChordBloom, ChordGlow, glowStyle } from '../src/visual/ChordLight.jsx';
 import { setLang } from '../src/ui/i18n/index.js';
 
 const decodeFile = vi.hoisted(() => vi.fn());
@@ -28,18 +27,17 @@ afterEach(() => {
 });
 
 describe('ChordCard', () => {
-  it('shows the name, role, notes and hint', () => {
-    render(<ChordCard title="Next" chord={{ root: 7, quality: 'major' }} musicalKey={C_MAJOR} hint="in 2 beats" />);
+  it('shows only the name and one hint', () => {
+    const { container } = render(<ChordCard isNext title="Next" chord={{ root: 7, quality: 'major' }} musicalKey={C_MAJOR} hint="in 2 beats" />);
+    expect(container.textContent).toBe('NextGin 2 beats');
     expect(screen.getByText('G')).toBeTruthy();
-    expect(screen.getByText('V · tension, leads home (dominant)')).toBeTruthy();
-    expect(screen.getByText('G · B · D')).toBeTruthy();
     expect(screen.getByText('in 2 beats')).toBeTruthy();
   });
 
   it('keeps its shape when empty, and marks guesses', () => {
     const { container, rerender } = render(<ChordCard title="Now" chord={null} />);
     expect(container.querySelector('.chord-card.is-empty')).toBeTruthy();
-    expect(container.querySelectorAll('p')).toHaveLength(4);
+    expect(container.querySelectorAll('p')).toHaveLength(2);
     rerender(<ChordCard title="Next" chord={{ root: 0, quality: 'major' }} isGuess />);
     expect(container.querySelector('.chord-card.is-guess')).toBeTruthy();
   });
@@ -52,7 +50,7 @@ describe('ColorChart', () => {
     expect(rows.map((row) => row.querySelector('th').textContent)).toEqual(['C', 'G', 'D', 'A', 'E', 'B', 'F♯', 'C♯', 'A♭', 'E♭', 'B♭', 'F']);
     expect(container.querySelectorAll('.chart-cell')).toHaveLength(24);
     expect(container.querySelector('.chart-swatch').style.getPropertyValue('--c')).toBe(harmonyColor(0, 'major'));
-    expect(screen.getByText(/No key yet/)).toBeTruthy();
+    expect(screen.getByText(/once it is heard/)).toBeTruthy();
   });
 
   it('numbers the chords of the key and rings the current one', () => {
@@ -64,26 +62,8 @@ describe('ColorChart', () => {
   it('speaks Japanese', () => {
     setLang('ja');
     render(<ColorChart musicalKey={C_MAJOR} />);
-    expect(screen.getByText('色とコードの対応表')).toBeTruthy();
-    expect(screen.getByText(/ハ長調/)).toBeTruthy();
-  });
-});
-
-describe('harmony light', () => {
-  it('maps key, chord and tension to the glow', () => {
-    expect(glowStyle(change(1, 7, 'major'), C_MAJOR)).toEqual({
-      '--key': harmonyColor(0, 'major'), '--chord': harmonyColor(7, 'major'), '--tension': '0.90', isTense: true,
-    });
-    expect(glowStyle(change(1, 0, 'major'), C_MAJOR)).toMatchObject({ '--tension': '0.15', isTense: false });
-    expect(glowStyle(null, null)).toEqual({ '--key': 'transparent', '--chord': 'transparent', '--tension': '0.30', isTense: false });
-  });
-
-  it('renders the glow and a bloom per change', () => {
-    const { container, rerender } = render(<><ChordGlow change={change(1, 5, 'major')} musicalKey={C_MAJOR} /><ChordBloom change={null} /></>);
-    expect(container.querySelector('.chord-glow.is-tense')).toBeNull();
-    expect(container.querySelector('.chord-bloom')).toBeNull();
-    rerender(<ChordBloom change={change(2, 9, 'minor')} />);
-    expect(container.querySelector('.chord-bloom').style.getPropertyValue('--c')).toBe(harmonyColor(9, 'minor'));
+    expect(screen.getByText('すべてのコードの色')).toBeTruthy();
+    expect(screen.getByText(/Cメジャー/)).toBeTruthy();
   });
 });
 
@@ -105,42 +85,44 @@ describe('PlayAlong', () => {
 
   it('invites the learner to start', () => {
     render(<PlayAlong harmony={initialHarmony} isListening={false} chart={none} player={null} />);
-    expect(screen.getByRole('status').textContent).toMatch(/Start the microphone/);
+    expect(document.querySelector('[role=status]')?.textContent).toBe('Play a song or start listening');
     expect(document.querySelectorAll('.lane-slot')).toHaveLength(8);
   });
 
   it('predicts the next chord live from the progression so far', () => {
     const changes = [change(1, 0, 'major'), change(2, 7, 'major'), change(3, 9, 'minor'), change(4, 5, 'major'), change(5, 0, 'major'), change(6, 7, 'major')];
     render(<PlayAlong harmony={{ ...initialHarmony, key: C_MAJOR, changes }} isListening chart={none} player={null} />);
-    expect(screen.getByRole('status').textContent).toMatch(/Live/);
+    expect(document.querySelector('[role=status]')).toBeNull(); // all is well: nothing to say
     const next = document.querySelectorAll('.chord-card')[1];
     expect(next.classList.contains('is-guess')).toBe(true);
     expect(next.textContent).toContain('Am');
-    expect(next.textContent).toContain('this progression came before');
     expect(document.querySelector('.lane-slot.is-next').textContent).toBe('Am?');
+    fireEvent.click(screen.getByRole('button', { name: 'Colours' }));
+    expect(screen.getByRole('region', { name: 'Now' }).textContent).toContain('it followed here before');
   });
 
-  it('shows examples in the reserved line and uses an aligned song chord in the Next card', () => {
+  it('keeps the theory behind Colours and uses an aligned song chord in the Next card', () => {
     const changes = [change(1, 0, 'major'), change(2, 7, 'major'), change(3, 9, 'minor'), change(4, 5, 'major')];
     const harmony = { ...initialHarmony, key: C_MAJOR, changes };
     const sequence = [...changes, change(5, 2, 'minor')].map((chord) => encodeChord(chord)).join('');
-    const { container, rerender } = render(<PlayAlong harmony={initialHarmony} isListening chart={none} />);
-    const line = container.querySelector('.learn-progression');
-    expect(line.textContent).toBe('');
-    rerender(<PlayAlong harmony={harmony} isListening chart={none} songSequence={sequence} />);
-    expect(line.textContent).toMatch(/^I–V–vi–IV · also in:/);
+    const { container, rerender } = render(<PlayAlong harmony={harmony} isListening chart={none} songSequence={sequence} />);
+    expect(container.textContent).not.toMatch(/also in/);
+    fireEvent.click(screen.getByRole('button', { name: 'Colours' }));
+    const notes = () => container.querySelector('.chord-notes').textContent;
+    expect(notes()).toMatch(/I–V–vi–IV · also in:/);
+    expect(notes()).toMatch(/IV · moving away \(subdominant\)/);
     expect(container.querySelectorAll('.chord-card')[1].textContent).toContain('Dm');
-    expect(screen.getByText('From the recognised song’s chord chart')).toBeTruthy();
+    expect(screen.getByText(/From the recognised song’s chord chart/)).toBeTruthy();
     setLang('ja');
     rerender(<PlayAlong harmony={harmony} isListening chart={none} progressionError />);
-    expect(line.textContent).toBe('曲のコード譜を読み込めませんでした。');
+    expect(notes()).toContain('曲のコード譜を読み込めませんでした。');
   });
 
   it('says when a file is being charted or could not be', () => {
     const { rerender } = render(<PlayAlong harmony={initialHarmony} isListening chart={{ status: 'working' }} player={null} />);
-    expect(screen.getByRole('status').textContent).toMatch(/Working out/);
+    expect(document.querySelector('[role=status]')?.textContent).toBe('Finding the chords…');
     rerender(<PlayAlong harmony={initialHarmony} isListening chart={{ status: 'error' }} player={null} />);
-    expect(screen.getByRole('status').textContent).toMatch(/could not be charted/);
+    expect(document.querySelector('[role=status]')?.textContent).toBe('Showing chords as they are heard');
   });
 
   it('follows the play position through a charted file', async () => {
@@ -149,7 +131,6 @@ describe('PlayAlong', () => {
     await waitFor(() => expect(document.querySelector('.chord-lane-track').style.getPropertyValue('--t')).toBe('2.600'));
     const [now, next] = document.querySelectorAll('.chord-card');
     expect(now.textContent).toContain('Am');
-    expect(now.textContent).toContain('vi · home (tonic)');
     expect(next.textContent).toContain('G');
     expect(next.textContent).toContain('in 3 beats');
     expect(document.querySelector('.lane-block.is-now').textContent).toBe('Am');

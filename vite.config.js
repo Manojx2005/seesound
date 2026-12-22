@@ -19,7 +19,7 @@ import { arIconsPlugin } from './scripts/lib/arIcons.js';
 export const TUNNEL_PORT = 5173;
 
 // The app's own pages. The dependency scanner starts from these only, instead of globbing the whole project.
-const PAGES = ['index.html', 'sound-lab.html', 'ar.html', 'vision-lab.html'];
+const PAGES = ['index.html', 'sound-lab.html', 'ar.html', 'glider.html', 'vision-lab.html'];
 
 // Folders the page never imports from. data/ alone holds ~54k files, and the project sits in OneDrive, so
 // walking or watching them makes startup and dependency scanning very slow.
@@ -58,7 +58,7 @@ export default defineConfig(({ mode }) => {
       ...(isLan ? { host: true, port: TUNNEL_PORT, strictPort: true } : {}),
     },
     preview: { headers: ISOLATION_HEADERS },
-    // Pages: the app, the sound review lab, the AR camera and the vision test lab.
+    // Pages: the app, the sound review lab, the AR camera, the Voice glider game and the vision test lab.
     build: { rollupOptions: { input: PAGES } },
     worker: { format: 'es', plugins: () => [visionRuntimePlugin()] },
     optimizeDeps: {
@@ -73,7 +73,7 @@ export default defineConfig(({ mode }) => {
       setupFiles: ['tests/setup.js'],
       coverage: {
         provider: 'v8',
-        include: ['server/**', 'scripts/lib/**', 'scripts/progressions/**', 'src/genre/**', 'src/ui/**', 'src/song/**', 'src/components/**', 'src/audio/resample.js', 'src/audio/ringBuffer.js', 'src/sound/**', 'src/sound-lab/**', 'src/ar/**', 'src/learn/**', 'src/progressions/**', 'src/visual/**',
+        include: ['server/**', 'scripts/lib/**', 'scripts/progressions/**', 'src/genre/**', 'src/ui/**', 'src/song/**', 'src/components/**', 'src/audio/resample.js', 'src/audio/ringBuffer.js', 'src/sound/**', 'src/sound-lab/**', 'src/ar/**', 'src/learn/**', 'src/poster/**', 'src/games/**', 'src/progressions/**', 'src/visual/**',
           'src/library/**', 'src/model/library.worker.js', 'src/hooks/useLibrary.js', 'src/vision/**', 'src/vision-lab/**'],
         exclude: ['src/vision/detector.worker.js', 'src/vision-lab/main.jsx', 'src/vision-lab/useDetector.js', 'src/vision-lab/files.js'],
         thresholds: {

@@ -55,15 +55,50 @@ export function fftRotations(length) {
   return rotations;
 }
 
+const ROTATION_CACHE = new Map();
+
+function cachedRotations(length) {
+  let rotations = ROTATION_CACHE.get(length);
+  if (!rotations) {
+    rotations = fftRotations(length);
+    ROTATION_CACHE.set(length, rotations);
+  }
+  return rotations;
+}
+
+/**
+ * Magnitudes (n/2 + 1 bins) of a real signal of power-of-two length n >= 4. Even and odd samples are packed into one
+ * complex FFT of half the length, then separated: the same result as a full FFT for about half the work.
+ */
+export function realMagnitudes(signal, rotations = cachedRotations(signal.length)) {
+  const n = signal.length;
+  const half = n / 2;
+  const re = new Float64Array(half);
+  const im = new Float64Array(half);
+  for (let i = 0; i < half; i += 1) {
+    re[i] = signal[2 * i];
+    im[i] = signal[2 * i + 1];
+  }
+  fft(re, im, rotations);
+  const { real, imag } = rotations[n];
+  const out = new Float64Array(half + 1);
+  out[0] = Math.abs(re[0] + im[0]);
+  out[half] = Math.abs(re[0] - im[0]);
+  for (let k = 1; k < half; k += 1) {
+    const evenRe = (re[k] + re[half - k]) / 2;
+    const evenIm = (im[k] - im[half - k]) / 2;
+    const oddRe = (im[k] + im[half - k]) / 2;
+    const oddIm = (re[half - k] - re[k]) / 2;
+    const x = evenRe + oddRe * real[k] - oddIm * imag[k];
+    const y = evenIm + oddRe * imag[k] + oddIm * real[k];
+    out[k] = Math.sqrt(x * x + y * y);
+  }
+  return out;
+}
+
 /** Magnitude spectrum (n/2 + 1 bins) of a frame times a window of the same power-of-two length. */
 export function magnitudeSpectrum(frame, window, rotations) {
-  const n = window.length;
-  const re = new Float64Array(n);
-  const im = new Float64Array(n);
-  for (let i = 0; i < n; i += 1) re[i] = frame[i] * window[i];
-  fft(re, im, rotations);
-  const bins = n / 2 + 1;
-  const out = new Float64Array(bins);
-  for (let k = 0; k < bins; k += 1) out[k] = Math.sqrt(re[k] * re[k] + im[k] * im[k]);
-  return out;
+  const windowed = new Float64Array(window.length);
+  for (let i = 0; i < windowed.length; i += 1) windowed[i] = frame[i] * window[i];
+  return realMagnitudes(windowed, rotations);
 }

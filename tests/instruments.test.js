@@ -1,60 +1,87 @@
 import { describe, expect, it } from 'vitest';
+import { createInstrumentModel } from '../src/sound/instrumentModel.js';
+import MODEL from '../src/sound/instrumentModel.json' with { type: 'json' };
 import {
-  familyScores, initialInstruments, INSTRUMENT_DEFAULTS, shownInstruments, updateInstruments,
+  initialInstruments, INSTRUMENT_DEFAULTS, INSTRUMENT_FAMILIES, shownInstruments, updateInstruments,
 } from '../src/sound/instruments.js';
+import { EN as en } from '../src/ui/i18n/en.js';
+import { JA as ja } from '../src/ui/i18n/ja.js';
 
-const heads = (instrument = {}, voice = {}) => ({ instrument, voice });
-const run = (frames, options) => frames.reduce((state, [h, t]) => updateInstruments(state, h, t, options), initialInstruments);
+const enterOf = (id) => INSTRUMENT_FAMILIES.find((family) => family.id === id).enter;
+const run = (frames, options) => frames.reduce((state, [scores, t]) => updateInstruments(state, scores, t, options), initialInstruments);
+const idsAfter = (frames) => shownInstruments(run(frames)).map(({ id }) => id);
 
-describe('instrument families', () => {
-  it('takes the best label of each family', () => {
-    const scores = familyScores(heads({ Guitar: .2, 'Electric guitar': .6, Piano: .1 }, { 'Female singing': .4 }));
-    expect(scores.guitar).toBe(.6);
-    expect(scores.piano).toBe(.1);
-    expect(scores.voice).toBe(.4);
-    expect(scores.brass).toBe(0);
+/** One packed layer holding the given rows. */
+const layer = (rows, b) => {
+  const scales = rows.map((row) => Math.max(...row.map(Math.abs)) / 127 || 1);
+  const bytes = Int8Array.from(rows.flatMap((row, r) => row.map((value) => Math.round(value / scales[r]))));
+  return { rows: rows.length, cols: rows[0].length, scales, q: btoa(String.fromCharCode(...new Uint8Array(bytes.buffer))), b };
+};
+const TINY = {
+  families: ['guitar', 'piano'],
+  ast: layer([[1, 0], [0, -2]], [0, 1]),
+  both: { ast: layer([[1, 0], [0, 1]], [0, 0]), clap: layer([[0, 0, 3], [1, 0, 0]], [0, 0]) },
+};
+
+describe('instrument model', () => {
+  it('weighs the AudioSet scores alone until the second model is there', () => {
+    const { guitar, piano } = createInstrumentModel(TINY)([2, 1]);
+    expect(guitar).toBeCloseTo(1 / (1 + Math.exp(-2)), 3);
+    expect(piano).toBeCloseTo(1 / (1 + Math.exp(1)), 3);
   });
 
-  it('copes with missing heads', () => {
-    expect(Object.values(familyScores(null)).every((v) => v === 0)).toBe(true);
+  it('uses both models together', () => {
+    const { guitar, piano } = createInstrumentModel(TINY)([2, 1], [1, 0, -1]);
+    expect(guitar).toBeCloseTo(1 / (1 + Math.exp(1)), 3);
+    expect(piano).toBeCloseTo(1 / (1 + Math.exp(-2)), 3);
+  });
+
+  it('gives no answer when the inputs do not fit', () => {
+    const hear = createInstrumentModel(TINY);
+    expect(hear([1, 2, 3])).toBeNull();
+    expect(hear([1, 2], [1])).toBeNull();
+    expect(hear(undefined)).toBeNull();
+  });
+
+  it('ships a model that fits the two sound models, with a reachable level and a name for every family', () => {
+    const scores = createInstrumentModel(MODEL)(new Float32Array(527).fill(-6), new Float32Array(512));
+    expect(Object.keys(scores)).toEqual(MODEL.families);
+    expect(Object.values(scores).every((p) => p >= 0 && p <= 1)).toBe(true);
+    for (const { id, enter } of INSTRUMENT_FAMILIES) {
+      expect(enter).toBeGreaterThan(.2);
+      expect(enter).toBeLessThan(.95);
+      expect(en['instrument.' + id]).toBeTruthy();
+      expect(ja['instrument.' + id]).toBeTruthy();
+    }
   });
 });
 
 describe('steady instrument list', () => {
-  it('shows clear families strongest first, at most four', () => {
-    const h = heads({ 'Electric guitar': .7, 'Drum kit': .6, 'Bass guitar': .4, Piano: .3, Trumpet: .25 }, { Singing: .5 });
-    const ids = shownInstruments(run([[h, 0]])).map(({ id }) => id);
-    expect(ids).toEqual(['guitar', 'drums', 'voice', 'bass']);
+  it('shows likely families strongest first, at most four', () => {
+    expect(idsAfter([[{ guitar: .97, drums: .96, bass: .94, piano: .95, voice: .98 }, 0]])).toEqual(['voice', 'guitar', 'drums', 'piano']);
   });
 
-  it('ignores faint families', () => {
-    const state = run([[heads({ Piano: .1, Organ: .09 }), 0]]);
-    expect(shownInstruments(state)).toEqual([]);
+  it('shows a family only from its own level', () => {
+    const level = enterOf('piano');
+    expect(idsAfter([[{ piano: level - .02 }, 0]])).toEqual([]);
+    expect(idsAfter([[{ piano: level + .02 }, 0]])).toEqual(['piano']);
   });
 
-  it('shows the clearly leading family even when a phone mic lowers every score', () => {
-    const state = run([[heads({ Piano: .09, Synthesizer: .04 }), 0]]);
-    expect(shownInstruments(state).map(({ id }) => id)).toEqual(['piano']);
+  it('keeps a shown family while it is a little under its level', () => {
+    const dip = enterOf('piano') * (INSTRUMENT_DEFAULTS.exitRatio + .1);
+    expect(idsAfter([[{ piano: .95 }, 0], [{ piano: dip }, 20000], [{ piano: dip }, 40000]])).toEqual(['piano']);
   });
 
-  it('holds a family through a short pause instead of flickering', () => {
-    const on = heads({ Saxophone: .5 });
-    const off = heads({});
-    const state = run([[on, 0], [off, 1500], [off, 3000]]);
-    expect(shownInstruments(state).map(({ id }) => id)).toEqual(['woodwind']);
-    const later = run([[on, 0], [off, 1500], [off, 3000], [off, 9000], [off, 15000]]);
-    expect(shownInstruments(later)).toEqual([]);
-  });
-
-  it('needs a rising family to clear the enter level, not the exit level', () => {
-    const between = heads({ 'Violin, fiddle': .1, Piano: .09 }); // above exit, below enter, no clear leader
-    expect(shownInstruments(run([[between, 0], [between, 2000]]))).toEqual([]);
+  it('holds a family through a short pause, then lets it go', () => {
+    const pause = [[{ woodwind: .95 }, 0], [{}, 1500], [{}, 3000]];
+    expect(idsAfter(pause)).toEqual(['woodwind']);
+    expect(idsAfter([...pause, [{}, 9000], [{}, 15000]])).toEqual([]);
   });
 
   it('does not change the state it was given', () => {
-    const before = run([[heads({ Piano: .5 }), 0]]);
+    const before = run([[{ piano: .95 }, 0]]);
     const copy = JSON.parse(JSON.stringify(before));
-    updateInstruments(before, heads({}), 20000, INSTRUMENT_DEFAULTS);
+    updateInstruments(before, {}, 20000, INSTRUMENT_DEFAULTS);
     expect(before).toEqual(copy);
   });
 });

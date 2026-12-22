@@ -11,7 +11,8 @@ env.allowLocalModels = false; // otherwise the dev server's HTML is mistaken for
 // transformers.js points ONNX Runtime at the .wasm made for its webgpu build; the
 // 'all' build needs its own (jsep). Same CDN and version transformers.js uses.
 const ortEnv = env.backends.onnx;
-const MAX_THREADS = 4;
+// Leave CPU time for camera compositing, audio analysis and tracking on mobile.
+const MAX_THREADS = self.navigator.maxTouchPoints > 0 || /Android|iPhone|iPad/i.test(self.navigator.userAgent) ? 2 : 4;
 if (ortEnv?.wasm) {
   if (ortEnv.versions?.web) {
     const cdn = `https://cdn.jsdelivr.net/npm/onnxruntime-web@${ortEnv.versions.web}/dist/`;

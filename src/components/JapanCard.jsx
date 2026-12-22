@@ -1,44 +1,34 @@
+import { useState } from 'react';
+import { BarList, percent } from '../ui/BarList.jsx';
 import { t, useLang } from '../ui/i18n/index.js';
 
-const STYLES_SHOWN = 3;
-const percent = (value) => `${Math.round(value * 100)}%`;
-const clamp01 = (value) => Math.min(1, Math.max(0, value));
+const SHOWN = 3;
 
-function hintFor(japanese, status) {
-  if (japanese) return null;
+function noteFor(japanese, status) {
+  if (japanese) return t('japan.not');
   if (status === 'error') return t('japan.error');
   return status === 'loading' ? t('japan.loading') : t('japan.pending');
 }
 
+/** Rows for the likely styles; MAEST names one style without a share, so its row shows the source instead. */
+function styleRows(japanese) {
+  if (japanese.source === 'MAEST') {
+    return [{ id: 'maest', label: japanese.top.label, score: japanese.japanese, text: japanese.source }];
+  }
+  return (japanese.ranked ?? []).map(({ id, label, share }) => ({ id, label, score: share }));
+}
+
 /**
- * "Is it Japanese?" meter plus the likely style.
+ * How likely the music is Japanese, and which style.
  * japanese: fused CLAP + MAEST verdict ({ japanese, top, ranked, source }); isJapanese: steady on/off.
  */
 export function JapanCard({ japanese, isJapanese, status }) {
   useLang();
-  const hint = hintFor(japanese, status);
-  const styles = japanese?.source === 'MAEST'
-    ? [{ id: 'maest', label: japanese.top.label, share: null }]
-    : (japanese?.ranked ?? []).slice(0, STYLES_SHOWN);
+  const [isOpen, setOpen] = useState(false);
+  const all = japanese && isJapanese ? styleRows(japanese) : [];
   return (
-    <section className="japan" aria-label={t('japan.title')}>
-      <h2 className="list-title">{t('japan.title')}</h2>
-      {hint && <p className="empty-note">{hint}</p>}
-      {japanese && (
-        <>
-          <div className="meter">
-            <span>{t('japan.meter')}</span>
-            <div className="track"><div className="fill japan-fill" style={{ transform: `scaleX(${clamp01(japanese.japanese)})` }} /></div>
-            <b>{percent(japanese.japanese)}</b>
-          </div>
-          {/* Space for the style rows is kept while hidden, so the verdict flipping never resizes the panel. */}
-          <ol className="styles" data-hidden={!isJapanese} aria-hidden={!isJapanese}>
-            {styles.map((style) => (
-              <li key={style.id}><span>{style.label}</span><b>{style.share === null ? japanese.source : percent(style.share)}</b></li>
-            ))}
-          </ol>
-        </>
-      )}
-    </section>
+    <BarList title={t('japan.title')} aside={japanese && percent(japanese.japanese)} rows={isOpen ? all : all.slice(0, SHOWN)} slots={SHOWN}
+      note={noteFor(japanese, status)}
+      more={{ label: isOpen ? t('list.fewer') : t('japan.more'), isOpen, isIdle: all.length <= SHOWN, onClick: () => setOpen(!isOpen) }} />
   );
 }

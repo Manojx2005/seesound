@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
+import { chordStyle } from '../harmony/ink.js';
 import { shortName } from '../harmony/theory.js';
-import { t } from '../ui/i18n/index.js';
+import { t, useLang } from '../ui/i18n/index.js';
 
 const LIVE_BLOCKS = 7; // past chords shown before the predicted one
 const SHOWN_EVERY_MS = 120; // the cards' countdown updates this often; the lane itself moves every frame
@@ -31,7 +32,8 @@ export function usePlayhead(player, trackRef) {
 }
 
 /** A file's chords as colour blocks sliding toward the "now" line, sized by how long each lasts. */
-export function FileLane({ segments, trackRef, currentIndex }) {
+export const FileLane = memo(function FileLane({ segments, trackRef, currentIndex }) {
+  useLang();
   return (
     <div className="chord-lane" role="img" aria-label={t('learn.lane')}>
       <div className="chord-lane-track" ref={trackRef}>
@@ -39,7 +41,7 @@ export function FileLane({ segments, trackRef, currentIndex }) {
           <span
             key={`${segment.start}-${segment.root}-${segment.quality}`}
             className={`lane-block${i < currentIndex ? ' is-past' : ''}${i === currentIndex ? ' is-now' : ''}`}
-            style={{ '--c': segment.color, '--start': segment.start, '--length': segment.end - segment.start }}
+            style={{ ...chordStyle(segment.color), '--start': segment.start, '--length': segment.end - segment.start }}
           >
             {shortName(segment)}
           </span>
@@ -48,7 +50,7 @@ export function FileLane({ segments, trackRef, currentIndex }) {
       <span className="chord-lane-now" aria-hidden="true" />
     </div>
   );
-}
+});
 
 /** Live: the chords heard so far, then the predicted one as an outline. Fixed slots, newest on the right. */
 export function LiveLane({ changes, next }) {
@@ -57,11 +59,11 @@ export function LiveLane({ changes, next }) {
   return (
     <ol className="chord-lane is-live" aria-label={t('learn.lane')}>
       {slots.map((change, i) => (
-        <li key={i} className={`lane-slot${change && i === slots.length - 1 ? ' is-now' : ''}`} style={{ '--c': change?.color ?? 'transparent' }}>
+        <li key={i} className={`lane-slot${change && i === slots.length - 1 ? ' is-now' : ''}`} style={chordStyle(change?.color)}>
           {change ? shortName(change) : ''}
         </li>
       ))}
-      <li className={`lane-slot is-next${next ? '' : ' is-empty'}`} style={{ '--c': next?.color ?? 'transparent' }}>
+      <li className={`lane-slot is-next${next ? '' : ' is-empty'}`} style={chordStyle(next?.color)}>
         {next ? `${shortName(next)}?` : ''}
       </li>
     </ol>

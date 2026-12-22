@@ -109,5 +109,10 @@ function step(state, event) {
   };
 }
 
+const VISIBLE_FIELDS = Object.freeze(['key', 'bpm', 'chord', 'beats', 'changes', 'count']);
+
+/** True when two states look the same on screen; about ten chord frames a second only move the bookkeeping. */
+export const isSameHarmonyView = (a, b) => VISIBLE_FIELDS.every((field) => a[field] === b[field]);
+
 /** New state after a batch of tracker events (the old state is left untouched). */
 export const applyHarmonyEvents = (state, events) => events.reduce(step, state);

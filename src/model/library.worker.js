@@ -2,14 +2,16 @@
 // and matches live audio against it. Everything stays on this device.
 import { buildIndex, fingerprint, matchQuery } from '../library/landmark.js';
 import { createLibraryStore } from '../library/store.js';
+import { loudnessCurve } from '../poster/posterSong.js';
 import { analyseChart } from '../learn/chart.js';
 
 const store = createLibraryStore();
 let songs = []; // full records (with fingerprints)
 let index = new Map();
 
-const summary = () => songs.map(({ id, title, artist, durationS, addedAt, chart }) => ({
+const summary = () => songs.map(({ id, title, artist, durationS, addedAt, chart, loudness }) => ({
   id, title, artist, durationS, addedAt, chordCount: chart?.segments.length, chartFailed: chart === null,
+  loudness: loudness ?? null, keyLabel: chart?.key?.label ?? null, stripe: chart?.segments.map(({ root, quality, start, end }) => ({ root, quality, length: end - start })) ?? [],
 }));
 const publish = () => self.postMessage({ type: 'songs', songs: summary() });
 const rebuild = () => { index = buildIndex(songs); };
@@ -40,7 +42,7 @@ async function add({ id, title, artist, samples, sampleRate }) {
       // Keep recognition usable even when chord analysis fails.
       chart = previous?.chart ?? null;
     }
-    const song = { id: previous?.id ?? id, title, artist, durationS, addedAt: Date.now(), times, hashes, chart };
+    const song = { id: previous?.id ?? id, title, artist, durationS, addedAt: Date.now(), times, hashes, chart, loudness: loudnessCurve(samples) };
     await store.put(song);
     songs = [...songs.filter((s) => s.id !== song.id), song];
     rebuild();
@@ -72,9 +74,15 @@ function match({ requestId, samples }) {
   });
 }
 
+/** The saved chords of one song, sent only when it is opened. */
+function chart({ requestId, id }) {
+  self.postMessage({ type: 'chart', requestId, result: songs.find((song) => song.id === id)?.chart ?? null });
+}
+
 let updates = Promise.resolve();
 self.onmessage = ({ data }) => {
   if (data.type === 'match') return match(data);
+  if (data.type === 'chart') return chart(data);
   updates = updates.then(() => {
     if (data.type === 'init') return init();
     if (data.type === 'add') return add(data);

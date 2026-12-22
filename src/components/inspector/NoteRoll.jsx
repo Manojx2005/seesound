@@ -49,7 +49,7 @@ export function NoteRoll({ store, frozen }) {
   return <section className="lens-note-roll" aria-label={t('notes.roll')} ref={ref}>
     <div className="lens-roll-controls">
       <span>{title}</span>
-      <label>{t('notes.labels')} <select value={mode} onChange={(event) => setMode(event.target.value)}>
+      <label>{t('notes.labels')} <select className="select" value={mode} onChange={(event) => setMode(event.target.value)}>
         {MODES.map((id) => <option key={id} value={id}>{t('notes.' + id)}</option>)}
       </select></label>
     </div>

@@ -8,6 +8,7 @@ const RENDER_DIR = join(process.cwd(), 'testImages', 'ar-renders');
 test.beforeEach(async ({ context }) => {
   await context.addInitScript(() => {
     localStorage.setItem('seesound.lang', 'en');
+    localStorage.setItem('seesound.ar.target', 'band'); // stage beams belong to a band
     localStorage.setItem('seesound.ar.showScore', 'true'); // this test reads the chord cards and the staff
   });
   // Never open a real Cloudflare tunnel from a test.

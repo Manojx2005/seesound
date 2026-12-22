@@ -1,0 +1,27 @@
+/* Voice glider: a bright sky, one number, one line of help. */
+.glider-body { margin: 0; overflow: hidden; overscroll-behavior: none; background: #bfeaff; }
+.glider {
+  --ink: #14203a;
+  --edge: max(20px, env(safe-area-inset-left), env(safe-area-inset-right));
+  position: fixed; inset: 0; color: var(--ink); font: 500 18px/1.5 var(--font-sans); user-select: none; -webkit-user-select: none; touch-action: manipulation;
+}
+.glider canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.glider p, .glider h1 { margin: 0; }
+.glider-score { position: absolute; top: max(24px, env(safe-area-inset-top)); left: var(--edge); font: 700 52px/1 Unbounded, var(--font-sans); font-variant-numeric: tabular-nums; }
+.glider-exit { position: absolute; z-index: 1; top: max(20px, env(safe-area-inset-top)); right: var(--edge); display: grid; place-items: center; width: 48px; height: 48px; border-radius: 24px; background: #fff; color: var(--ink); }
+.glider-say, .glider-hint { position: absolute; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 40px); box-sizing: border-box; padding: 14px 24px; border-radius: 28px; background: #fff; font-weight: 700; text-align: center; }
+.glider-say { top: 26%; font-size: 24px; }
+.glider-hint { bottom: max(32px, env(safe-area-inset-bottom)); }
+.glider-card { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; gap: 14px; padding: 80px 24px; text-align: center; background: rgba(191, 234, 255, 0.72); }
+.glider:is([data-phase="ready"], [data-phase="opening"]) .glider-card { background: none; }
+.glider-card h1 { font: 900 clamp(34px, 9vmin, 56px)/1.2 var(--font-sans); }
+.glider-card button { min-width: 200px; height: 64px; margin-top: 14px; padding: 0 36px; border: 0; border-radius: 32px; background: var(--ink); color: #fff; font: 700 20px/1 var(--font-sans); cursor: pointer; }
+.glider-card button:disabled { opacity: 0.6; cursor: progress; }
+.glider-card button:active { transform: scale(0.97); }
+.glider :is(button, a):focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.glider-final { font: 700 clamp(88px, 26vmin, 150px)/1 Unbounded, var(--font-sans); }
+.glider-error { max-width: 420px; padding: 10px 18px; border-radius: 18px; background: #fff; color: #a3123a; font-size: 16px; }
+@media (prefers-reduced-motion: no-preference) {
+  .glider-card { animation: glider-in 260ms ease-out; }
+  @keyframes glider-in { from { opacity: 0; } }
+}

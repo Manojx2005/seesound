@@ -36,15 +36,15 @@ export function FrameRecorder({ store, saveFile = downloadFile }) {
       csv ? 'text/csv;charset=utf-8' : 'application/json', csv ? sessionCsv(session) : sessionJson(session));
   }
 
-  return <section className="panel lab-card" aria-labelledby="lab-recorder-heading">
+  return <section className="lab-card" aria-labelledby="lab-recorder-heading">
     <h2 id="lab-recorder-heading">{t('recorder.title')}</h2>
     <p>{t('recorder.note')}</p>
-    <label className="lab-consent">
-      <input type="checkbox" checked={consent} onChange={(event) => {
+    <label className="switch-row lab-consent">
+      <span>{t('recorder.consent')}</span>
+      <input type="checkbox" role="switch" checked={consent} onChange={(event) => {
         setConsent(event.target.checked);
         if (!event.target.checked && active) stop();
       }} />
-      {t('recorder.consent')}
     </label>
     <div className="lab-actions">
       <button type="button" className="lens-button" disabled={!consent && !active} onClick={active ? stop : start}>

@@ -71,7 +71,7 @@ it('uses the matched recording position even without a title match or live chord
   const { container, rerender } = render(<PlayAlong {...props} libraryMatch={hit} />);
   expect(container.querySelectorAll('.chord-card-name')[1].textContent).toBe('Am');
   rerender(<PlayAlong {...props} libraryMatch={{ ...hit, identifiedAt: now - 20000 }} />);
-  expect(container.querySelectorAll('.chord-card-name')[1].textContent).toBe('—');
+  expect(container.querySelectorAll('.chord-card-name')[1].textContent.trim()).toBe('');
 });
 
 it('shows extraction outcomes and explains how to update older recordings', () => {

@@ -140,7 +140,17 @@ describe('ArView', () => {
     expect(document.querySelector('.ar-root').classList.contains('has-camera')).toBe(true);
   });
 
+  it('shows the opening demo colours before detection, even with no camera or performer', () => {
+    listener.current = makeListener({ session: { status: 'listening', source: 'demo' }, isMusic: false });
+    render(<ArView />);
+    expect(document.querySelector('.chord-wash').dataset.on).toBe('true');
+    expect(document.querySelectorAll('.chord-wash span')).toHaveLength(3);
+    expect(document.querySelector('.chord-wash span').style.color).toBe('rgb(255, 17, 107)');
+    expect(document.querySelector('.stage-beam')).toBeNull();
+  });
+
   it('lights each chord note as a beam, shows now and next, and stops both sources', () => {
+    localStorage.setItem('seesound.ar.target', 'band');
     const chord = { isClear: true, root: 7, quality: 'major', label: 'G' };
     const key = { tonic: 0, mode: 'major', label: 'C major' };
     listener.current = makeListener({
@@ -153,9 +163,9 @@ describe('ArView', () => {
     });
     localStorage.setItem('seesound.ar.showScore', 'true'); // the staff and chord cards are a setting, off by default
     render(<ArView />);
-    expect(document.querySelectorAll('.stage-beams polygon')).toHaveLength(4); // G, B, D and the key's beam
+    expect(document.querySelectorAll('.stage-beams polygon')).toHaveLength(0); // no people detected
     expect([...document.querySelectorAll('.stage-lamps li')].map((li) => li.textContent)).toEqual(['G', 'B', 'D']);
-    expect(document.querySelectorAll('.stage-haze')).toHaveLength(3);
+    expect(document.querySelectorAll('.stage-haze')).toHaveLength(0);
     const cards = document.querySelector('.ar-cards').textContent;
     expect(cards).toContain('G');
     expect(cards).toContain('V · tension, leads home (dominant)');
@@ -174,6 +184,7 @@ describe('ArView', () => {
   });
 
   it('pulses the floor on the beat, brighter on a chord change, and can switch it off', async () => {
+    localStorage.setItem('seesound.ar.target', 'band');
     vi.useFakeTimers();
     const chord = { isClear: true, root: 0, quality: 'major', label: 'C' };
     listener.current = makeListener({
@@ -192,6 +203,7 @@ describe('ArView', () => {
   });
 
   it('turns the light and effects on only while music plays, fading out after a short silence', () => {
+    localStorage.setItem('seesound.ar.target', 'band');
     vi.useFakeTimers();
     const chord = { isClear: true, root: 0, quality: 'major', label: 'C' };
     const harmony = { ...initialHarmony, chord, changes: [{ id: 1, root: 0, quality: 'major' }] };
@@ -215,6 +227,7 @@ describe('ArView', () => {
   });
 
   it('keeps the camera screen to the design, with everything else in the settings', () => {
+    localStorage.setItem('seesound.ar.target', 'band');
     listener.current = makeListener({ session: { status: 'listening', source: 'microphone', error: null } });
     render(<ArView />);
     // On the camera screen: the status, the effect's name, the effect bar, the stop button. Nothing else.
@@ -234,9 +247,9 @@ describe('ArView', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     expect(screen.queryByRole('slider')).toBeNull();
 
-    // Speaker: the whole view, and no audience line to adjust.
+    // Around me: the whole view, and no audience line to adjust.
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Speaker' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Around me' }));
     expect(localStorage.getItem('seesound.ar.target')).toBe('speaker');
     expect(screen.queryByRole('button', { name: 'Adjust the audience line' })).toBeNull();
     expect(document.querySelector('.screen-fx').dataset.mask).toBe('2');
@@ -269,6 +282,17 @@ describe('ArView', () => {
     expect(document.querySelector('.stage-light')).toBeTruthy(); // a band gets its spotlights back
   });
 
+  it('starts in everyday mode: ribbons over the whole view and no stage lights', async () => {
+    mockCamera(vi.fn().mockResolvedValue(fakeStream()));
+    listener.current = makeListener({ session: { status: 'listening', source: 'microphone', error: null } });
+    render(<ArView />);
+    expect(document.querySelector('.screen-fx').dataset.mask).toBe('2');
+    expect(document.querySelector('.stage-light')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    expect(screen.getByRole('button', { name: 'Around me' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.queryByRole('checkbox', { name: /spotlights/ })).toBeNull(); // only a band has them
+  });
+
   it('starts listening in device mode from the start screen', async () => {
     mockCamera(vi.fn().mockResolvedValue(fakeStream()));
     render(<ArView />);
@@ -278,6 +302,7 @@ describe('ArView', () => {
   });
 
   it('keeps the colours going and says why when the camera fails', async () => {
+    localStorage.setItem('seesound.ar.target', 'band');
     mockCamera(vi.fn().mockRejectedValue(Object.assign(new Error('busy'), { name: 'NotReadableError' })));
     listener.current = makeListener({ session: { status: 'listening', source: 'microphone', error: null } });
     render(<ArView />);

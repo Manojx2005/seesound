@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SoundInspector } from '../src/components/inspector/SoundInspector.jsx';
 import { NoteRoll } from '../src/components/inspector/NoteRoll.jsx';
+import { LOOK_SECTIONS, levelWord } from '../src/components/inspector/closerLook.js';
 import { RANK_MIN, rankPresent } from '../src/components/inspector/overview.js';
 import { PARAMETERS } from '../src/sound/registry.js';
 import { toLensFrame } from '../src/sound/lensFrame.js';
@@ -41,22 +42,41 @@ describe('Overview', () => {
 
   it('shows a few readings per group and the instruments most present, not every parameter', () => {
     render(<SoundInspector inline overview startReviewing={false} lens={{ store }} stopLive={vi.fn()} />);
-    expect(screen.getByRole('button', { name: 'Overview' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('region', { name: 'Harmony' })).toBeTruthy(); // the first group is open
+    fireEvent.click(screen.getByRole('button', { name: /^Instruments/ }));
     const card = screen.getByRole('region', { name: 'Instruments' });
     const top = within(card).getByRole('list', { name: 'Most present now' });
     expect(top.children).toHaveLength(4); // fixed slots once something is heard, so the card keeps its height
-    expect(top.textContent).toMatch(/Piano.*90%/);
+    expect(top.textContent).toMatch(/Piano.*Clear/);
     expect(screen.queryByRole('button', { name: 'Review' })).toBeNull();
     expect(document.querySelectorAll('.lens-row')).toHaveLength(0);
     expect(document.querySelectorAll('.lens-compact').length).toBeLessThan(60);
   });
 
-  it('opens a group in All parameters, with review tools, from its card', () => {
-    render(<SoundInspector inline overview startReviewing={false} lens={{ store }} stopLive={vi.fn()} />);
+  it('opens every reading of a group in the same panel, and folds them away again', () => {
+    render(<SoundInspector inline overview startReviewing={false} startGroup="instrument" lens={{ store }} stopLive={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: /Show all \d+ Instruments parameters/ }));
-    expect(screen.getByRole('button', { name: 'All parameters' }).getAttribute('aria-pressed')).toBe('true');
-    expect(screen.getByRole('button', { name: 'Review' })).toBeTruthy();
-    expect(document.querySelectorAll('.lens-row')).toHaveLength(PARAMETERS.length);
+    expect(document.querySelectorAll('.lens-row')).toHaveLength(PARAMETERS.filter(({ section }) => section === 'instrument').length);
+    expect(screen.getByRole('button', { name: /^Harmony/ })).toBeTruthy(); // the list of groups stays beside it
+    expect(screen.getByRole('button', { name: 'Freeze' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Review' })).toBeNull(); // reviewing belongs to the lab
+    fireEvent.click(screen.getByRole('button', { name: 'Fewer readings' }));
+    expect(document.querySelectorAll('.lens-row')).toHaveLength(0);
+  });
+});
+
+describe('closer look', () => {
+  it('covers every group of readings exactly once', () => {
+    const listed = LOOK_SECTIONS.flatMap(([, groups]) => groups);
+    expect([...listed].sort()).toEqual([...new Set(PARAMETERS.map(({ section }) => section))].sort());
+  });
+
+  it('puts a group in one word from its recent average, or says nothing without readings', () => {
+    const loud = [frameAt(0, { 'level.loudnessShortTerm': .1 }), frameAt(9000, { 'level.loudnessShortTerm': .9 }), frameAt(10000, { 'level.loudnessShortTerm': .8 })];
+    expect(levelWord(loud, 'level')).toBe(2); // the old quiet frame is outside the window
+    expect(levelWord([frameAt(0, { 'level.loudnessShortTerm': 1 })], 'level')).toBe(2);
+    expect(levelWord([], 'level')).toBeNull();
+    expect(levelWord(loud, 'harmony')).toBeNull();
   });
 });
 

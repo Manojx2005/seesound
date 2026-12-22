@@ -1,8 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { harmonyColor } from '../harmony/colors.js';
-import { BEAT_HISTORY } from '../harmony/state.js';
 import { t, useLang } from '../ui/i18n/index.js';
-import { keyLabel } from '../ui/i18n/terms.js';
 
 const MAX_FLASH_MS = 400; // a flash fades within this, or within 80 % of a beat at fast tempos
 const FLASH_KEY = 'seesound.beatFlash';
@@ -45,66 +42,13 @@ export function BeatPulse({ beat }) {
   return <div key={shown.id} className="beat-pulse" style={{ '--c': shown.color, '--d': `${flashMs(shown.bpm)}ms`, '--peak': shown.isChange ? FLASH_PEAK.change : FLASH_PEAK.beat }} aria-hidden="true" />;
 }
 
-function Fact({ label, value, color = null }) {
-  return (
-    <div className="fact">
-      <dt>{label}</dt>
-      <dd>
-        {color && <span className="swatch" style={{ '--c': color }} aria-hidden="true" />}
-        {value ?? '—'}
-      </dd>
-    </div>
-  );
-}
-
-/**
- * Always BEAT_HISTORY slots, newest on the right. Slots are keyed by position, so a new beat
- * changes colours instead of moving elements; only the newest cell animates in.
- */
-export function BeatStrip({ beats }) {
-  const slots = [...new Array(Math.max(0, BEAT_HISTORY - beats.length)).fill(null), ...beats.slice(-BEAT_HISTORY)];
-  return (
-    <ol className="beat-strip" aria-label={t('harmony.beatStrip')}>
-      {slots.map((beat, i) => {
-        const isNewest = i === slots.length - 1;
-        return (
-          <li key={i}>
-            {beat && (
-              <span key={isNewest ? beat.id : 'cell'} className={`beat-cell${isNewest ? ' is-new' : ''}`} style={{ '--c': beat.color ?? 'transparent' }}>
-                <span className="sr-only">{beat.chord?.isClear ? beat.chord.label : t('harmony.noChord')}</span>
-              </span>
-            )}
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
-
-function noteText(beats, isListening) {
-  if (beats.length > 0) return t('harmony.noteBeats');
-  return isListening ? t('harmony.noteListening') : t('harmony.noteIdle');
-}
-
-/** Key, current chord, tempo, a strip with the colour of each recent beat, and the flash switch. */
-export function HarmonyCard({ harmony, isListening, isFlashOn = true, onFlashChange = () => {} }) {
+/** The switch for the beat flash, as a full-width row. */
+export function BeatFlashSwitch({ isOn, onChange }) {
   useLang();
-  const { key, chord, bpm, beats } = harmony;
-  const clearChord = chord?.isClear ? chord : null;
   return (
-    <section className="harmony" aria-label={t('harmony.title')}>
-      <h2 className="list-title">{t('harmony.title')}</h2>
-      <dl className="harmony-facts">
-        <Fact label={t('harmony.key')} value={keyLabel(key?.label)} color={key ? harmonyColor(key.tonic, key.mode) : null} />
-        <Fact label={t('harmony.chord')} value={clearChord?.label} color={clearChord ? harmonyColor(clearChord.root, clearChord.quality) : null} />
-        <Fact label={t('harmony.tempo')} value={bpm ? `${Math.round(bpm)} BPM` : null} />
-      </dl>
-      <BeatStrip beats={beats} />
-      <p className="harmony-note">{noteText(beats, isListening)}</p>
-      <label className="toggle">
-        <input type="checkbox" checked={isFlashOn} onChange={(event) => onFlashChange(event.target.checked)} />
-        <span>{t('harmony.flash')}</span>
-      </label>
-    </section>
+    <label className="switch-row">
+      <span>{t('harmony.flash')}<small>{t('harmony.flashNote')}</small></span>
+      <input type="checkbox" role="switch" aria-label={t('harmony.flash')} checked={isOn} onChange={(event) => onChange(event.target.checked)} />
+    </label>
   );
 }

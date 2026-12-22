@@ -1,7 +1,6 @@
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { harmonyColor } from '../harmony/colors.js';
-import { shortName } from '../harmony/theory.js';
-import { t } from '../ui/i18n/index.js';
+import { t, useLang } from '../ui/i18n/index.js';
 import { MUTED, guitarShape, pianoKeys } from './shapes.js';
 
 const STORAGE_KEY = 'seesound.learn.instrument';
@@ -41,12 +40,12 @@ function GuitarDiagram({ chord, color }) {
       ))}
       {frets.map((_, s) => <line key={`s${s}`} x1={x(s)} x2={x(s)} y1={G.top} y2={G.top + G.fret * span} className="chord-diagram-line" />)}
       {barre && <rect x={x(barre.from) - G.dot} y={y(barre.fret) - G.dot} width={x(barre.to) - x(barre.from) + G.dot * 2}
-        height={G.dot * 2} rx={G.dot} fill={color} />}
+        height={G.dot * 2} rx={G.dot} fill={color} className="chord-diagram-dot" />}
       {frets.map((fret, s) => {
         if (fret === MUTED) return <text key={s} x={x(s)} y={G.top - 10} textAnchor="middle" className="chord-diagram-mark">×</text>;
         if (fret === 0) return <circle key={s} cx={x(s)} cy={G.top - 14} r={4.5} className="chord-diagram-open" />;
         if (barre && fret === barre.fret) return null;
-        return <circle key={s} cx={x(s)} cy={y(fret)} r={G.dot} fill={color} />;
+        return <circle key={s} cx={x(s)} cy={y(fret)} r={G.dot} fill={color} className="chord-diagram-dot" />;
       })}
     </svg>
   );
@@ -85,39 +84,22 @@ function PianoDiagram({ chord, color }) {
 }
 
 /** How to play a chord on the chosen instrument. A fixed-size empty box when there is no chord. */
-export function ChordDiagram({ chord, instrument, musicalKey = null, size = 'large' }) {
+export const ChordDiagram = memo(function ChordDiagram({ chord, instrument, size = 'large' }) {
+  useLang();
   const color = chord ? harmonyColor(chord.root, chord.quality) : 'transparent';
-  return (
-    <figure className={`chord-shape is-${size}${chord ? '' : ' is-empty'}`}>
-      <figcaption>{chord ? shortName(chord, musicalKey ? { key: musicalKey } : null) : '—'}</figcaption>
-      {chord && (instrument === 'piano' ? <PianoDiagram chord={chord} color={color} /> : <GuitarDiagram chord={chord} color={color} />)}
-    </figure>
-  );
-}
+  const Diagram = instrument === 'piano' ? PianoDiagram : GuitarDiagram;
+  return <div className={`chord-shape is-${size}`} data-instrument={instrument}>{chord && <Diagram chord={chord} color={color} />}</div>;
+});
 
-/** "How to play" panel: the chord now (large) and the next one (small), with a guitar / piano switch. */
-export function HowToPlay({ now, next, musicalKey }) {
-  const [instrument, setInstrument] = useInstrument();
+/** Guitar or piano diagrams. */
+export function InstrumentSwitch({ instrument, onChange }) {
   return (
-    <section className="panel how-to-play" aria-labelledby="how-to-play-title">
-      <header className="how-to-play-head">
-        <h2 id="how-to-play-title">{t('learn.howToPlay')}</h2>
-        <div className="segmented" role="radiogroup" aria-label={t('learn.instrument')}>
-          {INSTRUMENTS.map((id) => (
-            <button key={id} type="button" role="radio" aria-checked={instrument === id}
-              className={instrument === id ? 'is-on' : ''} onClick={() => setInstrument(id)}>
-              {t(`learn.instrument.${id}`)}
-            </button>
-          ))}
-        </div>
-      </header>
-      <div className="how-to-play-shapes">
-        <ChordDiagram chord={now} instrument={instrument} musicalKey={musicalKey} size="large" />
-        <div className="how-to-play-next">
-          <p className="how-to-play-label">{t('learn.next')}</p>
-          <ChordDiagram chord={next} instrument={instrument} musicalKey={musicalKey} size="small" />
-        </div>
-      </div>
-    </section>
+    <div className="segmented" role="radiogroup" aria-label={t('learn.instrument')}>
+      {INSTRUMENTS.map((id) => (
+        <button key={id} type="button" role="radio" aria-checked={instrument === id} onClick={() => onChange(id)}>
+          {t(`learn.instrument.${id}`)}
+        </button>
+      ))}
+    </div>
   );
 }

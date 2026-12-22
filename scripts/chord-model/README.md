@@ -26,7 +26,7 @@ node scripts/chord-model/build-set.mjs <out>/train-bb data/progressions/raw/McGi
 # 2. Train (fits each song's label timing, drops songs whose recording does not match, aligns untimed sheets):
 python scripts/chord-model/train.py <out>/train <out>/train-bb <out>/train-sheets --align-model <previous model.json>
 
-# 3. Pack for the app (int8 weights, ~170 KB) and check it on the held-out songs before shipping:
+# 3. Pack for the app (int8 weights, ~300 KB) and check it on the held-out songs before shipping:
 node scripts/chord-model/pack-model.mjs <model.json from train.py> src/sound/harmony/chordModel.json
 node eval/real_chords_batch.mjs <held-out songs>
 ```
@@ -34,7 +34,22 @@ node eval/real_chords_batch.mjs <held-out songs>
 `--align-model` lines untimed sheets up with an earlier model's probabilities instead of note templates (far fewer
 songs dropped); the sheet's chord order still decides every label.
 
-## Data used for the shipped model (2026-12-16, v4)
+## Shipped model (2026-12-22, v6, 256 hidden units)
+
+Chord score on the 27 held-out U-FRET songs, against the v4 model it replaces (same analysis code):
+
+| Condition | v4 | v6 |
+|---|---|---|
+| Live | 87.9% | 88.3% |
+| Live, cheap phone mic | 87.6% | 88.3% |
+| File | 88.1% | 88.5% |
+| File, cheap phone mic | 87.8% | 88.5% |
+
+Song by song (live) the phone gain is +0.7 points (95% interval +0.2 to +1.3); the clean gain, +0.4, is within noise.
+With the old mix (weight 0.25, ruleBlend 0.3) it scored about 0.2 higher but read a plain held A minor as F major, so
+the mix moved to weight 0.2, ruleBlend 0.4. It does about 1.8 times the multiplications per frame.
+
+## Data used for the v4 model (2026-12-16)
 
 | Source | Songs kept | Labels |
 |---|---|---|

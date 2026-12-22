@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { HowToPlay } from '../src/learn/ChordDiagram.jsx';
+import { ChordDiagram, InstrumentSwitch, useInstrument } from '../src/learn/ChordDiagram.jsx';
 import { PracticeBar } from '../src/learn/PracticeBar.jsx';
 import { loopJump, loopRegion } from '../src/learn/practice.js';
 
@@ -57,33 +57,42 @@ describe('PracticeBar', () => {
   test('loops the current phrase and starts playing', () => {
     const player = fakePlayer();
     render(<PracticeBar player={player} segments={SEGMENTS} currentIndex={1} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Loop these 4 chords' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Loop' }));
     expect(player.play).toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: 'Stop looping' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Loop' }).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  test('waits, disabled, without a charted file', () => {
+    render(<PracticeBar player={null} segments={[]} currentIndex={-1} />);
+    expect(screen.getByRole('radio', { name: '50%' }).disabled).toBe(true);
+    expect(screen.getByRole('button', { name: 'Loop' }).disabled).toBe(true);
   });
 
   test('cannot loop before the first chord', () => {
     render(<PracticeBar player={fakePlayer()} segments={SEGMENTS} currentIndex={-1} />);
-    expect(screen.getByRole('button', { name: 'Loop these 4 chords' }).disabled).toBe(true);
+    expect(screen.getByRole('button', { name: 'Loop' }).disabled).toBe(true);
   });
 });
 
-describe('HowToPlay', () => {
-  const F = { root: 5, quality: 'major' };
-  const AM = { root: 9, quality: 'minor' };
+describe('ChordDiagram and InstrumentSwitch', () => {
+  function HowToPlay({ chord }) {
+    const [instrument, setInstrument] = useInstrument();
+    return <><ChordDiagram chord={chord} instrument={instrument} /><InstrumentSwitch instrument={instrument} onChange={setInstrument} /></>;
+  }
 
-  test('shows the guitar fingering for now and next, and switches to piano', () => {
-    render(<HowToPlay now={F} next={AM} musicalKey={null} />);
-    expect(screen.getByRole('img', { name: /low string to high: 1 3 3 2 1 1/ })).toBeTruthy();
+  test('shows the guitar fingering, and switches to piano', () => {
+    const { rerender } = render(<HowToPlay chord={{ root: 9, quality: 'minor' }} />);
     expect(screen.getByRole('img', { name: /low string to high: x 0 2 2 1 0/ })).toBeTruthy();
+    rerender(<HowToPlay chord={{ root: 5, quality: 'major' }} />);
+    expect(screen.getByRole('img', { name: /low string to high: 1 3 3 2 1 1/ })).toBeTruthy();
     fireEvent.click(screen.getByRole('radio', { name: 'Piano' }));
     expect(screen.getByRole('img', { name: 'Piano keys: F A C' })).toBeTruthy();
     expect(localStorage.getItem('seesound.learn.instrument')).toBe('piano');
   });
 
   test('keeps an empty box when there is no chord yet', () => {
-    render(<HowToPlay now={null} next={null} musicalKey={null} />);
+    const { container } = render(<HowToPlay chord={null} />);
     expect(screen.queryAllByRole('img')).toHaveLength(0);
-    expect(screen.getAllByText('—')).toHaveLength(2);
+    expect(container.querySelector('.chord-shape')).toBeTruthy();
   });
 });

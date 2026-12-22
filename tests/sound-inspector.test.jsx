@@ -13,8 +13,8 @@ it('offers full-file analysis and renders piano and pedal timing', () => {
   const results = { piano: { seconds: 20, inferenceMs: 650, notes: [{ midi: 60, t0: 500, t1: 1700 }],
     pedal: [{ t0: 1000, t1: 2200 }] }, beats: { beats: [1, 2], downbeats: [1] } };
   render(<FileAnalysis analysis={{ enabled: true, analyze, results }} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Transcribe solo piano' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Find beats and downbeats' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Write out a solo piano recording' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Find the beats and bar lines' }));
   expect(analyze.mock.calls).toEqual([['piano'], ['beats']]);
   expect(screen.getByRole('img', { name: /sustain pedal intervals.*1.0–2.2/i })).toBeTruthy();
   expect(screen.getByText(/Beats 2 · Downbeats 1/)).toBeTruthy();
@@ -34,15 +34,19 @@ it('opens collapsed, compares a reference, freezes by key and records a correcti
   render(<SoundInspector lens={{ store, playReference }} stopLive={stop} saveReview={save} />);
   expect(screen.queryByText('Signal level')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Sound details' }));
-  // One overview exposes DSP and model rows without opening individual groups.
-  for (const label of ['Spectral brightness', 'Chord', 'Tempo', 'Happy music', 'Acoustic guitar', 'Singing']) {
+  // Every group is one click away, DSP and model rows alike.
+  const rows = { Tone: 'Spectral brightness', Harmony: 'Chord', Rhythm: 'Tempo', Emotion: 'Happy music', Instruments: 'Acoustic guitar', Voice: 'Singing' };
+  for (const [group, label] of Object.entries(rows)) {
+    fireEvent.click(screen.getByRole('button', { name: new RegExp('^' + group) }));
     expect(screen.getByText(label, { exact: true })).toBeTruthy();
   }
   fireEvent.change(screen.getByLabelText('Reference clip'), { target: { value: 'reference/a4-440' } });
   fireEvent.click(screen.getByRole('button', { name: 'Play reference' }));
   expect(stop).toHaveBeenCalledOnce();
   expect(playReference.mock.calls[0][0].id).toBe('reference/a4-440');
+  fireEvent.click(screen.getByRole('button', { name: /^Pitch/ }));
   expect(screen.getByText(/Expected 0 cents/)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: /^Loudness/ }));
   fireEvent.click(screen.getByRole('button', { name: 'Review' }));
   fireEvent.change(screen.getByLabelText('Reviewer role'), { target: { value: 'audio-engineer' } });
   fireEvent.keyDown(screen.getByRole('region', { name: 'Sound inspector' }), { key: 'm' });
@@ -109,6 +113,7 @@ it('renders note history and switches from both names to fixed-do katakana', () 
   const store = { snapshot: () => history, subscribe: () => () => {} };
   render(<SoundInspector lens={{ store }} stopLive={vi.fn()} saveReview={vi.fn()} />);
   fireEvent.click(screen.getByRole('button', { name: 'Sound details' }));
+  fireEvent.click(screen.getByRole('button', { name: /^Notes/ }));
   expect(screen.getByRole('img', { name: /Ten-second note roll.*D♭4 \/ レ♭4/ })).toBeTruthy();
   fireEvent.change(screen.getByLabelText('Note labels'), { target: { value: 'fixedDo' } });
   expect(screen.getByRole('img', { name: 'Ten-second note roll. レ♭4' })).toBeTruthy();
@@ -129,7 +134,8 @@ it('shows the chord, key clarity and one labelled tile per resolved beat', () =>
   const strip = screen.getByRole('list', { name: 'Recent chords by beat' });
   expect(strip.children).toHaveLength(2);
   expect(screen.getByRole('listitem', { name: '1.00 seconds, Cmaj7/E' })).toBeTruthy();
-  expect(screen.getByText('72%')).toBeTruthy();
+  expect(screen.getByRole('listitem', { name: '1.00 seconds, Cmaj7/E' }).style.getPropertyValue('--c')).toMatch(/^#/); // a block of its colour
+  expect(screen.getByText('0.72')).toBeTruthy();
 });
 
 it('shows the emotion plane, trail, top descriptors and freezes cleanly', () => {
@@ -149,9 +155,10 @@ it('shows the emotion plane, trail, top descriptors and freezes cleanly', () => 
   const store = { snapshot: () => history, subscribe: (listener) => { notify = listener; return () => {}; } };
   render(<SoundInspector lens={{ store }} stopLive={vi.fn()} />);
   fireEvent.click(screen.getByRole('button', { name: 'Sound details' }));
+  fireEvent.click(screen.getByRole('button', { name: /^Emotion/ }));
   expect(screen.getByText('Bright / energetic')).toBeTruthy();
   expect(screen.getByText('CLAP head')).toBeTruthy();
-  expect(screen.getByRole('img', { name: /Valence \+0\.64, arousal \+0\.48, Bright \/ energetic, 2 trail points/ })).toBeTruthy();
+  expect(screen.getByRole('img', { name: /Valence \+0\.22, arousal \+0\.19, Bright \/ energetic, 2 trail points/ })).toBeTruthy();
   expect(screen.getByText('Warm +0.75')).toBeTruthy();
   expect(screen.getByText('Bright +0.52')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Freeze' }));

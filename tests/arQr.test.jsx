@@ -62,7 +62,7 @@ describe('phone mode on the dev server', () => {
     const spawn = vi.fn(() => child);
     const timers = [];
     const mode = createPhoneMode({
-      port: () => 5173, spawn, exists: () => false, readRecorded: () => null,
+      port: () => 5173, probe: null, spawn, exists: () => false, readRecorded: () => null,
       schedule: (fn) => { timers.push(fn); return timers.length; }, cancel: vi.fn(), ...overrides,
     });
     return { mode, child, spawn, timers };
@@ -80,6 +80,25 @@ describe('phone mode on the dev server', () => {
     mode.stop();
     expect(child.kill).toHaveBeenCalled();
     expect(mode.status().state).toBe('off');
+  });
+
+  it('waits for the public page and replaces an unresponsive tunnel even if the process is alive', async () => {
+    const probe = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true).mockResolvedValue(false);
+    const { mode, child, timers, spawn } = makeMode({ probe });
+    mode.start();
+    child.stderr.emit('data', TUNNEL_URL);
+    expect(mode.status().state).toBe('starting');
+    await timers[1]();
+    expect(mode.status().state).toBe('starting');
+    await timers[2]();
+    expect(mode.status().state).toBe('ready');
+    await timers[3]();
+    await timers[4]();
+    expect(mode.status().state).toBe('ready');
+    await timers[5]();
+    expect(child.kill).toHaveBeenCalledOnce();
+    expect(spawn).toHaveBeenCalledTimes(2);
+    expect(mode.status().state).toBe('starting');
   });
 
   it('reports why the tunnel failed, and can start again after', () => {

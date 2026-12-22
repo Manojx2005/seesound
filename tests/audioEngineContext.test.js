@@ -36,6 +36,30 @@ describe('createAudioEngine context option', () => {
     expect(ctx.close).toHaveBeenCalledTimes(1);
   });
 
+  it('mutes what is heard of a file without silencing what is analysed', async () => {
+    globalThis.AudioWorkletNode = vi.fn(function AudioWorkletNode() { return { port: {}, connect: vi.fn((dest) => dest) }; });
+    const ctx = makeFakeContext();
+    const speaker = { gain: { value: 1 }, connect: vi.fn() };
+    const source = { connect: vi.fn(), disconnect: vi.fn() };
+    ctx.createMediaElementSource = () => source;
+    vi.stubGlobal('Audio', function Audio() { return { play: vi.fn().mockResolvedValue(undefined), pause: vi.fn(), addEventListener: vi.fn() }; });
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:x');
+    try {
+      const engine = await createAudioEngine({ onChunk: vi.fn(), context: ctx });
+      engine.setMuted(true); // nothing is open yet: nothing to mute
+      ctx.createGain.mockReturnValue(speaker);
+      await engine.useFile(new Blob([]));
+      engine.setMuted(true);
+      expect(speaker.gain.value).toBe(0);
+      expect(source.connect).toHaveBeenCalledTimes(3); // and the recording's own tap: the analysis and the speaker, side by side
+      engine.setMuted(false);
+      expect(speaker.gain.value).toBe(1);
+    } finally {
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+    }
+  });
+
   it('creates a new AudioContext when none is supplied', async () => {
     const fakeNode = { port: { onmessage: null }, connect: vi.fn((dest) => dest) };
     const created = makeFakeContext(48000);

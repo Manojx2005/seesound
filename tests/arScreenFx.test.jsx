@@ -3,6 +3,8 @@ import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CrowdLine } from '../src/ar/CrowdLine.jsx';
 import { HudBottom, HudTop, StatusPill } from '../src/ar/ArHud.jsx';
+import { MAX_NOTES } from '../src/ar/fxShader.js';
+import { SEESOUND } from '../src/harmony/colors.js';
 import { MASK, MAX_SIDE, bufferSize, createFxRenderer, rectArray } from '../src/ar/fxRenderer.js';
 import {
   AR_MODEL_ID, DETECT_EVERY_MS, HOLD_MS, MAX_PLAYERS, SLOW_MS,
@@ -10,8 +12,8 @@ import {
 } from '../src/ar/playerMask.js';
 import { ScreenFx, maskFor } from '../src/ar/ScreenFx.jsx';
 import {
-  BOKEH, DEFAULT_CROWD_LINE, DEFAULT_EFFECT, DEFAULT_TARGET, EFFECTS, PULSE_MS, STORAGE_KEYS, STREAKS,
-  beatPulse, clampCrowdLine, fadeToward, isMusicPlaying, leakColors, pulseZoom, readFxSettings, saveFxSetting, shaderSettings,
+  BOKEH, DEFAULT_CROWD_LINE, DEFAULT_EFFECT, DEFAULT_TARGET, EFFECTS, PULSE_MS, STORAGE_KEYS, WAVE_MS,
+  beatPulse, beatWave, clampCrowdLine, fadeToward, isMusicPlaying, leakColors, overlayColors, pulseZoom, readFxSettings, saveFxSetting, shaderSettings, strandColors,
 } from '../src/ar/screenFx.js';
 import { useMusicGate } from '../src/ar/useMusicGate.js';
 import { grabFrame, usePlayerDetector } from '../src/ar/usePlayerDetector.js';
@@ -25,15 +27,49 @@ afterEach(() => {
 describe('screen effect settings', () => {
   it('has the four designed effects plus off, each with shader settings', () => {
     expect(EFFECTS).toEqual(['off', 'prism', 'glitch', 'dream', 'kaleido']);
-    expect(shaderSettings('glitch')).toMatchObject({ split: 9, glitch: 1 });
+    expect(shaderSettings('glitch')).toEqual({ prism: 0, glitch: 1, dream: 0, kaleido: 0 });
     expect(shaderSettings('nope')).toEqual(shaderSettings(DEFAULT_EFFECT));
-    expect(shaderSettings('off')).toMatchObject({ split: 0, bloom: 0, grain: 0 });
+    expect(shaderSettings('off')).toEqual({ prism: 0, glitch: 0, dream: 0, kaleido: 0 });
     expect(leakColors('prism')).toHaveLength(2);
     expect(leakColors('glitch')).toBeNull();
   });
 
+  it('gives every chord note one ribbon in exactly its palette colour, and the melody the last', () => {
+    const { notes, tint } = strandColors({ root: 0, quality: 'major' }, null, { pc: 9, octave: 5 });
+    const hex = (i) => `#${notes.slice(i * 4, i * 4 + 3).map((v) => Math.round(v * 255).toString(16).padStart(2, '0')).join('')}`;
+    expect(notes).toHaveLength(MAX_NOTES * 4);
+    expect([0, 1, 2, 4].map(hex)).toEqual([0, 4, 7, 9].map((pc) => SEESOUND[pc]));
+    expect([0, 1, 2, 3, 4].map((i) => notes[i * 4 + 3])).toEqual([1, 1, 1, 0, 1]);
+    expect(tint).toEqual(notes.slice(16, 19));
+    expect(strandColors(null, { tonic: 0, mode: 'major' }, null).notes.slice(0, 12)).toEqual(notes.slice(0, 12)); // between chords: the key
+    expect(strandColors(null, null, null).notes.every((v) => v === 0)).toBe(true);
+  });
+
+  it('runs the beat ripple from 0 to 1 and then stays gone', () => {
+    expect(beatWave(1000, 1000)).toBe(0);
+    expect(beatWave(1000 + WAVE_MS / 2, 1000)).toBeCloseTo(0.5);
+    expect(beatWave(9000, 1000)).toBe(1);
+    expect(beatWave(1000, null)).toBe(1);
+    expect(beatWave(900, 1000)).toBe(1);
+  });
+
+  it('colours the glows and sparkles by harmony and melody register', () => {
+    const chord = { root: 0, quality: 'major' };
+    const major = overlayColors('prism', chord);
+    expect(new Set(major.spots).size).toBe(6);
+    expect(new Set(overlayColors('prism').spots).size).toBe(10);
+    expect(overlayColors('prism', null, { tonic: 0, mode: 'major' })).toEqual(major);
+    expect(overlayColors('prism', { ...chord, quality: 'minor' }).right).not.toBe(major.right);
+    const low = overlayColors('prism', chord, null, { pc: 0, octave: 3 });
+    const high = overlayColors('prism', chord, null, { pc: 0, octave: 5 });
+    expect(high.left).toBe(low.left);
+    expect(high.spots).toContain(high.right);
+    expect(parseInt(high.right.slice(1), 16)).toBeGreaterThan(parseInt(low.right.slice(1), 16));
+    expect(overlayColors('dream', chord).left).not.toBe(major.left);
+  });
+
   it('places overlays as fractions of the view, so every screen and orientation uses one table', () => {
-    for (const spot of [...STREAKS, ...BOKEH]) {
+    for (const spot of BOKEH) {
       expect(spot.x).toBeGreaterThan(0);
       expect(spot.x).toBeLessThan(1);
       expect(spot.y).toBeGreaterThan(0);
@@ -179,8 +215,8 @@ function fakeCanvas(gl) {
 
 const VIDEO = { readyState: 4, videoWidth: 1280, videoHeight: 720 };
 const FRAME = {
-  view: [390, 844], dpr: 3, mirror: true, time: 1, pulse: 0.5, amount: 1,
-  fx: shaderSettings('prism'), mask: MASK.players, line: 0.7, boxes: [[0.1, 0.1, 0.2, 0.5]],
+  view: [390, 844], dpr: 3, mirror: true, time: 1, pulse: 0.5, amount: 1, video: { width: 1280, height: 720 },
+  fx: shaderSettings('prism'), line: 0.7, boxes: [[0.1, 0.1, 0.2, 0.5]],
 };
 
 describe('WebGL renderer', () => {
@@ -191,43 +227,54 @@ describe('WebGL renderer', () => {
     expect(rectArray([])).toHaveLength(MAX_PLAYERS * 4);
   });
 
-  it('draws the camera frame with every setting the shader needs', () => {
+  it('draws only light on a transparent canvas, never the camera picture itself', () => {
     const gl = fakeGl();
     const canvas = fakeCanvas(gl);
     const renderer = createFxRenderer(canvas);
-    expect(renderer.draw(VIDEO, FRAME)).toBe(true);
+    expect(canvas.getContext).toHaveBeenCalledWith('webgl', expect.objectContaining({ alpha: true }));
+    expect(renderer.draw(FRAME)).toBe(true);
+    expect(gl.texImage2D).not.toHaveBeenCalled();
     expect(canvas.height).toBe(MAX_SIDE);
-    expect(gl.uniform1f).toHaveBeenCalledWith('uMirror', 1);
-    expect(gl.uniform1f).toHaveBeenCalledWith('uMaskMode', MASK.players);
-    expect(gl.uniform1f).toHaveBeenCalledWith('uRectCount', 1);
-    expect(gl.uniform2f).toHaveBeenCalledWith('uVideoSize', 1280, 720);
     expect(gl.drawArrays).toHaveBeenCalledWith(gl.TRIANGLES, 0, 3);
-    renderer.draw(VIDEO, { ...FRAME, mirror: false });
-    expect(gl.uniform1f).toHaveBeenCalledWith('uMirror', 0);
     renderer.dispose();
     expect(gl.deleteProgram).toHaveBeenCalled();
   });
 
-  it('skips frames before the camera has one, and stops after the GPU drops the context', () => {
+  it('hides the light behind the people, uploading each outline once', () => {
+    const gl = fakeGl();
+    const renderer = createFxRenderer(fakeCanvas(gl));
+    renderer.draw({ ...FRAME, people: { mask: null } });
+    expect(gl.uniform1f).toHaveBeenCalledWith('uHasPeople', 0);
+    const people = { mask: new Uint8Array(256 * 256) };
+    renderer.draw({ ...FRAME, people });
+    renderer.draw({ ...FRAME, people });
+    expect(gl.uniform1f).toHaveBeenCalledWith('uHasPeople', 1);
+    expect(gl.texImage2D).toHaveBeenCalledTimes(1);
+    renderer.draw({ ...FRAME, people: { mask: new Uint8Array(256 * 256) } });
+    expect(gl.texImage2D).toHaveBeenCalledTimes(2);
+  });
+
+  it('gives the shader the players and the mirroring', () => {
+    const gl = fakeGl();
+    const renderer = createFxRenderer(fakeCanvas(gl));
+    renderer.draw(FRAME);
+    expect(gl.uniform1f).toHaveBeenCalledWith('uMirror', 1);
+    expect(gl.uniform1f).toHaveBeenCalledWith('uRectCount', 1);
+    expect(gl.uniform2f).toHaveBeenCalledWith('uVideoSize', 1280, 720);
+    renderer.draw({ ...FRAME, mirror: false, video: {} });
+    expect(gl.uniform1f).toHaveBeenCalledWith('uMirror', 0);
+    expect(gl.uniform2f).toHaveBeenCalledWith('uVideoSize', 390, 844); // no camera: the view itself
+  });
+
+  it('stops after the GPU drops the context', () => {
     const gl = fakeGl();
     const canvas = fakeCanvas(gl);
     const renderer = createFxRenderer(canvas);
-    expect(renderer.draw({ readyState: 1, videoWidth: 0 }, FRAME)).toBe(false);
-    expect(renderer.draw(null, FRAME)).toBe(false);
     canvas.fire('webglcontextlost');
     expect(renderer.isLost).toBe(true);
-    expect(renderer.draw(VIDEO, FRAME)).toBe(false);
+    expect(renderer.draw(FRAME)).toBe(false);
     renderer.dispose();
     expect(gl.deleteProgram).not.toHaveBeenCalled();
-  });
-
-  it('reports a frame upload failure (a tainted or closed video) instead of throwing', () => {
-    const gl = fakeGl();
-    gl.texImage2D = vi.fn(() => { throw new Error('SecurityError'); });
-    const onError = vi.fn();
-    const renderer = createFxRenderer(fakeCanvas(gl), { onError });
-    expect(renderer.draw(VIDEO, FRAME)).toBe(false);
-    expect(onError).toHaveBeenCalledWith(expect.objectContaining({ message: 'SecurityError' }));
   });
 
   it('returns null without WebGL or when the shader fails, so the plain camera shows', () => {
@@ -306,6 +353,20 @@ describe('usePlayerDetector', () => {
     expect(result.current.status).toBe('ready');
   });
 
+  it('keeps slower phone scans available for distant upright people, excluding weak fragments', () => {
+    const worker = fakeWorker();
+    const nav = { ...STRONG, maxTouchPoints: 5 };
+    const { result } = renderHook(() => usePlayerDetector(video, true, { nav, createWorker: () => worker }));
+    const raw = [
+      { label: 'Person', score: 0.16, box: { xmin: 100, ymin: 60, xmax: 117, ymax: 108 } },
+      { label: 'Person', score: 0.16, box: { xmin: 300, ymin: 60, xmax: 345, ymax: 100 } },
+    ];
+    for (const id of [1, 2]) worker.send({ type: 'result', id, width: 640, height: 360, raw, ms: SLOW_MS + 100 });
+    expect(result.current.status).toBe('ready');
+    expect(result.current.targets).toHaveLength(1);
+    expect(result.current.targets[0].box[0]).toBeCloseTo(100 / 640);
+  });
+
   it('falls back to the crowd line after two slow detections', () => {
     const worker = fakeWorker();
     const { result } = renderHook(() => usePlayerDetector(video, true, { nav: STRONG, createWorker: () => worker }));
@@ -316,6 +377,16 @@ describe('usePlayerDetector', () => {
     expect(worker.terminate).toHaveBeenCalled();
     worker.send({ type: 'ready' }); // ignored once stopped
     expect(result.current.status).toBe('slow');
+  });
+
+  it('retries on WebAssembly if the phone exposes WebGPU but cannot load the person model', () => {
+    const worker = fakeWorker();
+    const { result } = renderHook(() => usePlayerDetector(video, true, { nav: { ...STRONG, gpu: {} }, createWorker: () => worker }));
+    expect(worker.posted[0].device).toBe('webgpu');
+    worker.send({ type: 'error', message: 'no adapter' });
+    expect(worker.posted[1]).toEqual({ type: 'load', modelId: AR_MODEL_ID, device: 'wasm' });
+    worker.send({ type: 'ready' });
+    expect(result.current.status).toBe('ready');
   });
 
   it('reports load errors and crashes', () => {
@@ -350,6 +421,18 @@ describe('usePlayerDetector', () => {
 describe('ScreenFx', () => {
   const ref = { current: null };
 
+  it('keeps chord colour outside the performer mask and independent of the bokeh', () => {
+    const props = { videoRef: ref, effect: 'prism', target: 'band', isMusicOn: true, boxes: [[0.4, 0.2, 0.2, 0.6]], crowdLine: 0.7 };
+    const { container, rerender } = render(<ScreenFx {...props} chord={{ root: 0, quality: 'major' }} />);
+    const wash = container.querySelector('.chord-wash');
+    expect(wash.closest('.fx-overlays')).toBeNull();
+    const color = wash.firstElementChild.style.color;
+    rerender(<ScreenFx {...props} chord={{ root: 9, quality: 'minor' }} />);
+    expect(wash.firstElementChild.style.color).not.toBe(color);
+    rerender(<ScreenFx {...props} isMusicOn={false} />);
+    expect(wash.dataset.on).toBe('false');
+  });
+
   it('chooses the whole view for a speaker, the players when found, else the stage', () => {
     expect(maskFor('speaker', [[0, 0, 1, 1]])).toBe(MASK.all);
     expect(maskFor('band', [[0, 0, 1, 1]])).toBe(MASK.players);
@@ -366,6 +449,7 @@ describe('ScreenFx', () => {
     const overlays = container.querySelector('.fx-overlays');
     expect(overlays.dataset.on).toBe('false');
     expect(overlays.style.getPropertyValue('--stage-bottom')).toBe('60.0%');
+    expect(container.querySelector('.fx-streak')).toBeNull();
     expect(container.querySelectorAll('.fx-bokeh')).toHaveLength(BOKEH.length);
     expect(container.querySelectorAll('.fx-leak')).toHaveLength(2);
     rerender(<ScreenFx videoRef={ref} effect="prism" target="speaker" isMusicOn beat={{ flashAt: 10 }} isMirrored={false} hasCamera={false} crowdLine={0.6} boxes={[]} />);
@@ -374,6 +458,15 @@ describe('ScreenFx', () => {
     expect(container.querySelector('.screen-fx').dataset.mask).toBe(String(MASK.all));
     rerender(<ScreenFx videoRef={ref} effect="glitch" target="band" isMusicOn beat={null} isMirrored={false} hasCamera={false} crowdLine={0.6} boxes={[]} />);
     expect(container.querySelectorAll('.fx-bokeh')).toHaveLength(0); // glitch has no leaks or sparkles
+  });
+
+  it('lays no leaks or sparkles over a camera picture, only the band\'s haze', () => {
+    HTMLCanvasElement.prototype.getContext = vi.fn(() => null);
+    const { container } = render(<ScreenFx videoRef={ref} effect="prism" target="band" isMusicOn hasCamera
+      chord={{ root: 0, quality: 'major' }} boxes={[[0.4, 0.2, 0.1, 0.5]]} crowdLine={0.7} />);
+    expect(container.querySelector('.chord-wash')).toBeNull();
+    expect(container.querySelectorAll('.stage-haze')).toHaveLength(3);
+    expect(container.querySelectorAll('.fx-leak, .fx-bokeh')).toHaveLength(0);
   });
 
   it('shows the plain camera when the browser has no WebGL', () => {
@@ -426,13 +519,12 @@ describe('HUD and CrowdLine', () => {
 
   it('offers full screen only where the browser allows it', () => {
     const toggle = vi.fn();
-    const { rerender } = render(<HudTop chord={null} isMusicOn={false} fallback="" effect="dream" isSettingsOpen={false} onSettings={vi.fn()} fullscreen={{ isSupported: true, isOn: false, toggle }} />);
-    expect(screen.getByText('Dream')).toBeTruthy();
+    const { rerender } = render(<HudTop chord={null} isMusicOn={false} fallback="" isSettingsOpen={false} onSettings={vi.fn()} fullscreen={{ isSupported: true, isOn: false, toggle }} />);
     fireEvent.click(screen.getByRole('button', { name: 'Full screen' }));
     expect(toggle).toHaveBeenCalled();
-    rerender(<HudTop chord={null} isMusicOn={false} fallback="" effect="dream" isSettingsOpen={false} onSettings={vi.fn()} fullscreen={{ isSupported: true, isOn: true, toggle }} />);
+    rerender(<HudTop chord={null} isMusicOn={false} fallback="" isSettingsOpen={false} onSettings={vi.fn()} fullscreen={{ isSupported: true, isOn: true, toggle }} />);
     expect(screen.getByRole('button', { name: 'Leave full screen' })).toBeTruthy();
-    rerender(<HudTop chord={null} isMusicOn={false} fallback="" effect="dream" isSettingsOpen={false} onSettings={vi.fn()} fullscreen={{ isSupported: false, isOn: false, toggle }} />);
+    rerender(<HudTop chord={null} isMusicOn={false} fallback="" isSettingsOpen={false} onSettings={vi.fn()} fullscreen={{ isSupported: false, isOn: false, toggle }} />);
     expect(screen.queryByRole('button', { name: /full screen/i })).toBeNull();
   });
 

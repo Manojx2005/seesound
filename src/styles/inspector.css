@@ -1,0 +1,303 @@
+/* The detailed readings: every parameter, the note roll and the review tools. Live values never change a size. */
+.lens-launch { margin: 12px 0; }
+.lens-drawer {
+  position: fixed;
+  z-index: 15;
+  inset: clamp(10px, 2vw, 24px) max(10px, calc((100% - 1360px) / 2));
+  display: flex;
+  flex-direction: column;
+  background: var(--panel-solid);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 20px 80px #000a;
+  font-size: 14px;
+  overflow: hidden;
+}
+.lens-toolbar {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+  padding: 14px clamp(12px, 2vw, 24px);
+  background: var(--panel-solid);
+  border-bottom: 1px solid var(--line);
+  overflow: auto;
+  max-height: 55%;
+}
+.lens-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
+.lens-actions:first-child { width: 100%; justify-content: space-between; }
+.lens-actions h2 { margin: 0; font: 700 19px/1.2 var(--font-display); }
+.lens-button { min-height: var(--control); padding: 0 16px; border: 1px solid rgba(255, 255, 255, 0.35); border-radius: calc(var(--control) / 2); background: transparent; color: var(--ink); font: 600 14px/1 var(--font-sans); cursor: pointer; }
+.lens-button:hover:not(:disabled) { border-color: rgba(255, 255, 255, 0.7); }
+.lens-button:disabled { cursor: default; opacity: 0.5; }
+.lens-button[aria-pressed="true"] { background: var(--ink); color: var(--on-light); }
+.lens-actions > label { display: inline-flex; align-items: center; gap: 10px; color: var(--soft); }
+.lens-drawer :focus-visible { outline: 2px solid var(--soft); outline-offset: 2px; }
+.lens-inline { position: static; box-shadow: none; overflow: clip; }
+/* Every reading of a group: name, value and bar, as in the short list; the rest is behind the info button. */
+.lens-rows { margin: 0; padding: 0; list-style: none; }
+.lens-row { padding: 9px 0 10px; border-top: 1px solid var(--line); }
+.lens-row-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; min-height: 26px; margin-bottom: 5px; }
+.lens-row-name { color: var(--soft); }
+.lens-row .lens-reading-value { flex: 1 1 0; min-width: 6em; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.lens-row .lens-reading-cells { flex: 1 0 100%; font-variant-numeric: tabular-nums; }
+.lens-info { display: grid; place-items: center; flex: none; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 13px; background: transparent; color: var(--mute); cursor: pointer; }
+.lens-info:is(:hover, [aria-expanded="true"]) { background: var(--segment-hover); color: var(--ink); }
+.lens-help { padding: 8px 0 2px; font-size: 14px; }
+.lens-help p { margin: 4px 0; color: var(--soft); }
+.lens-help .lens-badge { color: var(--mute); }
+.lens-trends { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.lens-spark { flex: none; width: 110px; height: 22px; color: var(--soft); }
+.lens-expected { color: var(--soft); margin-top: 2px; }
+.lens-reference-result { margin-left: 8px; color: #ffb5a5; }
+.lens-reference-result[data-matches="true"] { color: #92e3bb; }
+.lens-review-hint { flex-basis: 100%; }
+.lens-verdict { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.lens-review-fields { display: grid; width: 100%; gap: 4px; }
+.lens-review-fields label { display: grid; grid-template-columns: 80px 1fr; align-items: center; gap: 8px; }
+.lens-harmony-strip { margin: 0 0 10px; }
+.lens-beats-empty { color: var(--mute); font-size: 12px; margin: 0; }
+.lens-emotion-panel { margin: 0 0 10px; }
+.lens-emotion-now { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0 0 8px; }
+.lens-emotion-now > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; }
+.lens-emotion-now dt { color: var(--mute); font-size: 12px; }
+.lens-emotion-now dd { margin: 0; font-weight: 650; font-variant-numeric: tabular-nums; }
+.lens-emotion-chart { display: block; width: 100%; max-width: 280px; height: auto; color: var(--mute); background: var(--bg); border-radius: 7px; }
+.lens-emotion-axis { font-size: 9px; fill: var(--mute); }
+.lens-descriptor-chips { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 8px 0 0; padding: 0; }
+.lens-descriptor-chips li { border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; font-size: 12px; color: var(--soft); font-variant-numeric: tabular-nums; }
+.lens-emotion-empty { color: var(--mute); font-size: 12px; margin: 8px 0 0; }
+.lens-note-roll { --key-col: 86px; padding: 0 0 12px; }
+.lens-roll-controls, .lens-roll-axis { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.lens-roll-controls { margin-bottom: 10px; color: var(--mute); }
+.lens-roll-axis { margin-top: 6px; padding-left: var(--key-col); color: var(--mute); font-size: 12px; }
+/* Sounding now: the notes in large type, on one fixed-height line. */
+.lens-notes-now { display: flex; align-items: center; gap: 14px; height: 42px; margin-bottom: 8px; overflow: hidden; }
+.lens-notes-now-label { flex: none; color: var(--mute); font-size: 13px; }
+.lens-notes-now ul { display: flex; gap: 8px; margin: 0; padding: 0; list-style: none; overflow: hidden; }
+.lens-notes-now li {
+  flex: none;
+  padding: 4px 14px;
+  border-radius: 10px;
+  background: var(--ink);
+  color: var(--on-light);
+  font: 600 21px/1.3 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+.lens-notes-now-none { color: var(--mute); font-size: 15px; }
+/* The roll: a fixed height whatever the number of lanes; names beside each lane, bars on a 1 s grid. */
+.lens-roll-chart, .lens-roll-empty { height: 224px; }
+.lens-roll-chart { overflow: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+.lens-roll-lane { display: grid; grid-template-columns: var(--key-col) minmax(0, 1fr); height: 36px; border-bottom: 1px solid var(--line); }
+.lens-roll-lane:last-child { border-bottom: 0; }
+.lens-roll-key {
+  position: sticky;
+  left: 0;
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  background: var(--panel-solid);
+  border-right: 1px solid var(--line);
+  font: 600 15px/1 var(--font-sans);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lens-roll-lane[data-active="true"] .lens-roll-key { background: var(--ink); color: var(--on-light); }
+.lens-roll-track { position: relative; background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), var(--line) calc(10% - 1px) 10%); }
+.lens-roll-note {
+  position: absolute;
+  top: 5px;
+  bottom: 5px;
+  min-width: 6px;
+  padding-inline: 6px;
+  overflow: hidden;
+  white-space: nowrap;
+  color: transparent; /* the lane name carries the label unless the bar has room for it */
+  background: #6f6880;
+  border-radius: 5px;
+  font: 600 14px/26px var(--font-sans);
+}
+.lens-roll-note[data-wide="true"] { color: white; }
+.lens-roll-note[data-active="true"] { background: var(--ink); color: var(--on-light); box-shadow: 0 0 12px rgba(255, 255, 255, 0.4); }
+.lens-roll-empty { display: flex; align-items: center; justify-content: center; margin: 0; padding: 16px 12px; border: 1px solid var(--line); border-radius: 8px; color: var(--mute); }
+/* Inspector: freeze state and review colours. */
+.lens-freeze-state[data-frozen="true"] { color: #92e3bb; font-weight: 600; }
+.lens-help .lens-badge[data-status="unverified"] { color: #ffc98a; }
+.segmented button[data-verdict="correct"][aria-pressed="true"] { background: #92e3bb; color: #0e2318; }
+.segmented button[data-verdict="wrong"][aria-pressed="true"] { background: #ffb5a5; color: #2b0f0a; }
+.segmented button[data-verdict="unsure"][aria-pressed="true"] { background: #ffe39a; color: #2a2108; }
+.lens-export:not(:disabled) { background: var(--ink); color: var(--on-light); font-weight: 600; }
+.lens-review-hint { line-height: 1.6; }
+.file-analysis {
+  display: grid;
+  gap: .8rem;
+  margin-bottom: 1rem;
+}
+.file-analysis-cursor {
+  display: grid;
+  gap: .35rem;
+}
+.file-analysis-pedal {
+  position: relative;
+  height: .45rem;
+  border-radius: .25rem;
+  background: var(--line);
+}
+.file-analysis-pedal span {
+  position: absolute;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+}
+/* Inspector toolbar: its height must not change, or everything below it moves. */
+.lens-steady { display: inline-block; min-width: 16ch; }
+.lens-quality {
+  flex-basis: 100%;
+  display: flex;
+  gap: 4px 14px;
+  height: 1.5em;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow: hidden;
+  white-space: nowrap;
+  color: #ffc98a;
+  font-size: 13px;
+  line-height: 1.5em;
+}
+.lens-quality li { overflow: hidden; text-overflow: ellipsis; }
+.lens-quality li::before { content: "⚠ "; }
+/* Parameter rows: one line for a value, a fixed grid of cells for a list. */
+.lens-reading-value { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lens-reading-cells {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(7.5ch, 1fr));
+  gap: 0 8px;
+  font-size: 13px;
+}
+.lens-reading-cells[data-count="7"] { grid-template-columns: repeat(auto-fill, minmax(15ch, 1fr)); }
+.lens-reading-cells[data-count="13"] { grid-template-columns: repeat(auto-fill, minmax(10ch, 1fr)); }
+.lens-reading-cells > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Harmony and emotion pictures: one row of beat blocks, and fixed columns. */
+.lens-emotion-now { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.lens-emotion-now > div { flex-wrap: nowrap; overflow: hidden; white-space: nowrap; }
+.lens-emotion-now dd { overflow: hidden; text-overflow: ellipsis; }
+.lens-chord-beats, .lens-beats-empty {
+  display: flex;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  flex-wrap: nowrap;
+  justify-content: flex-end; /* newest on the right; the oldest slide out of view on narrow columns */
+  height: 34px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.lens-beats-empty { display: flex; align-items: center; justify-content: flex-start; }
+.lens-chord-beats li { flex: none; display: flex; align-items: flex-end; padding: 6px; border-radius: 4px; background: var(--c); color: var(--on-c); font: 600 12px/1 var(--font-sans); }
+.lens-descriptor-chips, .lens-emotion-empty { min-height: 26px; }
+.lens-descriptor-chips { flex-wrap: nowrap; overflow: hidden; }
+.lens-descriptor-chips li { flex: none; white-space: nowrap; }
+/* Full-file analysis */
+.file-analysis-status { margin: 0; min-height: 1.5em; color: var(--mute); font-size: 14px; }
+.file-analysis-status[data-error="true"] { color: #ff8c7a; }
+.lens-bar { display: block; height: 5px; background: var(--line); border-radius: 5px; overflow: hidden; }
+.lens-bar > span { display: block; height: 100%; background: var(--soft); transform-origin: left; transition: transform 300ms linear; }
+@media (prefers-reduced-motion: reduce) {
+  .lens-bar > span { transition: none; }
+}
+
+/* ── A closer look: three columns of groups with one plain word each, and the chosen group beside them. ── */
+.lens-toolbar .lens-actions { min-height: var(--control); }
+.closer-look { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 380px); gap: 20px 56px; align-items: start; }
+.look-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 20px; align-items: start; }
+.look-list > div > h3 { margin: 0 0 4px; padding: 0 14px; color: var(--soft); font: 500 15px/1.4 var(--font-sans); letter-spacing: 0; }
+.look-list > div > button { display: block; width: 100%; min-height: 54px; padding: 7px 14px; border: 0; border-radius: 12px; background: transparent; color: var(--ink); font: 400 14px/1.35 var(--font-sans); text-align: left; cursor: pointer; }
+.look-list > div > button > * { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.look-list b { font-size: 16px; font-weight: 600; }
+.look-list > div > button > span { color: var(--soft); }
+.look-list > div > button:hover { background: rgba(255, 255, 255, 0.06); }
+.look-list > div > button[aria-pressed="true"] { background: var(--ink); color: var(--on-light); }
+.look-list > div > button[aria-pressed="true"] span { color: #443b50; }
+.look-panel { min-height: 330px; padding: 20px 24px 10px; border-radius: 20px; background: var(--panel-solid); font-size: 15px; }
+.look-panel h3 { margin: 0 0 4px; font: var(--display-weight, 700) 23px/1.25 var(--font-display); letter-spacing: var(--display-spacing, -0.03em); }
+.look-panel > p { margin: 0 0 12px; color: var(--soft); }
+.look-panel :is(.lens-compact-list, .lens-top) { margin: 0; padding: 0; list-style: none; }
+.look-panel :is(.lens-harmony-strip, .lens-emotion-panel) { margin: 0 0 14px; }
+.look-panel .lens-emotion-chart { max-width: 220px; }
+.look-panel .lens-note-roll { --key-col: 74px; padding: 0 0 12px; }
+.look-panel .text-button[aria-expanded="true"] .icon { rotate: -90deg; }
+/* Every reading: a long group scrolls inside the panel, so the page and the list beside it stay where they are. */
+@media (min-width: 1001px) {
+  .look-panel:has(.lens-rows) { display: flex; flex-direction: column; max-height: max(430px, 70vh); }
+  .look-panel .lens-rows { flex: 1 1 auto; min-height: 120px; margin-right: -14px; padding-right: 14px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.28) transparent; }
+  .look-panel:has(.lens-rows) > :not(.lens-rows) { flex: none; }
+  .look-side { position: sticky; top: 20px; }
+}
+.lens-compact { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: center; gap: 6px 12px; height: 44px; border-top: 1px solid var(--line); font-size: 15px; }
+.lens-compact-label { color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lens-compact :is(.lens-reading-value, .lens-reading-cells) { max-width: 24ch; font-weight: 600; font-variant-numeric: tabular-nums; text-align: end; }
+.lens-compact .lens-reading-cells { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 15px; }
+.lens-compact .lens-reading-cells > span + span::before { content: " · "; }
+.lens-compact[data-doubtful="true"] :is(.lens-reading-value, .lens-reading-cells) { opacity: 0.6; }
+.lens-compact .bar > span { transition-duration: 300ms; }
+.lens-top-empty { color: var(--soft); }
+
+/* Inline (Understand, review lab): part of the page rather than a drawer. */
+.lens-drawer:not(.lens-inline) .closer-look { flex: 1 1 auto; min-height: 0; padding: 16px 24px; overflow: auto; overscroll-behavior: contain; }
+.lens-inline { border: 0; border-radius: 0; background: none; overflow: visible; }
+.lens-inline .lens-toolbar { padding: 0 0 10px; border: 0; background: none; max-height: none; overflow: visible; }
+.lens-actions h2 { margin-right: auto; }
+
+/* ── The review lab's moment: the main values, each with Correct, Wrong and Not sure. ── */
+.moment { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 20px 48px; align-items: start; margin-bottom: 28px; }
+.moment-list { margin: 0; padding: 0; border-bottom: 1px solid var(--line); list-style: none; }
+.moment-list li { display: flex; align-items: center; gap: 16px 24px; min-height: 54px; padding: 6px 0; border-top: 1px solid var(--line); }
+.moment-value { display: flex; flex: 1; align-items: baseline; gap: 14px; min-width: 0; }
+.moment-value > span { flex: none; width: 9.5em; color: var(--soft); }
+.moment-value b { min-width: 0; height: 24px; font-size: 16px; font-weight: 600; overflow: hidden; }
+.moment-list .lens-verdict { flex-direction: row-reverse; margin: 0; flex-wrap: nowrap; gap: 24px; }
+.moment-list .lens-review-fields { width: 200px; }
+.moment-list .lens-review-fields label { grid-template-columns: minmax(0, 1fr); gap: 2px; font-size: 13px; color: var(--soft); }
+.moment-list .lens-review-fields input { width: 100%; }
+.moment-done { display: grid; gap: 10px; padding: 18px 20px; border-radius: 20px; background: var(--panel-solid); }
+.moment-done h2 { font: 600 16px/1.3 var(--font-sans); letter-spacing: 0; }
+.moment-done label { display: grid; gap: 6px; color: var(--soft); }
+.moment-done .select { width: 100%; }
+.moment-done .lens-export { background: var(--ink); color: var(--on-light); }
+.moment-done .lens-review-hint { font-size: 13px; line-height: 1.5; }
+
+@media (max-width: 1000px) {
+  .closer-look, .moment { grid-template-columns: minmax(0, 1fr); }
+  .look-list { grid-template-columns: minmax(0, 1fr); }
+  .look-list > div > button { display: grid; grid-template-columns: auto minmax(0, 1fr) 18px; align-items: center; gap: 12px; min-height: 50px; padding: 0 10px; border-top: 1px solid var(--line); border-radius: 0; font-size: 15px; }
+  .look-list > div > button > span { text-align: right; }
+  .look-list > div > button[aria-expanded="true"] { border-color: transparent; border-radius: 12px; background: var(--ink); color: var(--on-light); }
+  .look-list > div > button[aria-expanded="true"] span { color: #443b50; }
+  .look-list > div > button[aria-expanded="true"] .icon { transform: rotate(90deg); }
+  .look-list > div > .look-more { grid-template-columns: minmax(0, 1fr) 18px; }
+  .look-panel { min-height: 0; margin: 8px 0 14px; padding: 16px 18px 8px; }
+  .look-panel .lens-info { width: 36px; height: 32px; }
+}
+@media (max-width: 720px) {
+  .moment-list li { flex-direction: column; align-items: stretch; }
+  .moment-list .lens-verdict { flex-direction: column; gap: 12px; }
+  .moment-list .segmented { align-self: flex-start; }
+}
+
+/* Inside a sheet: the group names on the left, a few readings of the chosen one on the right. */
+.sheet .look-panel { min-height: 0; padding: 4px 0 0; border-radius: 0; background: none; }
+@media (min-width: 1001px) {
+  .sheet .closer-look { grid-template-columns: 180px minmax(0, 1fr); gap: 36px; }
+  .sheet .look-list { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .sheet .look-list :is(h3, button > span) { display: none; }
+  .sheet .look-list > div > button { min-height: 44px; padding: 0 16px; border-radius: 22px; }
+  .sheet .look-list b { font-size: 15px; }
+  .sheet .look-side { top: 72px; }
+  .sheet .look-panel:has(.lens-rows) { max-height: calc(100svh - 150px); }
+}
+/* The panel is already named after its list. */
+.look-panel > .bar-list > header { display: none; }

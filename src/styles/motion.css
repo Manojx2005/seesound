@@ -1,0 +1,81 @@
+/* How the app moves. Only opacity, transforms and small controls animate, and never anything that carries a live value
+   from one frame to the next. Everything here is off for people who ask for less motion. */
+@media (prefers-reduced-motion: no-preference) {
+  /* Changing page: the old page fades, the new one rises in, and the header, ribbons and dock glide to their new place. */
+  .page-ribbons { view-transition-name: ribbons; }
+  /* On a phone the tab bar inside the header is fixed over the page: naming the header there would put it underneath. */
+  @media (min-width: 721px) { .top { view-transition-name: top; } }
+  @media (max-width: 720px) { .tabs { view-transition-name: tabs; } }
+  .dock { view-transition-name: dock; }
+  /* The old page's scrollbar would stay beside the new page until the change is over. */
+  :root:active-view-transition { scrollbar-width: none; }
+  /* The page needs its own layer: the ribbons' layer lies over everything that has none, and would cover it. */
+  .app > main { view-transition-name: page; }
+  ::view-transition-group(*) { animation-duration: 320ms; animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1); }
+  ::view-transition-old(root), ::view-transition-old(page) { animation-duration: 120ms; }
+  ::view-transition-new(root), ::view-transition-new(page) { animation-duration: 240ms; }
+
+  @keyframes rise-in { from { opacity: 0; transform: translateY(14px); } }
+  @keyframes fade-in { from { opacity: 0; } }
+  @keyframes chord-in { from { opacity: 0.25; transform: translateY(0.05em) scale(0.97); } }
+  @keyframes block-in { from { opacity: 0; transform: translateX(24px); } }
+
+  .app main > *, .start > *, .tiles > *, .covers > ul > li, .closer-look .look-list > div { animation: rise-in 480ms var(--ease) backwards; }
+  .start > :nth-child(2), .tiles > :nth-child(2), .look-list > :nth-child(2), .app main > :nth-child(3) { animation-delay: 60ms; }
+  .start > :nth-child(3), .tiles > :nth-child(3), .look-list > :nth-child(3), .app main > :nth-child(4) { animation-delay: 120ms; }
+  .start > :nth-child(n + 4), .tiles > :nth-child(4), .app main > :nth-child(n + 5) { animation-delay: 180ms; }
+
+  /* Only fades: while it moved, its corner buttons would be placed inside it instead of the window, and jump. */
+  .app main > .live-stage { animation-name: fade-in; }
+
+  /* A new chord lands; a new block slides in from the right. */
+  .big-chord { transform-origin: left bottom; }
+  .big-chord > span { display: inline-block; transform-origin: left bottom; animation: chord-in 320ms var(--ease); }
+  .chord-chip { transition: background-color 260ms ease-out; }
+  .chord-blocks li:last-child:not(.is-empty) { animation: block-in 360ms var(--ease); }
+  .chord-shape > * { animation: fade-in 260ms ease-out; }
+  .beat-dots i { transition: background-color 90ms linear, transform 160ms var(--ease); }
+  .beat-dots i.is-on { transform: scale(1.25); }
+  .lane-slot { transition: background-color 260ms ease-out; }
+  .lane-block { transition: opacity 300ms linear; }
+
+  /* What a click opens or swaps. */
+  .look-panel, .learn-lyrics { animation: rise-in 340ms var(--ease) backwards; }
+  .lens-help, .lens-review-fields { animation: fade-in 240ms ease-out; }
+
+  /* Controls answer at once and settle softly. */
+  .pill, .icon-button, .segmented button, .tabs :is(button, a), .top-link, .lang-button, .look-list > div > button, .lens-button {
+    transition: background-color var(--fast), color var(--fast), border-color var(--fast), opacity var(--fast), transform var(--fast);
+  }
+  :is(.icon-button, .segmented button, .lens-button, .tabs button):active { transform: scale(0.95); }
+  .row .icon, .text-button .icon, .look-list > div > button .icon { transition: transform 220ms var(--ease); }
+  .row:hover .icon, .text-button:hover .icon { transform: translateX(4px); }
+  .listen-disc { transition: transform var(--fast), box-shadow 320ms var(--ease); }
+  .listen-hero:hover .listen-disc { box-shadow: 0 0 0 24px rgba(255, 255, 255, 0.18); }
+  :is(.listen-hero, .listen-button):active .listen-disc { transform: scale(0.94); }
+  .mood-point { transition: transform 900ms var(--ease); }
+  .mood-point::before { transition: opacity 400ms; }
+  .cover, .cover-remove { transition: transform 260ms var(--ease), opacity var(--fast); }
+  .song-cover:has(button.cover-name):hover .cover { transform: translateY(-4px); }
+  .tile { transition: transform 260ms var(--ease); }
+  .tile:hover { transform: translateY(-3px); }
+
+  /* The white marker behind the chosen tab or option slides to the new one. */
+  @supports (anchor-scope: --chosen) {
+    .tabs > div, .segmented { position: relative; isolation: isolate; anchor-scope: --chosen; }
+    .segmented button:is([aria-pressed="true"], [aria-checked="true"]) { anchor-name: --chosen; background: transparent; }
+    .segmented:has(button:is([aria-pressed="true"], [aria-checked="true"]))::before {
+      content: ""; position: absolute; z-index: -1; position-anchor: --chosen; inset: anchor(top) anchor(right) anchor(bottom) anchor(left); border-radius: 22px; background: var(--ink);
+      transition: inset 260ms var(--ease);
+    }
+  }
+  @media (min-width: 721px) {
+    @supports (anchor-scope: --chosen) {
+      .tabs [aria-selected="true"] { anchor-name: --chosen; background: transparent; }
+      .tabs > div:has([aria-selected="true"])::before {
+        content: ""; position: absolute; z-index: -1; position-anchor: --chosen; inset: anchor(top) anchor(right) anchor(bottom) anchor(left); border-radius: 22px; background: var(--ink);
+        transition: inset 320ms var(--ease);
+      }
+    }
+  }
+}
