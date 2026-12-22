@@ -20,7 +20,7 @@ export function bestCandidate(summary) {
 }
 
 if (isMainThread && process.argv[1]?.endsWith('select.mjs')) {
-  const { values, positionals } = parseArgs({ allowPositionals: true, options: { alphas: { type: 'string', default: '0.25,0.5,1' }, epochs: { type: 'string', default: '2,4,6' }, workers: { type: 'string' } } });
+  const { values, positionals } = parseArgs({ allowPositionals: true, options: { alphas: { type: 'string', default: '0.25,0.5,1' }, epochs: { type: 'string', default: '2,4,6' }, modes: { type: 'string', default: 'live' }, sources: { type: 'string' }, workers: { type: 'string' } } });
   const [list, trained, output] = positionals;
   if (!output || output.replace(/\\/g, '/').endsWith(SHIPPED)) throw new Error('usage: node scripts/chord-model/select.mjs <songs.json> <train out dir> <chosen.json, not the shipped model>');
   const shipped = JSON.parse(readFileSync(SHIPPED, 'utf8'));
@@ -31,8 +31,8 @@ if (isMainThread && process.argv[1]?.endsWith('select.mjs')) {
     writeFileSync(path, JSON.stringify(packModel(blend(shipped, JSON.parse(readFileSync(join(trained, `epoch-${epoch}.json`), 'utf8')), Number(alpha)))));
     return path;
   }));
-  const songs = JSON.parse(readFileSync(list, 'utf8')).filter((s) => s.split === 'tune');
-  const results = await compare(songs, candidates, { conditions: ['clean', 'other-phone'], modes: ['live'], workers: Number(values.workers ?? defaultWorkers()) });
+  const songs = JSON.parse(readFileSync(list, 'utf8')).filter((s) => s.split === 'tune' && (!values.sources || values.sources.split(',').includes(s.source)));
+  const results = await compare(songs, candidates, { conditions: ['clean', 'other-phone'], modes: values.modes.split(','), workers: Number(values.workers ?? defaultWorkers()) });
   const { ranked, best } = bestCandidate(summarize(results, candidates));
   for (const { candidate, gain, worst } of ranked) console.log(`${candidate}: mean gain ${(100 * gain).toFixed(2)}, worst set ${(100 * worst).toFixed(2)}`);
   if (best) writeFileSync(output, readFileSync(best.candidate));

@@ -10,7 +10,7 @@ import { OPEN_FILES, save } from '../scripts/chord-model/fetch-open.mjs';
 import { settled } from '../scripts/chord-model/held-triads.mjs';
 import { createNet, lossAndError, softmaxRows } from '../scripts/chord-model/net.mjs';
 import { frameLabels, inputFeatures } from '../scripts/chord-model/open-features.mjs';
-import { arffSegments, checkSongs, csvSegments, GUITARSET_SPLIT, performedChords, splitByName, winterreise } from '../scripts/chord-model/open-sets.mjs';
+import { arffSegments, checkSongs, csvSegments, GUITARSET_SPLIT, performedChords, rwcPop, splitByName, winterreise } from '../scripts/chord-model/open-sets.mjs';
 import { packModel } from '../scripts/chord-model/pack-model.mjs';
 import { bestCandidate } from '../scripts/chord-model/select.mjs';
 import { isClearGain, isNoWorse, pairedBootstrap } from '../scripts/chord-model/stats.mjs';
@@ -147,6 +147,7 @@ describe('features and phones', () => {
 describe('open sets', () => {
   it('reads each label format', () => {
     expect(csvSegments('"start";"end";"shorthand"\n0.5;2;"D:min"\n2;3;"A:7"')).toEqual([[0.5, 2, 7], [2, 3, 27]]);
+    expect(csvSegments('t_start;t_end;chord\n0.0;0.1;N\n0.1;1.8;Ab:min\n1.8;9;Gb:maj6')).toEqual([[0, 0.1, 36], [0.1, 1.8, 25], [1.8, 9, 18]]);
     expect(() => csvSegments('a;b\n1;2')).toThrow(/without/);
     const arff = "@RELATION x\n@ATTRIBUTE 'Start time in seconds' NUMERIC\n@ATTRIBUTE 'Bar count' NUMERIC\n@ATTRIBUTE 'Chord name' STRING\n@DATA\n0.0,1,'Cmaj'\n0.5,1,'A#min'\n1.0,2,'N'";
     expect(arffSegments(arff)).toEqual([[0, 0.5, 0], [0.5, 1, 31]]);
@@ -259,6 +260,20 @@ describe('comparison', () => {
 });
 
 describe('Winterreise', () => {
+  it('gives a pop recording the split of its own chart, whatever its number', () => {
+    const root = join(dir, 'rwc');
+    mkdirSync(root, { recursive: true });
+    const table = (chords) => `t_start;t_end;chord\n${chords.map((c, i) => `${i};${i + 1};${c}`).join('\n')}`;
+    const chart = (id, split, classes) => ({ id, split, segments: classes.map((c, i) => [i, i + 1, c]) });
+    writeFileSync(join(root, 'RWC_P001.csv'), table(['C:maj', 'A:min', 'F:maj', 'G:maj', 'C:maj']));
+    writeFileSync(join(root, 'RWC_P002.csv'), table(['D:maj', 'B:min', 'E:min', 'A:7', 'D:maj']));
+    for (const name of ['RWC_P001.wav', 'RWC_P002.wav']) writeFileSync(join(root, name), '');
+    const seen = chart('rwc-pop_1', 'train', [0, 28, 15, 21, 0]);
+    const unseen = chart('rwc-pop_0', 'test', [6, 34, 13, 27, 6]);
+    expect(rwcPop(root, [seen, unseen]).map(({ id, split }) => [id, split])).toEqual([['rwcpop_001', 'train'], ['rwcpop_002', 'test']]);
+    expect(() => rwcPop(root, [unseen])).toThrow(/may have been in training/);
+  });
+
   it('ignores the same-named files of other versions, and never trains on the singer whose licence forbids changes', () => {
     const root = join(dir, 'winterreise');
     const put = (path, text) => { mkdirSync(dirname(join(root, path)), { recursive: true }); writeFileSync(join(root, path), text); };

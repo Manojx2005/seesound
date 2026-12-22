@@ -1,5 +1,6 @@
 // Openly licensed recordings with timed chords, as one song list for features, training and evaluation, already split.
 //   node scripts/chord-model/open-sets.mjs <out songs.json> --guitarset <dir> --winterreise <dir> --aam <dir>
+//   node scripts/chord-model/open-sets.mjs <out songs.json> --rwc-pop <dir> --charts <songs.json used for training>
 // A song: { id, source, split: 'train' | 'tune' | 'test', cluster, audio, segments: [[start, end, class]] }.
 // `cluster` groups recordings that are not independent (the same song sung twice): intervals are drawn over clusters.
 // Splits are fixed here, before any training: GuitarSet by player, Winterreise by song, AAM by song.
@@ -44,7 +45,7 @@ export function guitarSet(dir) {
 export function csvSegments(text) {
   const [head, ...rows] = text.replace(/^\uFEFF/, '').trim().split(/\r?\n/).map((line) => line.split(line.includes(';') ? ';' : ',').map((v) => v.trim().replace(/^"|"$/g, '')));
   const column = (...names) => names.map((name) => head.indexOf(name)).find((i) => i >= 0) ?? -1;
-  const [start, end, label] = [column('start'), column('end'), column('shorthand', 'majmin', 'extended')];
+  const [start, end, label] = [column('start', 't_start'), column('end', 't_end'), column('shorthand', 'majmin', 'extended', 'chord')];
   if (start < 0 || end < 0 || label < 0) throw new Error(`chord table without start, end and a chord column: ${head}`);
   return rows.map((row) => [Number(row[start]), Number(row[end]), classOf(row[label])]);
 }
@@ -84,6 +85,57 @@ export function aam(dir) {
   });
 }
 
+const GRID = 0.25; // seconds
+const onGrid = (segments) => {
+  const cells = new Int8Array(Math.ceil(segments.at(-1)[1] / GRID)).fill(IGNORE);
+  for (const [start, end, c] of segments) cells.fill(c, Math.round(start / GRID), Math.round(end / GRID));
+  return cells;
+};
+
+/** How well an excerpt's chords fit a whole song where they fit best: the share of its time with the same chord. */
+export function excerptFit(song, excerpt) {
+  const [whole, part] = [onGrid(song), onGrid(excerpt)];
+  const counted = part.reduce((n, c) => n + (c >= 0 && c < 36), 0);
+  let best = 0;
+  for (let at = 0; at + part.length * 0.9 <= whole.length; at += 1) {
+    let same = 0;
+    for (let i = 0; i < part.length; i += 1) if (part[i] >= 0 && part[i] < 36 && part[i] === whole[at + i]) same += 1;
+    best = Math.max(best, same);
+  }
+  return best / Math.max(1, counted);
+}
+
+const SAME_CHART = 0.85;
+const MAX_UNMATCHED = 0.05;
+
+/**
+ * RWC Popular Music (RWC-P): real pop with a full band. Bands synthesized from charts of these very
+ * songs were in training, under other numbers,  so each recording is matched to its chart by its chords and takes
+ * that chart's split. One that fits no chart might have been seen and is left out; many such
+ * mean the matching itself is wrong, and it throws.
+ */
+export function rwcPop(dir, charts) {
+  const files = filesUnder(dir);
+  const known = charts.filter(({ source, id }) => source === 'rwc-pop' || id.startsWith('rwc-pop_'));
+  const tables = new Map(files.filter((f) => /RWC_P\d{3}\.csv$/.test(f)).map((f) => [/P(\d{3})\.csv$/.exec(f)[1], f]));
+  const taken = new Map();
+  const unmatched = [];
+  const songs = files.filter((f) => /\.(wav|flac)$/i.test(f)).flatMap((audio) => {
+    const number = /P(\d{3})/.exec(basename(audio))?.[1];
+    if (!tables.has(number)) return [];
+    const id = `rwcpop_${number}`;
+    const segments = csvSegments(readFileSync(tables.get(number), 'utf8'));
+    const [best] = known.map((chart) => ({ chart, likeness: excerptFit(segments, chart.segments) })).sort((a, b) => b.likeness - a.likeness);
+    if (!best || best.likeness < SAME_CHART) { unmatched.push(id); return []; }
+    if (taken.has(best.chart.id)) throw new Error(`${id} and ${taken.get(best.chart.id)} match one chart`);
+    taken.set(best.chart.id, id);
+    return [{ id, source: 'rwcpop', split: best.chart.split, cluster: id, audio, segments }];
+  });
+  if (unmatched.length > MAX_UNMATCHED * tables.size) throw new Error(`no chart fits ${unmatched.join(', ')}: they may have been in training`);
+  if (unmatched.length) console.error(`left out, no chart fits: ${unmatched.join(', ')}`);
+  return songs;
+}
+
 /** Refuses a list that would train on nonsense or test on training material; returns counts per source and split. */
 export function checkSongs(songs) {
   const splits = new Map();
@@ -111,8 +163,8 @@ export function checkSongs(songs) {
 }
 
 if (process.argv[1]?.endsWith('open-sets.mjs')) {
-  const { values, positionals } = parseArgs({ allowPositionals: true, options: { guitarset: { type: 'string' }, winterreise: { type: 'string' }, aam: { type: 'string' } } });
-  const songs = [['guitarset', guitarSet], ['winterreise', winterreise], ['aam', aam]].flatMap(([name, read]) => (values[name] ? read(values[name]) : []));
+  const { values, positionals } = parseArgs({ allowPositionals: true, options: { guitarset: { type: 'string' }, winterreise: { type: 'string' }, aam: { type: 'string' }, 'rwc-pop': { type: 'string' }, charts: { type: 'string' } } });
+  const songs = [['guitarset', guitarSet], ['winterreise', winterreise], ['aam', aam], ['rwc-pop', (dir) => rwcPop(dir, JSON.parse(readFileSync(values.charts, 'utf8')))]].flatMap(([name, read]) => (values[name] ? read(values[name]) : []));
   const { counts, labels } = checkSongs(songs);
   writeFileSync(positionals[0], JSON.stringify(songs));
   console.table(counts);

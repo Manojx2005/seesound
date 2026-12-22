@@ -70,3 +70,5 @@ Used by `scripts/chord-model/` and reported in `eval/reports/chord_finetune.md`.
 - [GuitarSet](https://zenodo.org/records/3371780), Xi et al. (ISMIR 2018), CC BY 4.0: accompaniment takes and performed chords.
 - [Schubert Winterreise Dataset v2.1](https://zenodo.org/records/10839767), Weiß et al., CC BY 3.0 for the dataset. Performance HU33 is public domain and was trained on. Performance SC06 (Randall Scarlata and Jeremy Denk, Isabella Stewart Gardner Museum) is CC BY-NC-ND 3.0 in its licence file and was only tested on.
 - The four ChoCo partitions of the real-song benchmark above, CC BY 4.0, rendered as a synthesized band.
+- [RWC Music Database: Popular Music](https://zenodo.org/records/18656623), Goto et al., CC BY-NC 4.0: 62 recordings tested on, 37 used in the second round.
+  [Chord annotations](https://github.com/rwc-music/rwc-annotations), Cho and Bello, CC BY-NC 4.0.
