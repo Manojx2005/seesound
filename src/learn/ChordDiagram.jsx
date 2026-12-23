@@ -1,5 +1,6 @@
 import { memo, useState } from 'react';
 import { harmonyColor } from '../harmony/colors.js';
+import { usePalette } from '../hooks/usePalette.js';
 import { t, useLang } from '../ui/i18n/index.js';
 import { MUTED, guitarShape, pianoKeys } from './shapes.js';
 
@@ -86,6 +87,7 @@ function PianoDiagram({ chord, color }) {
 /** How to play a chord on the chosen instrument. A fixed-size empty box when there is no chord. */
 export const ChordDiagram = memo(function ChordDiagram({ chord, instrument, size = 'large' }) {
   useLang();
+  usePalette();
   const color = chord ? harmonyColor(chord.root, chord.quality) : 'transparent';
   const Diagram = instrument === 'piano' ? PianoDiagram : GuitarDiagram;
   return <div className={`chord-shape is-${size}`} data-instrument={instrument}>{chord && <Diagram chord={chord} color={color} />}</div>;

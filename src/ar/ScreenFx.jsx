@@ -1,4 +1,4 @@
-import { SEESOUND } from '../harmony/colors.js';
+import { noteColor } from '../harmony/palette.js';
 import { beamsFor, chordVoicing, hazeFor } from '../visual/stageLight.js';
 import { FxCanvas } from './FxCanvas.jsx';
 import { MASK, WHOLE_VIEW } from './fxRenderer.js';
@@ -21,9 +21,9 @@ export function ChordWash({ isMusicOn, chord, musicalKey, melody }) {
   const fifth = notes[2]?.pc ?? (root + 7) % 12;
   return (
     <div className="chord-wash" data-on={isMusicOn} aria-hidden="true">
-      <span style={{ color: SEESOUND[root] ?? '#9554ff' }} />
-      <span style={{ color: SEESOUND[third] ?? '#15decc' }} />
-      <span style={{ color: SEESOUND[fifth] ?? '#ff5a91' }} />
+      <span style={{ color: noteColor(root) ?? '#9554ff' }} />
+      <span style={{ color: noteColor(third) ?? '#15decc' }} />
+      <span style={{ color: noteColor(fifth) ?? '#ff5a91' }} />
     </div>
   );
 }

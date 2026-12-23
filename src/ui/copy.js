@@ -28,7 +28,7 @@ export function statusLine(model, session) {
   switch (session.status) {
     case 'starting': return { text: t('status.starting'), tone: 'idle' };
     case 'listening': return { text: t('status.listening'), tone: 'live' };
-    case 'silent': return { text: t('status.silent'), tone: 'live' };
+    case 'silent': return { text: t(session.source === 'device' ? 'status.silentDevice' : 'status.silent'), tone: 'live' };
     case 'ended': return { text: t('status.ended'), tone: 'idle' };
     case 'stopped': return { text: t('status.stopped'), tone: 'idle' };
     default: return { text: t('status.ready'), tone: 'idle' };

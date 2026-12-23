@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { SEESOUND } from '../harmony/colors.js';
+import { noteColor } from '../harmony/palette.js';
 import { heardTitle } from '../heard/heardStore.js';
 import { t, useLang } from '../ui/i18n/index.js';
 import { canShareFile, saveFile, shareFile } from '../ui/shareFile.js';
@@ -42,7 +42,7 @@ export function FlowerSheet({ flower, onKeep = null, onRemove = null, onClose })
   };
   const keep = () => setProblem(onKeep(name.trim() || null) ? null : 'garden.keepFailed');
   return (
-    <section className="flower-sheet" aria-label={t('garden.bloomed')} style={{ '--glow': SEESOUND[flower.heart] }}>
+    <section className="flower-sheet" aria-label={t('garden.bloomed')} style={{ '--glow': noteColor(flower.heart) }}>
       <button type="button" className="flower-close" aria-label={t('ar.close')} onClick={onClose}><CloseIcon /></button>
       <div className="flower-stage" style={{ width: side, height: side }}><FlowerArt flower={flower} side={side} /></div>
       <div className="flower-words">

@@ -1,5 +1,5 @@
 // The picture that is saved or shared: the flower on its dark page, with the song's name under it.
-import { SEESOUND } from '../harmony/colors.js';
+import { noteColor } from '../harmony/palette.js';
 import { paintFlower, paintWhenReady } from './flowerPainter.js';
 
 const WIDTH = 1080;
@@ -27,8 +27,8 @@ export async function flowerCard(flower, name, isWanted = () => true) {
   ctx.fillStyle = PAGE;
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
   const glow = ctx.createRadialGradient(WIDTH / 2, 560, 0, WIDTH / 2, 560, 760);
-  glow.addColorStop(0, `${SEESOUND[flower.heart]}66`);
-  glow.addColorStop(1, `${SEESOUND[flower.heart]}00`);
+  glow.addColorStop(0, `${noteColor(flower.heart)}66`);
+  glow.addColorStop(1, `${noteColor(flower.heart)}00`);
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
   if (!await paintWhenReady(() => paintFlower(ctx, flower, FLOWER, (WIDTH - FLOWER) / 2, 40), isWanted)) return null;

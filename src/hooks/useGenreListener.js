@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { t } from '../ui/i18n/index.js';
+import { canShareComputerAudio, shareComputerAudio } from '../ar/musicSources.js';
+import { isTouchDevice } from '../ar/phoneAddress.js';
 import { createAudioEngine } from '../audio/audioEngine.js';
 import { normalizeLoudness, toDbfs } from '../audio/loudness.js';
 import { createRingBuffer } from '../audio/ringBuffer.js';
@@ -15,6 +17,10 @@ import { auraFamilies, fuseJapanese, genreRows, headlineCandidate } from '../ui/
 import { emaAlpha, hysteresis, meterLevel, stableOrder, stickyChoice } from '../ui/stabilize.js';
 import { createLevelStore } from './levelStore.js';
 import { useAudioInputs } from './useAudioInputs.js';
+
+/** Sources that are not a file. 'device': music playing on this phone, heard through its microphone. */
+const LIVE_SOURCES = new Set(['microphone', 'device', 'computer']);
+const MIC_SOURCES = new Set(['microphone', 'device']);
 
 const STYLE_VECTORS = loadStyleVectors(styleEmbeddings);
 
@@ -370,11 +376,11 @@ export function useGenreListener(onChunk) {
       if (!isWanted()) return;
       state.active = false;
       state.engine?.stop();
-      setSession({ status: 'error', source, error: startErrorText(error, { isFile: source !== 'microphone' }) });
+      setSession({ status: 'error', source, error: startErrorText(error, { isFile: !LIVE_SOURCES.has(source) }) });
     }
   }, [ensureEngine, retryModel]);
 
-  const startMicrophone = useCallback(() => start(async (engine) => {
+  const listenByMic = useCallback((source) => start(async (engine) => {
     setCurrentFile(null);
     try {
       await engine.useMicrophone(inputId);
@@ -384,12 +390,13 @@ export function useGenreListener(onChunk) {
       await engine.useMicrophone(null);
     }
     refreshInputs(); // device names become readable once permission is granted
-  }, 'microphone'), [start, inputId, setInputId, refreshInputs]);
+  }, source), [start, inputId, setInputId, refreshInputs]);
+  const startMicrophone = useCallback(() => listenByMic('microphone'), [listenByMic]);
 
   const chooseInput = useCallback((id) => {
     setInputId(id);
     const state = live.current;
-    if (state.active && session.source === 'microphone') {
+    if (state.active && MIC_SOURCES.has(session.source)) {
       state.turn += 1;
       const { turn } = state;
       state.engine.useMicrophone(id || null)
@@ -411,6 +418,42 @@ export function useGenreListener(onChunk) {
     setSession((s) => ({ ...s, status: 'stopped' }));
   }, [levelStore]);
 
+  /** Back to before the first sound: stops, and forgets any error. */
+  const reset = useCallback(() => {
+    stop();
+    setSession({ status: 'idle', source: null, error: null });
+  }, [stop]);
+
+  /**
+   * Listens to the music playing on this device. A computer shares its own sound: the browser asks what to share first,
+   * inside the press. Browsers on phones cannot share sound, so there the microphone hears the phone's speaker.
+   */
+  const startDevice = useCallback(async () => {
+    if (!canShareComputerAudio(globalThis.navigator, isTouchDevice())) { listenByMic('device'); return; }
+    const state = live.current;
+    const { turn } = state;
+    let stream;
+    try {
+      stream = await shareComputerAudio();
+    } catch (error) {
+      if (state.turn !== turn || error.key === 'ar.computer.cancelled') return; // closing the question changes nothing
+      setSession({ status: 'error', source: 'computer', error: t(error.key) });
+      return;
+    }
+    const letGo = () => stream.getTracks().forEach((track) => track.stop());
+    if (state.turn !== turn) { letGo(); return; } // another source was pressed meanwhile
+    let isTaken = false;
+    await start(async (engine) => {
+      isTaken = true;
+      setCurrentFile(null);
+      const mine = state.turn;
+      // The browser's own "Stop sharing" button.
+      stream.getAudioTracks()[0].addEventListener('ended', () => { if (state.turn === mine) stop(); });
+      await engine.useStream(stream);
+    }, 'computer');
+    if (!isTaken) letGo();
+  }, [start, stop, listenByMic]);
+
   const startFile = useCallback((file) => {
     if (!mayBeAudio(file)) {
       stop(); // never "not listening" on the screen with the microphone still open
@@ -425,6 +468,6 @@ export function useGenreListener(onChunk) {
 
   return {
     model, deepStatus, styleStatus, session, display, harmony, levelStore, player, sessionKey, getClip, setSongKnown, currentFile,
-    inputs, inputId, chooseInput, startMicrophone, startFile, stop, setMuted,
+    inputs, inputId, chooseInput, startMicrophone, startDevice, startFile, stop, reset, setMuted,
   };
 }

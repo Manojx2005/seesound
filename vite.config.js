@@ -9,6 +9,7 @@ import { identifyPlugin } from './server/identifyPlugin.js';
 import { lyricaPlugin } from './server/lyricaPlugin.js';
 import { phoneModePlugin } from './server/phoneModePlugin.js';
 import { fileAnalysisPlugin } from './server/fileAnalysisPlugin.js';
+import { scoreModelsPlugin } from './server/scoreModelsPlugin.js';
 import { visionRuntimePlugin } from './server/visionRuntimePlugin.js';
 import { arIconsPlugin } from './scripts/lib/arIcons.js';
 
@@ -44,6 +45,7 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [phoneModePlugin(), react(), arIconsPlugin(), visionRuntimePlugin(), ...(isLan ? [basicSsl({ name: 'seesound-lan' })] : []), ...(isPhone ? [] : [checklistPlugin()]),
       lyricaPlugin(),
+      scoreModelsPlugin(),
       identifyPlugin({ shazamKey: env.SHAZAM_RAPIDAPI_KEY ?? '', audiotagKey: env.AUDIOTAG_API_KEY ?? '', acoustidKey: env.ACOUSTID_CLIENT_KEY ?? '' }),
       fileAnalysisPlugin({ python: env.SEESOUND_ANALYSIS_PYTHON ?? (existsSync(analysisPython) ? analysisPython : '') })],
     server: {
@@ -73,9 +75,9 @@ export default defineConfig(({ mode }) => {
       setupFiles: ['tests/setup.js'],
       coverage: {
         provider: 'v8',
-        include: ['server/**', 'scripts/lib/**', 'scripts/progressions/**', 'src/genre/**', 'src/ui/**', 'src/song/**', 'src/components/**', 'src/audio/resample.js', 'src/audio/ringBuffer.js', 'src/sound/**', 'src/sound-lab/**', 'src/ar/**', 'src/learn/**', 'src/poster/**', 'src/games/**', 'src/progressions/**', 'src/visual/**',
+        include: ['server/**', 'scripts/lib/**', 'scripts/progressions/**', 'src/genre/**', 'src/ui/**', 'src/song/**', 'src/components/**', 'src/audio/resample.js', 'src/audio/ringBuffer.js', 'src/sound/**', 'src/sound-lab/**', 'src/ar/**', 'src/learn/**', 'src/poster/**', 'src/games/**', 'src/progressions/**', 'src/visual/**', 'src/score/**',
           'src/library/**', 'src/model/library.worker.js', 'src/hooks/useLibrary.js', 'src/vision/**', 'src/vision-lab/**'],
-        exclude: ['src/vision/detector.worker.js', 'src/vision-lab/main.jsx', 'src/vision-lab/useDetector.js', 'src/vision-lab/files.js'],
+        exclude: ['src/score/photo/photo.worker.js', 'src/vision/detector.worker.js', 'src/vision-lab/main.jsx', 'src/vision-lab/useDetector.js', 'src/vision-lab/files.js'],
         thresholds: {
           lines: 80, functions: 80, branches: 80,
           'src/progressions/**': { lines: 80, functions: 80, branches: 80 },

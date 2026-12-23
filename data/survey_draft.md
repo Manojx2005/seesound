@@ -1,6 +1,6 @@
-# Synesthete survey: draft v0
+# Synesthete survey: v1
 
-> **Status: draft for the UI/UX teammate.** Data wrote the questions and the data format; UI/UX owns the wording, the flow and the colour picker. Points to decide together are marked **[UI/UX]**. Background: `docs/chromesthesia-research.md`. Profiles it will test: `data/mapping.json`.
+> **Status: v1 for ML lead review. Not to be posted or shared outside the team yet.** Data wrote the questions and the data format; UI/UX owns the wording, the flow and the colour picker. The points that were marked **[UI/UX]** in v0 have proposed answers below, listed under "Decisions (v1)", for the UI/UX teammate to confirm. Nothing has been piloted yet. Background: `docs/chromesthesia-research.md`. Profiles it will test: `data/mapping.json`.
 
 ## Goals
 
@@ -16,10 +16,11 @@
 
 ## Setup
 
-- 20–30 minutes, in a browser, headphones or good speakers. **[UI/UX]** In the app or a separate page?
+- About 25 minutes, in a browser, headphones or good speakers. **Proposed v1:** a stand-alone page (same codebase, its own route such as `/survey`), not inside the app, in English and Japanese. A progress bar is shown, with a natural break after Part C.
 - A volume check before starting, and a short practice question.
 - Every sound is played by the app (synthesised piano, or recorded instruments for part E), so everyone hears exactly the same thing.
-- Colour answers use one colour picker everywhere, with a **"no colour"** button and a **"not sure"** button. Store the colour as `#rrggbb`. **[UI/UX]** Picker type: hue-ring + lightness slider, or a full 2D field? The Battery uses a full picker.
+- Colour answers use one colour picker everywhere, with a **"no colour"** button and a **"not sure"** button. Store the colour as `#rrggbb`. **Proposed v1:** a full 2D field (hue across, saturation down) plus a lightness slider, like the Synesthesia Battery, with a large swatch of the current pick. Not a hue ring, which hides saturation that Part E asks about.
+- Screen check before Part C: ask device type (phone / tablet / laptop / desktop monitor), ask people to turn off night mode, blue-light filters, True Tone and auto-brightness and to set brightness high, then show a grey ramp of 8 steps ("can you tell all 8 apart?"). Store the answers with the participant. Everyone does the whole survey on one device.
 - Sounds in random order; each item can be replayed.
 
 ## Part A: About you (2 min)
@@ -51,7 +52,7 @@ People who answer "never" to 7 skip to Part F.
 
 ## Part D: Height, chords and keys (5 min)
 
-13. **Octaves:** the same note (A) in 4 octaves, random order. Colour for each. (Research says higher → lighter.)
+13. **Octaves:** the same note (A) in 4 octaves, random order. Colour for each. (Research says higher → lighter.) **Proposed v1:** kept. It is only 4 trials (under a minute) and tests the height-to-lightness rule the app relies on.
 14. **Chords:** C major vs C minor, G major vs G minor, played as block chords. Colour for each, and: is the chord's colour a mix of its notes, the colour of its root, or a colour of its own?
 15. **Keys:** 4 short progressions establishing C major, A minor, E♭ major, F♯ major. Colour of each key. Does the key colour the whole passage, or do you see the notes?
 
@@ -60,6 +61,8 @@ People who answer "never" to 7 skip to Part F.
 16. The same note (A4) on piano, violin, flute, trumpet, electric guitar, and a pure sine tone. Colour, then saturation and shape: does the instrument change the hue, how vivid it is, its shape, or nothing?
 17. A drum hit and a hand clap: any colour? any shape?
 18. Optional: a sung vowel (male, female) on the same note.
+
+**Proposed v1:** items 17 and 18 move to an optional "bonus" screen after Part G, which brings the main survey from about 27 to about 25 minutes. Item 16 stays in the main flow.
 
 ## Part F: The presets (3 min)
 
@@ -83,13 +86,18 @@ One row per answer in `survey_responses.csv` (kept off the repo if it has free t
 - `answer_type`: `colour` / `no_colour` / `not_sure` / `rating` / `choice` / `text`.
 - Per-person profiles built from Part C become new entries in `data/mapping.json` (`inducer: pitch-class`, `hexOrigin: measured`, id `participant-P001`), only with that person's consent.
 
-## To decide with UI/UX
+## Decisions (v1)
 
-- [ ] Where it runs (inside the app or a stand-alone page) and the languages: English, Japanese, Mongolian?
-- [ ] Colour picker design, and how to stop screen differences skewing colours (ask for device type and brightness? warn against night mode?).
-- [ ] Length: is 25 minutes too long? Candidates to cut: Part E items 17–18, the octave question.
-- [ ] Recruiting: synesthesia groups, music schools, the Japanese pitch-class synesthete community.
-- [ ] Pilot with 2–3 people before release.
+Proposed answers to the v0 [UI/UX] list. Tick each one once the UI/UX teammate agrees; UI/UX owns the final wording on screen.
+
+- [ ] **Where it runs:** a stand-alone web page in the same codebase, not inside the app. It needs no microphone or camera permission, non-users can take it, every sound plays the same way, and answers stay separate from app data. **Languages:** English and Japanese at launch; more only if recruiting calls for it.
+- [ ] **Colour picker:** full 2D field (hue × saturation) plus a lightness slider, as in the Synesthesia Battery, so our consistency scores compare with published ones. "No colour" and "not sure" buttons on every colour screen.
+- [ ] **Screen differences:** device type question, ask people to turn off night mode, blue-light filters and auto-brightness, an 8-step grey-ramp check, and one device for the whole survey. Consistency (Part C) is measured within a person on one screen, so most screen bias cancels out. Comparisons between people use CIELAB and are reported with this caveat.
+- [ ] **Length:** about 25 minutes instead of 27. Part E items 17–18 become an optional bonus screen at the end; the octave question stays. A progress bar and a break after Part C.
+- [ ] **Recruiting (once approved, not before):** synesthesia groups (for example r/synesthesia and national synaesthesia associations), university music schools and music groups, and the Japanese pitch-class synesthete community. Reuse the recruitment post and consent note from the UI/UX interview kit so both use the same wording.
+- [ ] **Pilot:** 3 people before release: one synesthete, one trained musician who is not a synesthete, and one person taking it in Japanese. Time each part, check the picker on a phone and a laptop, and set the Part C consistency cut-off **[Data]** from the pilot.
+
+Still open for the ML lead: whether under-18s are allowed at all (v1 still says parental consent), and where `survey_responses.csv` is stored.
 
 ## Sources
 

@@ -37,6 +37,19 @@
   .sheet[open]::backdrop { animation: fade-in 240ms ease-out; }
 }
 
+/* Opening the app on a phone. The code's place and the address's keep their size while they are prepared. */
+.phone-link { display: grid; justify-items: center; gap: 12px; text-align: center; }
+.phone-link-code { display: grid; place-items: center; width: min(260px, 100%); aspect-ratio: 1; border-radius: 18px; background: rgba(255, 255, 255, 0.06); overflow: hidden; }
+.phone-link-code svg { width: 100%; height: 100%; }
+.phone-link-url { min-height: 2.8em; margin: 0; font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
+.phone-link-url a { color: var(--soft); }
+.phone-link-note { margin: 0; color: var(--soft); font-size: 15px; line-height: 1.6; }
+.phone-link-note[data-tone="error"] { color: var(--error); }
+@media (prefers-reduced-motion: no-preference) {
+  .phone-link-code[data-state="starting"] { animation: phone-link-wait 1.4s ease-in-out infinite; }
+  @keyframes phone-link-wait { 50% { opacity: 0.45; } }
+}
+
 /* A song's poster: the poster as large as the sheet allows, its styles, then save and share. */
 .poster-sheet .sheet-body { display: flex; flex-direction: column; gap: 18px; }
 .poster-sheet .sheet-head { margin-bottom: -8px; }

@@ -3,9 +3,9 @@ const DB_NAME = 'seesound-library';
 const STORE = 'songs';
 const VERSION = 1;
 
-function openDb(indexedDb = globalThis.indexedDB) {
+function openDb(indexedDb = globalThis.indexedDB, name = DB_NAME) {
   return new Promise((resolve, reject) => {
-    const request = indexedDb.open(DB_NAME, VERSION);
+    const request = indexedDb.open(name, VERSION);
     request.onupgradeneeded = () => request.result.createObjectStore(STORE, { keyPath: 'id' });
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
@@ -22,9 +22,9 @@ function run(db, mode, action) {
   });
 }
 
-/** The optional chart lives with the fingerprint. Older records lack it, null means analysis failed. */
-export function createLibraryStore(indexedDb) {
-  const dbPromise = openDb(indexedDb);
+/** The optional chart lives with the fingerprint. Older records lack it, null means analysis failed. name: another collection. */
+export function createLibraryStore(indexedDb, name) {
+  const dbPromise = openDb(indexedDb, name);
   return {
     all: async () => run(await dbPromise, 'readonly', (store) => store.getAll()),
     put: async (song) => run(await dbPromise, 'readwrite', (store) => store.put(song)),

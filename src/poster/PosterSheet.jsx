@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { usePalette } from '../hooks/usePalette.js';
 import { Icon } from '../ui/icons.jsx';
 import { Sheet } from '../ui/Sheet.jsx';
 import { t } from '../ui/i18n/index.js';
@@ -15,7 +16,8 @@ const probe = () => new File([''], 'a.png', { type: 'image/png' });
 function useArtSong(song, version) {
   const { id, stripe, keyLabel, loudness } = song;
   const content = JSON.stringify([id, stripe, keyLabel, loudness]);
-  return useMemo(() => posterSong(song, version), [content, version]); // eslint-disable-line react-hooks/exhaustive-deps -- by content: lists read again hold new objects
+  const palette = useDeferredValue(usePalette()); // pictures are slow to draw: they follow the colour picker when there is time
+  return useMemo(() => posterSong(song, version), [content, version, palette]); // eslint-disable-line react-hooks/exhaustive-deps -- by content: lists read again hold new objects
 }
 
 /** Runs a job once the page has been painted, so that a press shows at once. Returns how to cancel it. */

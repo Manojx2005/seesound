@@ -1,7 +1,7 @@
 // Screen effects for the AR camera view (design: "Effects on the screen" on the SeeSound AR canvas).
 // Pure: the effect table, what the shader is told each frame, overlay positions, and the saved settings.
 
-import { SEESOUND } from '../harmony/colors.js';
+import { noteColor } from '../harmony/palette.js';
 import { chordVoicing, gelColor } from '../visual/stageLight.js';
 import { MAX_NOTES } from './fxShader.js';
 
@@ -70,7 +70,7 @@ export const isTarget = (value) => TARGETS.includes(value);
 
 // Positions as fractions of the view, taken from the design's phone frame (390 × 844). The landscape and tablet
 // frames use the same fractions, so one table fits every screen and orientation.
-const BOKEH_COLORS = [11, 6, 2, 9, 5, 0, 7, 3, 10, 8].map((pc) => SEESOUND[pc]);
+const BOKEH_NOTES = [11, 6, 2, 9, 5, 0, 7, 3, 10, 8];
 const BOKEH_SPOTS = [[40, 210, 26], [300, 170, 38], [210, 300, 18], [70, 360, 44], [330, 330, 22], [150, 230, 30], [260, 470, 34], [30, 500, 20], [350, 520, 28], [180, 160, 16]];
 const DESIGN = Object.freeze({ width: 390, height: 844 });
 export const BOKEH = Object.freeze(BOKEH_SPOTS.map(([x, y, size], i) => Object.freeze({
@@ -90,9 +90,9 @@ export function overlayColors(effect, chord, musicalKey, melody) {
   const notes = chordVoicing(harmony);
   const tones = notes.map(({ pc, octave }) => gelColor(pc, octave - 1 + lift));
   const lead = melody && gelColor(melody.pc, melody.octave + lift);
-  const accents = notes.map(({ pc }) => gelColor(pc, 2 + lift, SEESOUND));
-  const spots = tones.length ? [...tones, ...accents] : BOKEH_COLORS;
-  const highlights = lead ? [lead, gelColor(melody.pc, melody.octave - 1 + lift, SEESOUND)] : [];
+  const accents = notes.map(({ pc }) => gelColor(pc, 2 + lift));
+  const spots = tones.length ? [...tones, ...accents] : BOKEH_NOTES.map(noteColor);
+  const highlights = lead ? [lead, gelColor(melody.pc, melody.octave - 1 + lift)] : [];
   return {
     left: tones[0] ?? defaults[0],
     right: lead ?? tones[1] ?? defaults[1],
@@ -110,8 +110,8 @@ export function strandColors(chord, musicalKey, melody) {
   const melodySlot = MAX_NOTES - 1;
   const harmony = chord ?? (musicalKey && { root: musicalKey.tonic, quality: musicalKey.mode });
   const strands = chordVoicing(harmony).slice(0, melodySlot)
-    .map(({ pc }) => [...rgb(SEESOUND[pc]), 1]);
-  const lead = melody ? rgb(SEESOUND[melody.pc]) : null;
+    .map(({ pc }) => [...rgb(noteColor(pc)), 1]);
+  const lead = melody ? rgb(noteColor(melody.pc)) : null;
   const slots = Array.from({ length: MAX_NOTES }, (_, i) => {
     if (i === melodySlot) return lead ? [...lead, 1] : [0, 0, 0, 0];
     return strands[i] ?? [0, 0, 0, 0];

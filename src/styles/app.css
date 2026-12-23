@@ -54,7 +54,7 @@ html { -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%;
 
 /* Header: the brand, the pages in the middle, the tools on the right. */
 .top { flex: none; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px; height: var(--top); padding: var(--notch) var(--page) 0; }
-.brand { font: 700 18px/1 var(--font-display); letter-spacing: -0.02em; color: var(--ink); text-decoration: none; }
+.brand { justify-self: start; min-height: 44px; display: inline-flex; align-items: center; padding: 0; border: 0; background: none; cursor: pointer; font: 700 18px/1 var(--font-display); letter-spacing: -0.02em; color: var(--ink); text-decoration: none; }
 .tabs { padding: 4px; border-radius: 28px; background: rgba(21, 16, 30, 0.62); }
 .tabs > div { display: flex; gap: 2px; }
 .tabs :is(button, a), .top-link, .lang-button {

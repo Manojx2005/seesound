@@ -167,6 +167,7 @@ span.cover-poster { pointer-events: none; }
   .stage, .stage-tools { bottom: calc(var(--dock-space) - 6px); }
 }
 @media (max-width: 720px) {
+  .start-ways { display: grid; grid-template-columns: repeat(2, max-content); justify-items: start; column-gap: 32px; } /* two by two, none left alone */
   .start-ways .text-button { font-size: 15px; gap: 8px; }
   .page-head { flex-wrap: nowrap; }
   .page-head h1 { font-size: 28px; }

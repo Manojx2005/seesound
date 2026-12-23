@@ -80,14 +80,19 @@ export function LoadProgress({ model }) {
   return <div className="progress" aria-hidden="true"><div className="progress-fill" style={{ transform: `scaleX(${progress})` }} /></div>;
 }
 
-/** The floating dock, in the same place on every page: listen or stop, the player or the input level (children), open a file. */
-export function Controls({ isReady, isActive, player, onMute = null, onMicrophone, onFile, onStop, children }) {
+/** The floating dock, in the same place on every page: listen or stop, the player or the input level (children), this device's music while nothing is heard, open a file. */
+export function Controls({ isReady, isActive, player, onMute = null, onMicrophone, onDevice, onFile, onStop, children }) {
   useLang();
   return (
     <section className="dock" aria-label={t('source.label')}>
       <ListenButton isReady={isReady} isActive={isActive} onMicrophone={onMicrophone} onStop={onStop} />
       {player && <AudioPlayer key={player.src} element={player} onMute={onMute} />}
       {children}
+      {!isActive && !player && (
+        <button type="button" className="icon-button" disabled={!isReady} aria-label={t('controls.device')} title={t('controls.device')} onClick={onDevice}>
+          <Icon name="device" />
+        </button>
+      )}
       <FilePicker className="icon-button" isReady={isReady} aria-label={t('controls.file')} title={t('controls.file')} onFiles={([file]) => onFile(file)}>
         <Icon name="file" />
       </FilePicker>

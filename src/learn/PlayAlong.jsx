@@ -1,6 +1,8 @@
 import { memo, useMemo, useRef, useState } from 'react';
+import { chordColor } from '../harmony/colors.js';
 import { chordStyle } from '../harmony/ink.js';
 import { shortName } from '../harmony/theory.js';
+import { usePalette } from '../hooks/usePalette.js';
 import { Icon } from '../ui/icons.jsx';
 import { Sheet } from '../ui/Sheet.jsx';
 import { BeatDots } from '../visual/LiveStage.jsx';
@@ -77,10 +79,11 @@ function CapoStepper({ capo, onChange }) {
 /** Every chord of a charted song on one page, in order. */
 const SongSheet = memo(function SongSheet({ segments }) {
   useLang();
+  usePalette();
   return (
     <details className="fold song-sheet">
       <summary>{t('learn.songSheet')}<small>{t('learn.songSheetNote')}</small></summary>
-      <ol>{segments.map((segment) => <li key={segment.start} style={chordStyle(segment.color)}>{shortName(segment)}</li>)}</ol>
+      <ol>{segments.map((segment) => <li key={segment.start} style={chordStyle(chordColor(segment))}>{shortName(segment)}</li>)}</ol>
     </details>
   );
 });
@@ -89,7 +92,7 @@ const SongSheet = memo(function SongSheet({ segments }) {
  * Play along with colours instead of a score: the chord now, the one to get ready for, and a lane of what comes.
  * Lyrics and what the colours mean open beside it. Files are charted ahead; live sound is predicted.
  */
-export function PlayAlong({ harmony, isListening, chart, player, libraryMatch, match, lyrics, fileName, songSequence = null, progressionError = false, isSaved = false }) {
+export function PlayAlong({ harmony, isListening, chart, player, libraryMatch, match, lyrics, fileName, songSequence = null, progressionError = false, isSaved = false, onScore = null }) {
   useLang();
   const trackRef = useRef(null);
   const [panel, setPanel] = useState(null); // null | 'lyrics' | 'colours'
@@ -153,6 +156,7 @@ export function PlayAlong({ harmony, isListening, chart, player, libraryMatch, m
         ? <FileLane segments={shownSegments} trackRef={trackRef} currentIndex={moment.index} />
         : <LiveLane changes={shownChanges} next={next} />}
       <div className="learn-controls">
+        {onScore && <button type="button" className="pill is-quiet" onClick={onScore}><Icon name="score" />{t('score.title')}</button>}
         <InstrumentSwitch instrument={instrument} onChange={setInstrument} />
         {player && <PracticeBar key={fileChart ? 'file' : 'live'} player={fileChart ? player : null} segments={fileChart?.segments ?? NO_SEGMENTS} currentIndex={moment?.index ?? -1} />}
         <CapoStepper capo={capo} onChange={setCapo} />
