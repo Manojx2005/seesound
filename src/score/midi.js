@@ -1,8 +1,10 @@
 // Reads a standard MIDI file into the same parts and steps as a MusicXML score.
 import { spellNote } from '../sound/notes/spelling.js';
 import { clefBase } from './musicxml.js';
+import { GUITAR_CLEF } from './tab.js';
 
 const DRUM_CHANNEL = 9;
+const GUITARS = Object.freeze([24, 31]); // the sounds of a standard MIDI set that are guitars
 const TOGETHER_BEATS = 0.07; // a chord played by hand is never perfectly together
 const MIDDLE_C = 60;
 const LETTERS = 'CDEFGAB';
@@ -21,7 +23,7 @@ function readTrack(bytes, view, from, to, found) {
     }
     return value;
   };
-  const track = { name: null, notes: [] };
+  const track = { name: null, notes: [], sounds: new Map() };
   const open = new Map();
   while (at < to) {
     tick += varint();
@@ -43,6 +45,7 @@ function readTrack(bytes, view, from, to, found) {
     const pitch = bytes[at];
     const velocity = bytes[at + 1];
     at += DATA_BYTES[kind];
+    if (kind === 12 && !track.sounds.has(channel)) track.sounds.set(channel, pitch);
     if ((kind !== 8 && kind !== 9) || channel === DRUM_CHANNEL) continue;
     const id = channel * 128 + pitch;
     const sounding = open.get(id);
@@ -75,10 +78,12 @@ function keyOf(found) {
   return { tonic: (major + (isMinor ? 9 : 0)) % 12, mode: isMinor ? 'minor' : 'major', confidence: 1 };
 }
 
-function toPart({ name, notes }, { division, found, key }) {
+function toPart({ name, notes, sounds }, { division, found, key }) {
   const sorted = [...notes].sort((a, b) => a.start - b.start || a.midi - b.midi);
   const pitches = sorted.map(({ midi }) => midi).sort((a, b) => a - b);
-  const isGrand = pitches[0] < MIDDLE_C - 5 && pitches.at(-1) > MIDDLE_C + 5;
+  const sound = sounds.get(notes[0].channel);
+  const isGuitar = (sound >= GUITARS[0] && sound <= GUITARS[1]) || /guitar|gtr|ギター/i.test(name ?? '');
+  const isGrand = !isGuitar && pitches[0] < MIDDLE_C - 5 && pitches.at(-1) > MIDDLE_C + 5;
   const isLow = pitches[pitches.length >> 1] < MIDDLE_C;
   const clefs = isGrand ? ['G', 'F'] : [isLow ? 'F' : 'G'];
   const measures = measuresUntil(sorted.at(-1).start / division, found.meters, division);
@@ -95,7 +100,7 @@ function toPart({ name, notes }, { division, found, key }) {
       if (!last.notes.some((other) => other.midi === midi)) last.notes.push(note);
     } else steps.push({ beat, measure: measures.findLastIndex((measure) => measure.beat <= beat + TOGETHER_BEATS), notes: [note] });
   }
-  return { name, clefs: clefs.map((sign) => ({ sign, base: clefBase(sign) })), measures, steps };
+  return { name, isExact: true, clefs: isGuitar ? [GUITAR_CLEF] : clefs.map((sign) => ({ sign, base: clefBase(sign) })), measures, steps };
 }
 
 export const isMidi = (bytes) => String.fromCharCode(...bytes.subarray(0, 4)) === 'MThd';
@@ -114,7 +119,7 @@ export function readMidi(bytes) {
   }
   // Everything in one track: its channels are the parts.
   const sources = view.getUint16(8) === 0 && tracks.length
-    ? [...new Set(tracks[0].notes.map(({ channel }) => channel))].map((id) => ({ name: null, notes: tracks[0].notes.filter(({ channel }) => channel === id) })) : tracks;
+    ? [...new Set(tracks[0].notes.map(({ channel }) => channel))].map((id) => ({ name: null, sounds: tracks[0].sounds, notes: tracks[0].notes.filter(({ channel }) => channel === id) })) : tracks;
   const context = { division, found, key: keyOf(found) };
   const title = tracks[0]?.notes.length === 0 ? tracks[0].name : null;
   return { title, parts: sources.filter(({ notes }) => notes.length).map((source) => toPart(source, context)) };

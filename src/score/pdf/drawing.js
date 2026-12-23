@@ -3,6 +3,7 @@ import { boundsOf, polygonsOf } from './shapes.js';
 
 const THIN = 6; // a filled bar this many times longer than thick is a line
 const LEVEL = 0.4;
+const FULL = 0.85; // of its box: a bar that fills less is slanted, like many beams
 const WORD_GAP = 0.12; // of the size of the text
 
 const multiply = ([a, b, c, d, e, f], [g, h, i, j, k, l]) => [a * g + c * h, b * g + d * h, a * i + c * j, b * i + d * j, a * k + c * l + e, b * k + d * l + f];
@@ -55,8 +56,9 @@ export function readDrawing({ fnArray, argsArray }, { ops, objects, view }) {
     for (const contour of contoursOf(path)) {
       const polygons = polygonsOf(contour, state.matrix);
       const box = boundsOf(polygons);
-      if (isStraight(contour) && box.width > THIN * box.height) addLine(box.left, (box.top + box.bottom) / 2, box.right, (box.top + box.bottom) / 2, box.height);
-      else if (isStraight(contour) && box.height > THIN * box.width) addLine((box.left + box.right) / 2, box.top, (box.left + box.right) / 2, box.bottom, box.width);
+      const isBar = isStraight(contour) && areaOf(polygons) > FULL * box.width * box.height;
+      if (isBar && box.width > THIN * box.height) addLine(box.left, (box.top + box.bottom) / 2, box.right, (box.top + box.bottom) / 2, box.height);
+      else if (isBar && box.height > THIN * box.width) addLine((box.left + box.right) / 2, box.top, (box.left + box.right) / 2, box.bottom, box.width);
       else { rest.push(...polygons); isCurved ||= !isStraight(contour); }
     }
     if (rest.length) shapes.push({ polygons: rest, bounds: boundsOf(rest), isCurved });
@@ -114,6 +116,14 @@ export function readDrawing({ fnArray, argsArray }, { ops, objects, view }) {
   const byCode = new Map(Object.entries(handlers).filter(([name]) => name in ops).map(([name, handler]) => [ops[name], handler]));
   fnArray.forEach((code, i) => byCode.get(code)?.(...(argsArray[i] ?? [])));
   return { width: right - left, height: top - bottom, lines, shapes, texts };
+}
+
+function areaOf(polygons) {
+  return polygons.reduce((sum, points) => {
+    let twice = 0;
+    for (let i = 0; i < points.length; i += 2) { const j = (i + 2) % points.length; twice += points[i] * points[j + 1] - points[j] * points[i + 1]; }
+    return sum + Math.abs(twice) / 2;
+  }, 0);
 }
 
 function isStraight(contour) {

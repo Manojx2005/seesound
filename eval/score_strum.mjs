@@ -1,6 +1,6 @@
 // How practice hears strummed chords: node eval/score_strum.mjs [clean|phone] [seconds between strums]. A right strum should move
 // one note on, a wrong one none.
-import { chordPitchClasses, guitarShape, soundingNotes } from '../src/learn/shapes.js';
+import { chordPitchClasses, easyShape, guitarShape, soundingNotes } from '../src/learn/shapes.js';
 import { barChords } from '../src/score/barChords.js';
 import { createFollower } from '../src/score/follower.js';
 import { createPlayThrough } from '../src/score/playThrough.js';
@@ -15,7 +15,7 @@ const [part] = sampleScore('').parts;
 const { chords } = barChords(part.steps, part.measures);
 const steps = part.steps.slice(0, COUNT + 6).map((step) => {
   const chord = chords.findLast(({ beat }) => beat <= step.beat).chord;
-  return { ...step, chord: chordPitchClasses(chord), shape: soundingNotes(guitarShape(chord).frets) };
+  return { ...step, chord: chordPitchClasses(chord), easy: soundingNotes(easyShape(chord).frets), shape: soundingNotes(guitarShape(chord).frets) };
 });
 const shape = (root, quality) => soundingNotes(guitarShape({ root, quality }).frets);
 const WRONG = [shape(7, 'major'), shape(9, 'minor'), shape(2, 'major'), shape(4, 'minor'), shape(9, 'major'), shape(4, 'major'), shape(2, 'minor')];
@@ -26,6 +26,7 @@ const HOW = {
   'right, scraping': (step) => step.shape,
   'thin strings only': (step) => step.shape.slice(-4),
   'slow sweep': (step) => step.shape,
+  'easy shapes': (step) => step.easy,
   'the note alone': (step) => step.notes.map(({ midi }) => midi),
 };
 const isPhone = process.argv[2] === 'phone';
@@ -63,6 +64,22 @@ for (const at of [0, 2, 4, 10]) {
   }
 }
 console.log(isPhone ? 'phone' : 'clean', `${gap}s`, `wrong chords let through ${let_}/${total}`, which.slice(0, 6).join(' | '));
+
+// Every easy shape, strummed when it is the chord to play, and when the chord a fifth above it is.
+const missed = { major: [], minor: [] };
+const passed = { major: [], minor: [] };
+for (const quality of ['major', 'minor']) {
+  for (let root = 0; root < 12; root += 1) {
+    const midis = soundingNotes(easyShape({ root, quality }).frets);
+    for (const [list, other] of [[missed, 0], [passed, 7]]) {
+      const chord = chordPitchClasses({ root: (root + other) % 12, quality });
+      const follower = createFollower([0, 1, 2].map(() => ({ notes: [{ midi: 60 + chord[0] }], chord })));
+      const { moves } = hear(follower, [{ at: 0.5, midis }], 0.012);
+      if ((moves[0] > 0) === (other > 0)) list[quality].push(root);
+    }
+  }
+}
+console.log(isPhone ? 'phone' : 'clean', `easy shapes not taken as right: major ${missed.major.join(' ') || 'none'}, minor ${missed.minor.join(' ') || 'none'}; taken for the chord a fifth up: major ${passed.major.join(' ') || 'none'}, minor ${passed.minor.join(' ') || 'none'}`);
 
 // Played through to a mark: every chord right, and with every fourth one wrong.
 for (const share of [0, 4]) {

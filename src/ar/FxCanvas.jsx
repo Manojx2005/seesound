@@ -3,6 +3,7 @@ import { createBlooms } from './blooms.js';
 import { createFxRenderer } from './fxRenderer.js';
 import { isTouchDevice } from './phoneAddress.js';
 import { beatPulse, beatWave, fadeToward } from './screenFx.js';
+import { watchSize } from './watchSize.js';
 
 const FROZEN_TIME = 1.3; // with Reduce Motion the effects hold one still frame
 const SMOOTH_MS = 15; // 60 fps
@@ -43,8 +44,7 @@ export function createDrawGovernor(isPhone, minSide = MIN_SIDE) {
 }
 
 /** What the renderer needs for one frame, from the latest settings. */
-function frameFor(canvas, s, now, { amount, tint, notes, blooms, maxSide }) {
-  const view = [canvas.clientWidth || 1, canvas.clientHeight || 1];
+function frameFor(view, s, now, { amount, tint, notes, blooms, maxSide }) {
   return {
     view,
     dpr: Math.min(globalThis.devicePixelRatio || 1, maxSide / Math.max(...view)),
@@ -75,6 +75,7 @@ export function FxCanvas({ settings }) {
     const canvas = canvasRef.current;
     let renderer = canvas ? createFxRenderer(canvas) : null;
     if (!renderer) return undefined;
+    const watched = watchSize(canvas);
     const isPhone = isTouchDevice();
     const govern = createDrawGovernor(isPhone, settingsRef.current.minSide);
     const tint = new Float32Array(4);
@@ -89,6 +90,7 @@ export function FxCanvas({ settings }) {
     const loop = (now) => {
       frame = requestAnimationFrame(loop);
       if (now - lastDraw < pace.frameMs) return;
+      if (!watched.isSeen()) { lastDraw = now; last = now; return; } // scrolled away: rest
       if (shown && !document.hidden) pace = govern(now - lastDraw);
       lastDraw = now;
       const s = settingsRef.current;
@@ -99,7 +101,7 @@ export function FxCanvas({ settings }) {
       amount = fadeToward(amount, s.isMusicOn ? 1 : 0, now - last);
       last = now;
       const isVisible = amount > 0 && !renderer.isLost
-        && renderer.draw(frameFor(canvas, s, now, {
+        && renderer.draw(frameFor(watched.size(), s, now, {
           amount, tint, notes, maxSide: pace.maxSide,
           blooms: s.isReduced ? null : blooms.see(s.isMusicOn ? s.melody ?? null : null, now, tint[3]),
         }));
@@ -118,6 +120,7 @@ export function FxCanvas({ settings }) {
     frame = requestAnimationFrame(loop);
     return () => {
       cancelAnimationFrame(frame);
+      watched.stop();
       canvas.removeEventListener('webglcontextrestored', onRestored);
       renderer.dispose();
     };

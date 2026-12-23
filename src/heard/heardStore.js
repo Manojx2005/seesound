@@ -29,7 +29,13 @@ export function putHeard(songs, song) {
   return [next, ...songs.filter(({ id }) => id !== song.id)].sort((a, b) => b.addedAt - a.addedAt).slice(0, MAX_HEARD);
 }
 
+const formats = new Map(); // by language: making one is slow, and the list is drawn often
+function whenHeard(lang) {
+  if (!formats.has(lang)) formats.set(lang, new Intl.DateTimeFormat(lang, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }));
+  return formats.get(lang);
+}
+
 /** What a heard song is called: the typed name, else the name that was found, else when it was heard. */
 export function heardTitle({ name, title, addedAt }, lang) {
-  return name?.trim() || title || new Intl.DateTimeFormat(lang, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(addedAt);
+  return name?.trim() || title || whenHeard(lang).format(addedAt);
 }

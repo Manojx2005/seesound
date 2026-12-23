@@ -16,6 +16,9 @@ const BACK_HOPS = 4; // a strike is a change within this many hops
 // grow as well, but only a pick brightens the sound all at once.
 const STRUCK = 0.17; // this share of the tone is new
 const BRIGHTER = 2.6; // and the highs are this many times as strong
+// A hammer brightens the sound far less than a pick; what is new in the tone tells its strikes instead.
+const PIANO = Object.freeze({ struck: 0.25, brighter: 1.4 });
+const GUITAR = Object.freeze({ struck: STRUCK, brighter: BRIGHTER });
 const STILL_THERE = 0.1; // and this much still is at the first listening: a scrape or a knock is gone by then
 const LOUDEST_FALL = 0.9985;
 const QUIET = 0.04; // of the loudest lately: the room, not a strum
@@ -57,12 +60,14 @@ function struckNotes(peaks, earlier) {
   return ownNotes(added.map(({ hz, amplitude }) => ({ pitch: 69 + 12 * Math.log2(hz / 440), level: amplitude / top, amplitude }))).filter(({ pitch }) => pitch < TOP_STRING);
 }
 
-/** push(chunk) returns every strike as it is noticed, { struckAt, time, chords: null }, and the strums as they become known: { struckAt, time, chords: ranked, notes: struck, low to high }. */
-export function createStrumReader(sampleRate) {
+/** push(chunk) returns every strike as it is noticed, { struckAt, time, chords: null }, and the strums as they become known: { struckAt, time, chords: ranked, notes: struck, low to high }. isPiano: keys, not strings. isUkulele: no low strings. */
+export function createStrumReader(sampleRate, { isPiano = false, isUkulele = false } = {}) {
+  const { struck, brighter } = isPiano ? PIANO : GUITAR;
   const factor = Math.max(1, Math.round(sampleRate / MODEL_RATE));
   const rate = sampleRate / factor;
   const hop = Math.round(rate * HOP_SECONDS);
   const ring = createRingBuffer(ACTIVE_SIZE + Math.round(rate * BEFORE_SECONDS));
+  const heard = new Float32Array(hop); // the hop being filled
   const model = createChordModel(CHORD_MODEL);
   const bands = toneBands(rate);
   let sum = 0;
@@ -102,7 +107,7 @@ export function createStrumReader(sampleRate) {
     strike = { ...strike, notes, logs, next: strike.next + 1 };
     if (strike.next < LISTEN_AT.length) return null;
     strike = null;
-    return { struckAt: at, time, chords: ranked(logs), notes };
+    return { struckAt: at, time, chords: ranked(logs), notes, ...(isPiano ? { isPiano } : {}), ...(isUkulele ? { isUkulele } : {}) };
   }
 
   function step() {
@@ -115,8 +120,8 @@ export function createStrumReader(sampleRate) {
     const share = newShare(tone, before);
     const high = readHighs();
     highs = [...highs, high].slice(-BACK_HOPS * 2);
-    const isBright = highs.some((value, i) => i >= BACK_HOPS && value > highs[i - BACK_HOPS] * BRIGHTER) || highs.length < BACK_HOPS * 2;
-    if (time - lastAt > REST_SECONDS && share > STRUCK && isBright && loudness > loudest * QUIET) {
+    const isBright = highs.some((value, i) => i >= BACK_HOPS && value > highs[i - BACK_HOPS] * brighter) || highs.length < BACK_HOPS * 2;
+    if (time - lastAt > REST_SECONDS && share > struck && isBright && loudness > loudest * QUIET) {
       lastAt = time;
       const past = ring.latest(ring.size).subarray(0, ACTIVE_SIZE);
       const earlier = harmonicPeaks(past, rate);
@@ -134,11 +139,13 @@ export function createStrumReader(sampleRate) {
         sum += value;
         taken += 1;
         if (taken < factor) continue;
-        ring.push(Float32Array.of(sum / factor));
+        heard[count % hop] = sum / factor;
         sum = 0;
         taken = 0;
         count += 1;
-        const strum = count % hop === 0 && ring.size >= TONE_SIZE ? step() : null;
+        if (count % hop) continue;
+        ring.push(heard);
+        const strum = ring.size >= TONE_SIZE ? step() : null;
         if (strum) found.push(strum);
       }
       return found;

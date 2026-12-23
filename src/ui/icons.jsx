@@ -1,6 +1,7 @@
 // The app's line icons, drawn on a 24-unit grid in the text colour. Decorative: the control's text names it.
 const SHAPES = {
   chevron: <path d="M9 5l7 7-7 7" />,
+  out: <path d="M8 16L18 6M9 6h9v9" />,
   mic: <><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></>,
   stop: <rect x="5.5" y="5.5" width="13" height="13" rx="2" fill="currentColor" />,
   file: <><path d="M9 18V5l11-2v13" /><circle cx="6.5" cy="18" r="2.5" /><circle cx="17.5" cy="16" r="2.5" /></>,

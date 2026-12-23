@@ -1,4 +1,4 @@
-// How fairly a whole performance is marked, on generated playing: node eval/score_through.mjs [clean|phone] [timbre]
+// How fairly a whole performance is marked, on generated playing: node eval/score_through.mjs [clean|phone] [timbre] [low]. low: played an octave below the page, as a guitar does
 // Each tune is played at a wandering speed, after 6 s of quiet and with a pause of 5 s, once without a mistake and once with about 15 in 100 steps wrong or left out.
 import { CHEAP_PHONE } from '../src/sound/eval/degrade.js';
 import { TIMBRES, playNotes } from '../src/sound/eval/playedNotes.js';
@@ -9,6 +9,7 @@ import { sampleScore } from '../src/score/sampleScore.js';
 const RATE = 48000;
 const SUITE = [43, 50, 59, 57, 59, 50, 59, 50, 43, 52, 60, 59, 60, 52, 60, 52, 43, 54, 60, 59, 60, 54, 60, 54, 43, 55, 59, 57, 59, 55, 59, 55];
 const TUNES = { star: sampleScore('').parts[0].steps.map(({ notes }) => notes.map(({ midi }) => midi)), suite: SUITE.map((midi) => [midi]) };
+const IS_LOW = process.argv.includes('low');
 const PAUSE_AFTER = 15; // a rest of 5 s, or a page turned
 const WRONG_BY = [1, -1, 2, -2, 3];
 
@@ -19,7 +20,7 @@ function perform(notes, plan, timbre, isPhone, random) {
     tempo = Math.min(1.35, Math.max(0.75, tempo + (random() - 0.5) * 0.12));
     if (plan[i] === 'out') return [];
     const by = plan[i] === 'wrong' ? WRONG_BY[Math.floor(random() * WRONG_BY.length)] : 0;
-    const note = { at, length: 0.46 * tempo, midis: midis.map((midi, k) => midi + (k ? 0 : by)) };
+    const note = { at, length: 0.46 * tempo, midis: midis.map((midi, k) => midi + (k ? 0 : by) - (IS_LOW ? 12 : 0)) };
     at += 0.5 * tempo + (i === PAUSE_AFTER ? 5 : 0);
     return [note];
   });

@@ -44,3 +44,15 @@ export function strumGuitar(strums, rate, { sweep = 0.012, tail = 3, seed = 7 } 
   const top = out.reduce((most, value) => Math.max(most, Math.abs(value)), 0);
   return out.map((value) => value * TOP / top);
 }
+
+/** picks: [{ at (s), midi, string }], single notes. Each string rings on until it is plucked again, over the others. Returns samples. */
+export function pickGuitar(picks, rate, { tail = 1.5, seed = 7 } = {}) {
+  const random = seededNoise(seed);
+  const out = new Float32Array(Math.ceil((picks.at(-1).at + tail) * rate));
+  picks.forEach(({ at, midi, string }, i) => {
+    const again = picks.slice(i + 1).find((other) => other.string === string);
+    pluck(out, Math.round(at * rate), Math.round((again?.at ?? Infinity) * rate), midi, 0.25 * (1 + 0.35 * random()), rate, random);
+  });
+  const top = out.reduce((most, value) => Math.max(most, Math.abs(value)), 0);
+  return out.map((value) => value * TOP / top);
+}

@@ -1,34 +1,40 @@
-import { useEffect, useMemo, useSyncExternalStore } from 'react';
-import { noteColor } from '../harmony/palette.js';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { chordColor } from '../harmony/colors.js';
-import { inkOn } from '../harmony/ink.js';
 import { shortName } from '../harmony/theory.js';
 import { usePalette } from '../hooks/usePalette.js';
-import { spellNote } from '../sound/notes/spelling.js';
+import { playsLine } from '../learn/instruments.js';
 import { t, useLang } from '../ui/i18n/index.js';
-import { guitarShape, placeNotes } from '../learn/shapes.js';
-import { CapoStepper } from '../learn/CapoStepper.jsx';
-import { InstrumentSwitch, useInstrument } from '../learn/ChordDiagram.jsx';
 import { scoreOf } from './playThrough.js';
 import { writtenPitch } from './capoSheet.js';
-import { ScoreChord } from './ScoreChord.jsx';
+import { heardNames } from './noteNames.js';
+import { NoteGame } from './NoteGame.jsx';
+import { ScoreMenu } from './ScoreMenu.jsx';
+import { ScoreStage } from './ScoreStage.jsx';
 import { chordAt } from './useScorePractice.js';
+import { SongLane } from './SongLane.jsx';
+import { WhoPlays } from './WhoPlays.jsx';
 import { StaffStrip } from './StaffStrip.jsx';
-import { SOUNDS_AS } from './soundsAs.js';
 import { layoutStaff } from './staffLayout.js';
+import { useExample } from './useExample.js';
 import './score.css';
 
-const accidental = (alter) => (alter < 0 ? '♭' : '♯').repeat(Math.abs(alter));
 const BEAT_SLACK = 0.01;
-const STRINGS = 6;
+const ECHO_MS = 500; // the example dies away before listening goes on
+const VIEW_KEY = 'seesound.score.view';
+const EASY_KEY = 'seesound.score.easy';
 const pitchClass = (midi) => ((midi % 12) + 12) % 12;
 
 /** How far a transposing instrument's written notes are from what sounds, so a heard note is named as its player reads it. */
 export const writtenShift = (note) => writtenPitch(note) - note.midi;
 
-function choiceName({ part, index, staff, isHand }) {
-  const name = part.name ?? t('score.partNumber', { number: index + 1 });
-  return isHand ? `${name} · ${t({ null: 'score.hands', 0: 'score.right', 1: 'score.left' }[staff])}` : name;
+/** A setting that is on or off, remembered between visits. */
+function useKeptFlag(key) {
+  const [isOn, setOn] = useState(() => { try { return localStorage.getItem(key) === '1'; } catch { return false; } });
+  const choose = useCallback((next) => {
+    setOn(next);
+    try { localStorage.setItem(key, next ? '1' : '0'); } catch { /* storage may be blocked */ }
+  }, [key]);
+  return [isOn, choose];
 }
 
 /** The chord names to write above the staff, by step: where a chord begins, as on a song sheet. */
@@ -41,33 +47,14 @@ function chordLabels(steps, chords, key) {
   }));
 }
 
-function NoteTile({ note, isHeard }) {
-  const colour = noteColor(pitchClass(note.shown ?? note.midi));
-  return (
-    <li className="note-tile" data-heard={isHeard} data-wide={note.alter !== 0} style={{ '--c': colour, '--on-c': inkOn(colour) }}>
-      {note.letter}{accidental(note.alter)}<small>{Math.floor(note.diatonic / 7)}</small>
-    </li>
-  );
+/** The right letter, but in an octave that was not wanted: naming it would only repeat what is on the tile. */
+function octaveText(wrong, notes) {
+  const same = notes.find(({ midi }) => pitchClass(midi) === pitchClass(wrong));
+  return same && t(wrong > same.midi ? 'score.tooHigh' : 'score.tooLow');
 }
 
-/** The notes to play now, as the drawing marks them: with the letter and colour of their tiles. */
-const marksOf = (step, capo) => step.notes.map((note) => ({
-  midi: note.midi - capo, label: `${note.letter}${accidental(note.alter)}`, color: noteColor(pitchClass(note.shown ?? note.midi)),
-}));
-
-/** On the tile, where a guitar has its note, in words: "C4" alone does not say it. With a capo, frets are counted from it. */
-function NotePlace({ note, chord, capo }) {
-  const [place] = placeNotes([note.midi - capo], guitarShape(chord)) ?? [];
-  if (!place) return null;
-  return (
-    <p className="note-place" style={{ '--on-c': inkOn(noteColor(pitchClass(note.shown ?? note.midi))) }}>
-      <span>{t('score.string', { string: STRINGS - place.string })}</span>
-      <span>{place.fret ? t('score.fret', { fret: place.fret }) : t('score.openString')}</span>
-    </p>
-  );
-}
-
-function statusOf(view, step, isListening, isThrough, musicalKey) {
+function statusOf({ view, step, isListening, isThrough, musicalKey, isChord, example, isAlong }) {
+  if (example.isPlaying) return { text: t(isAlong ? 'score.example.along' : 'score.example.playing') };
   if (!isListening) return { text: t('score.start') };
   if (isThrough) return { text: t(view.isStarted ? 'score.through.playing' : 'score.through.ready') };
   if (view.heardChord) {
@@ -75,13 +62,21 @@ function statusOf(view, step, isListening, isThrough, musicalKey) {
     return { text: t('score.heardChord', { chord: shortName({ ...view.heardChord, root }, { key: musicalKey }) }), isWrong: true };
   }
   if (view.isUnclear) return { text: t('score.unclear') };
-  if (view.wrong === null) return { text: t('score.play') };
-  const name = spellNote(view.wrong + writtenShift(step.notes[0]));
-  return { text: t('score.heardNote', { letter: name.letter, solfege: name.fixedDo.replace(/-?\d+$/, '') }), isWrong: true };
+  if (view.wrong === null) return { text: t(isChord ? 'score.strum' : 'score.play') };
+  return { text: octaveText(view.wrong, step.notes) ?? t('score.heardNote', heardNames(view.wrong + writtenShift(step.notes[0]))), isWrong: true };
+}
+
+/** What a bar is called: by its number, or in a song without a sheet, by its chords. */
+function barNames(practice) {
+  const { score, choice, steps, chords, musicalKey } = practice;
+  if (!score.isSong) return ({ measure }) => choice.part.measures[measure].label;
+  return ({ measure }) => chords.filter((_, i) => steps[i].measure === measure).map(({ chord }) => shortName(chord, { key: musicalKey })).join(' ');
 }
 
 /** After the last note: how it went, and the bars worth another try. */
-function Result({ view, steps, measures, isThrough, follower, onPractise, onOther }) {
+function Result({ view, practice, onOther }) {
+  const { score, steps, isThrough, follower, practiseFrom } = practice;
+  const nameOf = barNames(practice);
   const total = steps.length;
   const right = total - view.missed.length;
   const bars = [...new Set(view.missed.map((index) => steps[index].measure))].sort((a, b) => a - b);
@@ -91,7 +86,7 @@ function Result({ view, steps, measures, isThrough, follower, onPractise, onOthe
         <>
           <h2 className="score-mark" aria-label={t('score.through.mark', { mark: scoreOf(total, view.missed.length) })}>{scoreOf(total, view.missed.length)}<span>/100</span></h2>
           <p>{t('score.through.result', { right, total })}</p>
-          {view.index < total - 1 && <p>{t('score.through.stopped', { bar: measures[steps[view.index].measure].label })}</p>}
+          {view.index < total - 1 && <p>{score.isSong ? t('score.song.stopped') : t('score.through.stopped', { bar: nameOf(steps[view.index]) })}</p>}
         </>
       ) : (
         <>
@@ -101,107 +96,117 @@ function Result({ view, steps, measures, isThrough, follower, onPractise, onOthe
       )}
       {bars.length > 0 && (
         <div className="score-retry">
-          <h3>{t('score.retry')}</h3>
-          <div>{bars.map((bar) => (
-            <button key={bar} type="button" className="pill is-quiet" aria-label={t('score.bar', { bar: measures[bar].label })}
-              onClick={() => onPractise(steps.findIndex(({ measure }) => measure === bar))}>{measures[bar].label}</button>
+          <h3>{t(score.isSong ? 'score.song.retry' : 'score.retry')}</h3>
+          <div>{bars.map((bar) => steps.findIndex(({ measure }) => measure === bar)).map((index) => (
+            <button key={index} type="button" className="pill is-quiet" aria-label={score.isSong ? undefined : t('score.bar', { bar: nameOf(steps[index]) })}
+              onClick={() => practiseFrom(index)}>{nameOf(steps[index])}</button>
           ))}</div>
         </div>
       )}
       <div className="score-result-next">
         <button type="button" className="pill" onClick={follower.restart}>{t('score.replay')}</button>
-        <button type="button" className="pill is-quiet" onClick={onOther}>{t('score.other')}</button>
+        <button type="button" className="pill is-quiet" onClick={onOther}>{t(score.isSong ? 'score.song.back' : 'score.other')}</button>
       </div>
     </section>
   );
 }
 
-/** Wait at each note, or play to the end and be marked. */
-function ModeSwitch({ isThrough, onChange }) {
+/** One of two: options are [value, label]. */
+function TwoWay({ label, value, options, onChange }) {
   return (
-    <div className="segmented" role="radiogroup" aria-label={t('score.mode')}>
-      {[false, true].map((value) => (
-        <button key={String(value)} type="button" role="radio" aria-checked={isThrough === value} onClick={() => isThrough !== value && onChange(value)}>
-          {t(value ? 'score.mode.through' : 'score.mode.wait')}
-        </button>
+    <div className="segmented" role="radiogroup" aria-label={label}>
+      {options.map(([id, text]) => (
+        <button key={String(id)} type="button" role="radio" aria-checked={value === id} onClick={() => value !== id && onChange(id)}>{text}</button>
       ))}
     </div>
   );
 }
 
-/** Playing from one's own score: the note to play now, the staff, and whether what is heard is right. */
+/** The sound reaches a follower while it is on the screen, and not while the app itself plays: it would hear its own example. */
+function useListening(attach, follower, isDeaf) {
+  const wasDeaf = useRef(false);
+  useEffect(() => {
+    if (isDeaf) { wasDeaf.current = true; return undefined; }
+    const timer = wasDeaf.current ? setTimeout(() => attach(follower), ECHO_MS) : null;
+    wasDeaf.current = false;
+    if (timer === null) attach(follower);
+    return () => { clearTimeout(timer); attach(null); };
+  }, [attach, follower, isDeaf]);
+}
+
+/** Playing from one's own score: the note or chord to play now, the staff, and whether what is heard is right. */
 export function ScorePractice({ practice, isListening, onOther }) {
   useLang();
   usePalette();
-  const { score, choices, choice, choose, sound, chooseSound, steps, follower, attach, close, isThrough, chooseThrough, practiseFrom } = practice;
-  useEffect(() => { attach(follower); return () => attach(null); }, [attach, follower]); // it listens only while it is on the screen
+  const { score, choice, steps, follower, attach, isThrough, chooseThrough, chords, musicalKey } = practice;
+  const { isSong = false } = score;
   const view = useSyncExternalStore(follower.subscribe, follower.get);
+  const [isChordView, setChords] = useKeptFlag(VIEW_KEY);
+  const isLine = playsLine(practice.instrument); // one note after another: of a song without a sheet, the root of each chord
+  const isChords = !isLine && (isSong || isChordView); // chords are all that is known of a song without a sheet
+  const [isEasy, setEasy] = useKeptFlag(EASY_KEY);
+  const [open, setOpen] = useState(null); // 'menu' | 'game'
+  const example = useExample(practice, { isChords, isEasy });
+  const isAlong = isThrough && example.isOwnOff; // the other instruments play, the player plays with them
+  useListening(attach, follower, open === 'game' || (example.isPlaying && !isAlong));
   const layout = useMemo(() => layoutStaff(choice.part, steps, choice.staff), [choice, steps]);
-  const [instrument, setInstrument] = useInstrument();
-  const { chords, musicalKey } = practice;
-  const step = steps[view.index];
-  const { measures } = choice.part;
-  const chord = chordAt(chords, step.beat);
   const labels = useMemo(() => chordLabels(steps, chords, musicalKey), [steps, chords, musicalKey]);
-  const status = statusOf(view, step, isListening, isThrough, musicalKey);
+  const index = Math.min(example.index ?? view.index, steps.length - 1);
+  const step = steps[index];
+  const { measures } = choice.part;
+  const chord = isChords ? chordAt(chords, step.beat) : null; // where there is none, its note is shown
+  const status = statusOf({ view, step, isListening, isThrough, musicalKey, isChord: Boolean(chord), example, isAlong });
 
   const goBack = () => {
+    if (isSong) { follower.jump(Math.max(0, view.index - 1)); return; }
     const isAtStart = view.index === 0 || steps[view.index - 1].measure !== step.measure;
     const bar = isAtStart && view.index > 0 ? steps[view.index - 1].measure : step.measure;
     follower.jump(steps.findIndex(({ measure }) => measure === bar));
   };
 
+  if (open === 'game') {
+    return (
+      <main className="learn-view score-view" id="view-learn" role="tabpanel" aria-labelledby="tab-learn">
+        <h1 className="sr-only">{score.title}</h1>
+        <NoteGame practice={practice} isListening={isListening} onNote={example.playNote} onClose={() => setOpen(null)} />
+      </main>
+    );
+  }
   return (
     <main className="learn-view score-view" id="view-learn" role="tabpanel" aria-labelledby="tab-learn">
       <h1 className="sr-only">{score.title}</h1>
-      {view.isDone ? <Result view={view} steps={steps} measures={measures} isThrough={isThrough} follower={follower} onPractise={practiseFrom} onOther={onOther} /> : (
+      {view.isDone ? <Result view={view} practice={practice} onOther={onOther} /> : (
         <>
-          <section className="score-stage" style={{ '--count': step.notes.length }}>
-            <div className="score-note">
-              <ul className="note-tiles">
-                {step.notes.toSorted((a, b) => a.midi - b.midi).map((note) => <NoteTile key={note.midi} note={note} isHeard={view.heard.includes(note.midi)} />)}
-              </ul>
-              {instrument === 'guitar' && step.notes.length === 1 && <NotePlace note={step.notes[0]} chord={chord} capo={practice.capo} />}
-              <p className="score-status" role="status" data-wrong={Boolean(status.isWrong)}>{status.text}</p>
-            </div>
-            <ScoreChord chord={chord} musicalKey={musicalKey} instrument={instrument} marks={marksOf(step, practice.capo)} isNamed={practice.areNamed} />
+          <section className="score-stage">
+            <ScoreStage step={step} chord={chord} heard={example.isPlaying ? undefined : view.heard} practice={practice} isEasy={isEasy} />
+            <p className="score-status" role="status" data-wrong={Boolean(status.isWrong)}>{status.text}</p>
             <div className="score-progress">
-              <strong aria-hidden="true">{view.index + 1}<span>/{steps.length}</span></strong>
-              <span className="sr-only">{t('score.progress', { now: view.index + 1, total: steps.length })}</span>
-              <p>{t('score.bar', { bar: measures[step.measure].label })}</p>
+              <strong aria-hidden="true">{index + 1}<span>/{steps.length}</span></strong>
+              <span className="sr-only">{t(isSong ? 'score.song.progress' : 'score.progress', { now: index + 1, total: steps.length })}</span>
+              {isSong ? <p className="is-title">{score.title}</p> : <p>{t('score.bar', { bar: measures[step.measure].label })}</p>}
             </div>
           </section>
-          <StaffStrip layout={layout} index={view.index} missed={view.missed} labels={labels} />
+          {isSong ? <SongLane chords={chords} musicalKey={musicalKey} index={index} missed={view.missed} /> : <StaffStrip layout={layout} index={index} missed={view.missed} labels={labels} />}
         </>
       )}
       <div className="learn-controls">
-        <ModeSwitch isThrough={isThrough} onChange={chooseThrough} />
-        {practice.hasCapo && !view.isDone && <CapoStepper capo={practice.capo} onChange={practice.setCapo} />}
-        {choices.length > 1 && (
-          <select className="select" aria-label={t('score.part')} value={choice.id} onChange={(event) => choose(event.target.value)}>
-            {choices.map((item) => <option key={item.id} value={item.id}>{choiceName(item)}</option>)}
-          </select>
-        )}
-        {sound && (
-          <select className="select" aria-label={t('score.sound')} title={t('score.sound')} value={sound} onChange={(event) => chooseSound(event.target.value)}>
-            {SOUNDS_AS.map(({ id }) => <option key={id} value={id}>{t(`score.sound.${id}`)}</option>)}
-          </select>
-        )}
-        {!view.isDone && <InstrumentSwitch instrument={instrument} onChange={setInstrument} />}
         {!view.isDone && (
           <>
-            {isThrough ? <button type="button" className="pill is-quiet" disabled={!view.isStarted} onClick={follower.finish}>{t('score.through.finish')}</button> : (
-              <>
-                <button type="button" className="pill is-quiet" onClick={goBack}>{t('score.back')}</button>
-                <button type="button" className="pill is-quiet" onClick={follower.skip}>{t('score.skip')}</button>
-              </>
-            )}
-            <button type="button" className="pill is-quiet" onClick={follower.restart}>{t('score.again')}</button>
-            <button type="button" className="pill is-quiet" onClick={onOther}>{t('score.other')}</button>
+            {!isSong && !isLine && <TwoWay label={t('score.view')} value={isChords} onChange={setChords} options={[[false, t('score.view.notes')], [true, t('score.view.chords')]]} />}
+            <button type="button" className="pill is-quiet score-listen" aria-pressed={example.isPlaying} onClick={() => (example.isPlaying ? example.stop() : example.play(view.index))}>{t(example.isPlaying ? 'score.example.stop' : 'score.example')}</button>
           </>
         )}
-        <button type="button" className="pill is-quiet" onClick={close}>{t('score.close')}</button>
+        <button type="button" className="pill is-quiet" aria-haspopup="dialog" onClick={() => setOpen('menu')}>{t('score.menu')}</button>
+        {!view.isDone && (isThrough ? <button type="button" className="pill is-quiet" disabled={!view.isStarted} onClick={() => { example.stop(); follower.finish(); }}>{t('score.through.finish')}</button> : (
+          <>
+            <button type="button" className="pill is-quiet" disabled={example.isPlaying} onClick={goBack}>{t(isSong ? 'score.song.before' : 'score.back')}</button>
+            <button type="button" className="pill is-quiet" disabled={example.isPlaying} onClick={follower.skip}>{t('score.skip')}</button>
+          </>
+        ))}
+        <TwoWay label={t('score.mode')} value={isThrough} onChange={chooseThrough} options={[[false, t('score.mode.wait')], [true, t('score.mode.through')]]} />
       </div>
+      {practice.isAsking && <WhoPlays practice={practice} />}
+      {open === 'menu' && <ScoreMenu practice={practice} example={example} isEasy={isEasy} onEasy={setEasy} onGame={() => { example.stop(); setOpen('game'); }} onOther={onOther} onClose={() => setOpen((last) => (last === 'menu' ? null : last))} />}
     </main>
   );
 }

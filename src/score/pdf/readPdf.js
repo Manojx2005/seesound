@@ -3,6 +3,7 @@ import { greyOf, readPictures } from '../photo/readPictures.js';
 import { joinText, readDrawing } from './drawing.js';
 import { joinSystems } from './joinPages.js';
 import { readPage } from './readPage.js';
+import { settleTabs } from './readTab.js';
 import { findSystems } from './staves.js';
 
 const MOST_PAGES = 80;
@@ -24,7 +25,7 @@ export function titleOf({ height, texts }, top = height / 2) {
   return joinText(pieces).slice(0, 80);
 }
 
-const hasNotes = (systems) => systems.some(({ parts }) => parts.some(({ columns }) => columns.length));
+const hasNotes = (systems) => systems.some(({ parts, tabs = [] }) => parts.some(({ columns }) => columns.length) || tabs.some(({ frets }) => frets.length));
 
 async function drawPage(page) {
   const viewport = page.getViewport({ scale: PICTURE_WIDTH / page.getViewport({ scale: 1 }).width });
@@ -62,7 +63,7 @@ export async function readPdf(bytes, { onProgress, signal, pdfjs = null, referen
     const pictures = pages.filter(({ picture }) => picture).map(({ picture }) => picture);
     const drawn = pages.flatMap(({ systems }) => systems ?? []);
     // A picture among pages with drawn notes is a cover or an illustration.
-    if (hasNotes(drawn) || !pictures.length) return { title, parts: joinSystems(drawn) };
+    if (hasNotes(drawn) || !pictures.length) return { title, parts: joinSystems(settleTabs(drawn)) };
     return { title, parts: joinSystems(await readPages(pictures, { onProgress, signal })) };
   } finally {
     await task.destroy();

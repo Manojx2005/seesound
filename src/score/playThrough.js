@@ -8,6 +8,11 @@ const AHEAD = 20;
 const MOST_LEFT_OUT = 8; // steps left out at once
 const COST = Object.freeze({ silence: 0.5, go: 0.6, goOnset: 0.15, leaveOut: 1.2, leaveOutEach: 0.5, stayOnRepeat: 0.4 });
 const ONSET_SECONDS = 0.2; // the pitch of a new note is clear only some frames after its attack
+const OCTAVES = [0, -12, 12]; // a guitar sounds an octave below its page
+const OCTAVE_MARGIN = 0.15; // how much more of the sound another octave has to explain
+const OCTAVE_FRAMES = 6;
+const OCTAVE_STEPS = 4; // it has to be known by here; the room's noise can move the place on a little before the first note
+const CLEAR_SHARE = 0.7; // of a frame, explained by the first note: less is the room or another note
 const START_FRAMES = 4;
 const QUIET = 0.4; // of the playing so far: weaker sound without a steady pitch is the room, which a phone turns up in a pause
 const LOUDEST_FALL = 0.995; // per frame
@@ -39,7 +44,10 @@ export const scoreOf = (total, missed) => Math.floor(100 * (total - missed) / to
  * or when finish() is called; steps that were not reached count as missed.
  */
 export function createPlayThrough(steps) {
-  const wanted = steps.map(({ notes }) => notes.map(({ midi }) => midi));
+  const written = steps.map(({ notes }) => notes.map(({ midi }) => midi));
+  let wanted = written; // in the octave that is played, which the first note tells
+  let early = []; // the frames until that is known
+  let votes = [];
   const isRepeat = wanted.map((notes, i) => i > 0 && notes.every((midi) => wanted[i - 1].includes(midi)));
   const ringing = (i, count) => wanted.slice(Math.max(0, i - count), i).flat();
   const last = steps.length - 1;
@@ -189,8 +197,43 @@ export function createPlayThrough(steps) {
     });
   }
 
+  /** The way through the score begins again. */
+  function forget() {
+    hereFrames = 0;
+    frames = [];
+    costs = null;
+    place = 0;
+    behindFrames = 0;
+    quietFrom = null;
+    strongest = 0;
+  }
+
   function finish() {
     if (!view.isDone) show({ isDone: true, missed: strums.isStrummed() ? strums.missed() : mark() });
+  }
+
+  /**
+   * The octave of the first note, once it has been heard clearly for some frames: the one that explains the most of the sound.
+   * The one on the page needs no proof, as a note's overtones are its octaves' as well. All that was heard is then followed anew.
+   */
+  function findOctave(frame) {
+    if (early === null || place > OCTAVE_STEPS) { early = null; return; }
+    early.push(frame);
+    const shares = OCTAVES.map((by) => {
+      const notes = written[0].map((midi) => midi + by);
+      return notes.every((midi) => isPresent(frame.peaks, midi)) ? soundShare(frame.peaks, notes) : 0;
+    });
+    if (Math.max(...shares) < CLEAR_SHARE) return;
+    votes.push(shares);
+    if (votes.length < OCTAVE_FRAMES) return;
+    const [asWritten, ...others] = OCTAVES.map((_, k) => votes.reduce((sum, vote) => sum + vote[k], 0) / votes.length);
+    const best = others.indexOf(Math.max(...others));
+    const sounds = early;
+    early = null;
+    if (others[best] < asWritten + OCTAVE_MARGIN) return;
+    wanted = written.map((notes) => notes.map((midi) => midi + OCTAVES[best + 1]));
+    forget();
+    sounds.forEach(track);
   }
 
   /** Whether playing has begun: the first note, or any one note, stays for some frames. Noise changes from frame to frame. */
@@ -229,6 +272,11 @@ export function createPlayThrough(steps) {
 
   function follow(sound) {
     const frame = withoutRoom(sound);
+    track(frame);
+    findOctave(frame);
+  }
+
+  function track(frame) {
     const likeliest = advance(frame);
     behindFrames = likeliest < place ? behindFrames + 1 : 0;
     if (likeliest > place || behindFrames >= BACK_FRAMES) { place = likeliest; arrivedAt = frame.time; behindFrames = 0; quietFrom = null; }
@@ -251,16 +299,13 @@ export function createPlayThrough(steps) {
     /** Listening began again: its clock starts from nothing, so it is carried on from here. */
     resume: () => { offset = frames.at(-1)?.time ?? 0; recent = []; },
     restart() {
+      wanted = written;
+      early = [];
+      votes = [];
       offset = 0;
       recent = [];
       loudest = 0;
-      hereFrames = 0;
-      frames = [];
-      costs = null;
-      place = 0;
-      behindFrames = 0;
-      quietFrom = null;
-      strongest = 0;
+      forget();
       strums.restart();
       strummedAt = null;
       show(START);

@@ -19,6 +19,7 @@ import { ChordDiagram, InstrumentSwitch, useInstrument } from './ChordDiagram.js
 import { PracticeBar } from './PracticeBar.jsx';
 import { predictNext } from './predict.js';
 import { LearnLyrics } from './LearnLyrics.jsx';
+import { heardChart } from '../score/songScore.js';
 import { songPosition } from '../song/schedule.js';
 
 /** Now / next for a charted file at a play position. */
@@ -54,6 +55,7 @@ export function beatOfChord(chart, time) {
 }
 
 const NO_SEGMENTS = [];
+const LEAST_HEARD = 4; // chords heard live, before they are worth practising
 const HINT_KEYS = {
   pattern: 'learn.pattern', theory: 'learn.theory', corpus: 'progressions.corpus', song: 'progressions.song',
 };
@@ -80,9 +82,10 @@ const SongSheet = memo(function SongSheet({ segments }) {
 
 /**
  * Play along with colours instead of a score: the chord now, the one to get ready for, and a lane of what comes.
+ * onPractise(chart): practise the chords by themselves; without a chart, those heard so far.
  * Lyrics and what the colours mean open beside it. Files are charted ahead; live sound is predicted.
  */
-export function PlayAlong({ harmony, isListening, chart, player, libraryMatch, match, lyrics, fileName, songSequence = null, progressionError = false, isSaved = false, onScore = null }) {
+export function PlayAlong({ harmony, isListening, chart, player, libraryMatch, match, lyrics, fileName, songSequence = null, progressionError = false, isSaved = false, onScore = null, onPractise = null }) {
   useLang();
   const trackRef = useRef(null);
   const [panel, setPanel] = useState(null); // null | 'lyrics' | 'colours'
@@ -131,6 +134,8 @@ export function PlayAlong({ harmony, isListening, chart, player, libraryMatch, m
   );
 
   const status = modeText({ isTimed: Boolean(timed), isSilent: isSaved, chartStatus: chart.status, isListening });
+  const practisable = timed ?? (harmony.changes.length >= LEAST_HEARD ? harmony.changes : null);
+  const practise = () => onPractise(timed ?? heardChart(harmony.changes, { key: harmony.key, bpm: harmony.bpm }));
   const toggle = (id) => setPanel(panel === id ? null : id);
 
   return (
@@ -147,6 +152,7 @@ export function PlayAlong({ harmony, isListening, chart, player, libraryMatch, m
         : <LiveLane changes={shownChanges} next={next} />}
       <div className="learn-controls">
         {onScore && <button type="button" className="pill is-quiet" onClick={onScore}><Icon name="score" />{t('score.title')}</button>}
+        {onPractise && <button type="button" className="pill is-quiet" disabled={!practisable} onClick={practise}>{t('learn.practise')}</button>}
         <InstrumentSwitch instrument={instrument} onChange={setInstrument} />
         {player && <PracticeBar key={fileChart ? 'file' : 'live'} player={fileChart ? player : null} segments={fileChart?.segments ?? NO_SEGMENTS} currentIndex={moment?.index ?? -1} />}
         <CapoStepper capo={capo} onChange={setCapo} />

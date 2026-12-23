@@ -25,6 +25,9 @@ export function createStrumPath(steps) {
   let rows = []; // rows[n][j]: the least cost after n + 1 events, with steps 0 to j behind
   let costs = [];
   let many = 0;
+  const hasChords = steps.some(({ chord }) => chord);
+  const isAgain = (n, j) => j >= 0 && Boolean(steps[j].mayRepeat) && costs[n][j] === 0; // the chord strummed once more
+  const extraAt = (n, j) => (isAgain(n, j) ? 0 : EXTRA);
   const before = (n, j) => (j < 0 ? (n + 1) * EXTRA : n < 0 ? START[j] : rows[n][j]);
 
   function hear(strum) {
@@ -32,9 +35,9 @@ export function createStrumPath(steps) {
     many += isStrumOfMany(strum) && struckAlone(strum) === null ? 1 : 0;
     const own = steps.map((step) => costOf(strum, step));
     const row = [];
-    own.forEach((cost, j) => row.push(Math.min(before(n - 1, j - 1) + cost, before(n - 1, j) + EXTRA, (j ? row[j - 1] : (n + 1) * EXTRA) + LEFT_OUT)));
-    rows = [...rows, row];
     costs = [...costs, own];
+    own.forEach((cost, j) => row.push(Math.min(before(n - 1, j - 1) + cost, before(n - 1, j) + extraAt(n, j), (j ? row[j - 1] : (n + 1) * EXTRA) + LEFT_OUT)));
+    rows = [...rows, row];
   }
 
   const place = () => (rows.length ? rows.at(-1).indexOf(Math.min(...rows.at(-1))) : 0);
@@ -46,7 +49,7 @@ export function createStrumPath(steps) {
     let j = place();
     while (n >= 0 && j >= 0) {
       const now = rows[n][j];
-      if (now === before(n - 1, j - 1) + costs[n][j]) { if (costs[n][j] < WRONG) right.add(j); n -= 1; j -= 1; } else if (now === before(n - 1, j) + EXTRA) n -= 1;
+      if (now === before(n - 1, j - 1) + costs[n][j]) { if (costs[n][j] < WRONG) right.add(j); n -= 1; j -= 1; } else if (now === before(n - 1, j) + extraAt(n, j)) n -= 1;
       else j -= 1;
     }
     return steps.flatMap((_, i) => (right.has(i) ? [] : [i]));
@@ -54,8 +57,8 @@ export function createStrumPath(steps) {
 
   return {
     hear, place, missed,
-    /** Whether the song is mostly strummed, not played note by note. */
-    isStrummed: () => many >= LEAST_STRUMS && many >= rows.length * MOST,
+    /** Whether the song is mostly strummed, not played note by note. One without a sheet has only chords, or on a bass their roots. */
+    isStrummed: () => Boolean(steps[0]?.mayRepeat && steps[0].chord) || (hasChords && many >= LEAST_STRUMS && many >= rows.length * MOST),
     restart() { rows = []; costs = []; many = 0; },
   };
 }

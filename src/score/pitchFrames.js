@@ -1,5 +1,6 @@
 // What a check of single notes and chords needs from the sound: its spectral peaks about 23 times a second, and attacks.
 import { fftRotations, hannWindow, magnitudeSpectrum } from '../audio/fft.js';
+import { clearLow } from './lowNote.js';
 import { createStrumReader } from './strumReader.js';
 import { createRingBuffer } from '../audio/ringBuffer.js';
 
@@ -41,10 +42,10 @@ function findPeaks(spectrum, binHz) {
 /**
  * push(chunk) returns the frames that became ready: { time, peaks, attackAt }. time is in seconds of sound heard;
  * peaks: { pitch (a MIDI number with its fraction), level (1 = the strongest), amplitude }; attackAt: the last attack's time;
- * strum: on the frame where a strum became known, what strumReader.js says of it; struckAt: when the last one began.
+ * strum: on the frame where a strum became known, what strumReader.js says of it; struckAt: when the last one began. options: for strumReader.js, and isLine: one note at a time is played, so a low one is found by its whole row of overtones.
  */
-export function createPitchFrames(sampleRate) {
-  const strumReader = createStrumReader(sampleRate);
+export function createPitchFrames(sampleRate, options = {}) {
+  const strumReader = createStrumReader(sampleRate, options);
   let strums = [];
   let struckAt = -Infinity;
   const size = powerOfTwo(sampleRate * WINDOW_SECONDS);
@@ -78,7 +79,8 @@ export function createPitchFrames(sampleRate) {
   function readFrame() {
     const samples = ring.latest(size);
     const isSound = Math.sqrt(samples.reduce((sum, x) => sum + x * x, 0) / size) > MIN_RMS;
-    return { time: heard / sampleRate, peaks: isSound ? findPeaks(magnitudeSpectrum(samples, window, rotations), sampleRate / size) : [], attackAt };
+    const peaks = isSound ? findPeaks(magnitudeSpectrum(samples, window, rotations), sampleRate / size) : [];
+    return { time: heard / sampleRate, peaks: options.isLine ? clearLow(peaks) : peaks, attackAt };
   }
 
   /** The frame, with the strum that became known by then. */

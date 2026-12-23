@@ -45,7 +45,7 @@ Twelve styles, drawn from the song's own chords, key and loudness. The same song
 
 | | |
 |---|---|
-| 🎹 **Play along** | See the chord now and the one coming next, with a chart made from your own file. Or open your sheet music (PDF, photo, MuseScore, MusicXML, MIDI) and check that you play it right |
+| 🎹 **Play along** | See the chord now and the one coming next on guitar, bass, ukulele, violin, viola, cello, double bass or piano, with a chart made from your own file. Or open your sheet music (PDF, photo, MuseScore, MusicXML, MIDI) and check that you play it right, a band's sheet for one player too. No sheet? Ten free guitar pieces come with it, or practise the chords of a recording |
 | 🎮 **Voice glider** | A small game: sing high to fly up, low to fly down |
 | 🔍 **Explore** | Style, key, tempo, instruments and mood, in plain words |
 | 🎧 **Your songs** | Recognises songs you added, offline |

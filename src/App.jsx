@@ -31,6 +31,7 @@ import { predictNext } from './learn/predict.js';
 import { useChordChart } from './learn/useChordChart.js';
 import { ScorePractice } from './score/ScorePractice.jsx';
 import { ScoreSheet } from './score/ScoreSheet.jsx';
+import { songScore } from './score/songScore.js';
 import { useScorePractice } from './score/useScorePractice.js';
 import { LiveStage } from './visual/LiveStage.jsx';
 import { PageRibbons } from './visual/PageRibbons.jsx';
@@ -107,10 +108,24 @@ export default function App() {
   }, [player, lens.finishLive, lens.replayLive]);
 
   const isStarting = tab === 'listen' && session.status === 'idle';
-  const listenMic = () => { closeSaved(); lens.stopReference(); startMicrophone(); };
+  const isSongPractised = Boolean(practice.score?.isSong);
+  const listenMic = () => {
+    if (!isSongPractised) closeSaved(); // a saved song is gone back to after its practice
+    lens.stopReference();
+    startMicrophone();
+  };
   const listenDevice = () => { closeSaved(); lens.stopReference(); startDevice(); };
   const openFile = (file) => { closeSaved(); lens.stopReference(); startFile(file); };
   const openScore = (score) => { closeSaved(); practice.open(score); setSheet(null); };
+  const openRecording = (file) => { practice.close(); setSheet(null); openFile(file); };
+  /** The chords of a song, practised without a sheet. The song stays open behind it. */
+  const practiseSong = (chart) => {
+    const file = listener.currentFile?.name.replace(/\.[^.]+$/, '');
+    const score = songScore(chart, saved?.song.title ?? match?.song?.title ?? file ?? t('score.song.heard'));
+    if (!score) return;
+    if (player) stop(); // it would be heard as the player's own
+    practice.open(score);
+  };
   /** The home screen has no controls for sound, so going there ends it. */
   const goHome = () => { closeSaved(); lens.stopReference(); listener.reset(); setTab('listen'); };
   const learnSong = async (song) => {
@@ -126,7 +141,7 @@ export default function App() {
     [tab, isListening, harmony, chordChart, player, songId.songSequence],
   );
 
-  const isSavedShown = tab === 'learn' && Boolean(saved);
+  const isSavedShown = tab === 'learn' && Boolean(saved) && !practice.score;
 
   return (
     <div className="app" data-show-mode>
@@ -159,12 +174,13 @@ export default function App() {
       )}
 
       {tab === 'learn' && practice.score && (
-        <ScorePractice key={practice.id} practice={practice} isListening={isListening} onOther={() => setSheet({ id: 'score' })} />
+        <ScorePractice key={practice.id} practice={practice} isListening={isListening} onOther={isSongPractised ? practice.close : () => setSheet({ id: 'score' })} />
       )}
       {tab === 'learn' && !practice.score && (
         <PlayAlong key={saved?.song.id ?? 'live'} harmony={harmony} isListening={isListening && !saved} chart={saved?.chart ?? chordChart} player={saved?.player ?? player}
           match={saved ? null : match} lyrics={saved ? null : songId.lyrics} fileName={saved ? savedFileName(saved.song) : listener.currentFile?.name}
-          isSaved={Boolean(saved)} libraryMatch={saved ? null : songId.libraryMatch} songSequence={songId.songSequence} progressionError={songId.progressionError} onScore={() => setSheet({ id: 'score' })} />
+          isSaved={Boolean(saved)} libraryMatch={saved ? null : songId.libraryMatch} songSequence={songId.songSequence} progressionError={songId.progressionError}
+          onScore={() => setSheet({ id: 'score' })} onPractise={practiseSong} />
       )}
 
       {tab === 'songs' && (
@@ -191,7 +207,7 @@ export default function App() {
       {sheet?.id === 'details' && <DetailsSheet group={sheet.group} lens={lens} stopLive={stop} changes={harmony.changes} music={isListening ? display?.music ?? null : null} instruments={display?.instruments ?? null}
         fileAnalysis={fileAnalysis} player={player} hasFile={Boolean(listener.currentFile)} onClose={closeSheet} />}
       {sheet?.id === 'phone' && <PhoneSheet onClose={closeSheet} />}
-      {sheet?.id === 'score' && <ScoreSheet onOpen={openScore} onClose={closeSheet} />}
+      {sheet?.id === 'score' && <ScoreSheet onOpen={openScore} onRecording={openRecording} onClose={closeSheet} />}
       {sheet?.id === 'name' && <SongNameSheet songId={songId} isListening={isListening} onClose={closeSheet} />}
     </div>
   );
