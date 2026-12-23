@@ -19,6 +19,7 @@ import { useGenreListener } from './hooks/useGenreListener.js';
 import { useSoundLens } from './hooks/useSoundLens.js';
 import { useFileAnalysis, useFileBeat } from './hooks/useFileAnalysis.js';
 import { useLibrary } from './hooks/useLibrary.js';
+import { usePalette } from './hooks/usePalette.js';
 import { useSavedSong } from './hooks/useSavedSong.js';
 import { useSongId } from './hooks/useSongId.js';
 import { applySong } from './ui/display.js';
@@ -47,6 +48,7 @@ function nextChord({ harmony, chart, player, songSequence }) {
 
 export default function App() {
   useLang();
+  usePalette(); // every page shows note colours
   const [tab, setTab] = useHashTab(TABS);
   const lens = useSoundLens();
   const [melodyStore] = useState(createMelodyStore);

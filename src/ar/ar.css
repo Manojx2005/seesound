@@ -86,6 +86,7 @@
   cursor: pointer;
 }
 .ar-pill.is-solid { background: var(--ar-ink); color: #0a0806; border-color: var(--ar-ink); }
+.ar-pill:disabled { opacity: 0.45; cursor: not-allowed; }
 .ar-pill:focus-visible, .ar-primary:focus-visible { outline: 2px solid var(--ar-ink); outline-offset: 3px; }
 /* ── Now / Next ── */
 .ar-cards {
@@ -238,6 +239,7 @@
   z-index: 4;
 }
 .ar-sheet-close { position: sticky; top: 0; float: right; z-index: 1; }
+.color-chart + .ar-pill { margin-top: 14px; }
 @media (prefers-reduced-motion: reduce) {
   .ar-video, .ar-swatch { transition: none; }
   .stage-beam, .stage-beam[data-held="true"] { transition: none; opacity: 1; }

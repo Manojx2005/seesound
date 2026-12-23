@@ -1,6 +1,6 @@
 // The song so far, as the looks without ribbons draw it: a beat count that flows on evenly, and the colours heard on
 // each beat. A beat keeps the colours it was born with. Pure apart from the arrays it reuses.
-import { SEESOUND } from '../../harmony/colors.js';
+import { noteColor } from '../../harmony/palette.js';
 import { chordVoicing } from '../../visual/stageLight.js';
 import { MELODY } from '../melody.js';
 
@@ -32,11 +32,11 @@ export function createSongGrowth() {
   function write(beat) {
     const column = ((beat % HISTORY) + HISTORY) % HISTORY;
     const put = (row, color, alpha = 255) => history.set([...color, alpha], (row * HISTORY + column) * 4);
-    const root = rgb(SEESOUND[notes[0]]);
-    const sung = lead ? rgb(SEESOUND[lead.pc]) : rgb(SEESOUND[notes[(beat & 1) + 1] ?? notes[0]]);
+    const root = rgb(noteColor(notes[0]));
+    const sung = lead ? rgb(noteColor(lead.pc)) : rgb(noteColor(notes[(beat & 1) + 1] ?? notes[0]));
     put(0, root);
     put(1, sung, Math.round(255 * (lead ? heightOf(lead.midi) : 0.35)));
-    put(2, (beat >> 1) & 1 ? rgb(SEESOUND[notes[1] ?? notes[0]]) : root);
+    put(2, (beat >> 1) & 1 ? rgb(noteColor(notes[1] ?? notes[0])) : root);
     version += 1;
   }
 

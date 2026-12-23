@@ -1,9 +1,10 @@
 // Draws Voice glider (design: "Voice glider"): sky, hills, gates in the note colours, and the voice as a ribbon.
-import { SEESOUND } from '../../harmony/colors.js';
+import { SEESOUND, noteColor } from '../../harmony/palette.js';
 import { GATE_WIDTH, GLIDER_SIZE } from './rules.js';
 
 const SKY = '#bfeaff';
 const INK = '#14203a';
+// Scenery, so it stays green whatever colours the listener gives the notes.
 const HILLS = Object.freeze([
   { color: SEESOUND[5], base: 0.13, height: 0.05, wave: 0.21, speed: 0.25 },
   { color: SEESOUND[6], base: 0.06, height: 0.045, wave: 0.27, speed: 0.5 },
@@ -14,7 +15,7 @@ export const TRAIL_POINTS = 90;
 
 /** Remembers where the voice has been: newest last. midi: the note sung there, or null in silence. */
 export function growTrail(trail, { travelled, y, midi }) {
-  const color = midi === null ? trail.at(-1)?.color ?? SEESOUND[7] : SEESOUND[((Math.round(midi) % 12) + 12) % 12];
+  const color = midi === null ? trail.at(-1)?.color ?? noteColor(7) : noteColor(((Math.round(midi) % 12) + 12) % 12);
   return [...trail, { at: travelled, y, color }].slice(-TRAIL_POINTS);
 }
 
@@ -37,7 +38,7 @@ function drawGates(ctx, { width, height }, gates) {
   gates.filter((gate) => gate.x * height < width + wide).forEach((gate) => {
     const left = gate.x * height - wide / 2;
     const [top, bottom] = [(1 - gate.gap - gate.half) * height, (1 - gate.gap + gate.half) * height];
-    ctx.fillStyle = SEESOUND[gate.note];
+    ctx.fillStyle = noteColor(gate.note);
     ctx.beginPath();
     ctx.roundRect(left, -wide, wide, top + wide, wide / 2);
     ctx.roundRect(left, bottom, wide, height - bottom + wide, wide / 2);

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { chordColor } from '../harmony/colors.js';
 import { shortName } from '../harmony/theory.js';
 import { parseSongFileName } from '../library/landmark.js';
 import { lineIndexAt } from '../song/lyrics.js';
@@ -22,7 +23,7 @@ function Phrase({ lines, index, time, segments }) {
   return (
     <div className={time == null ? 'phrase upcoming' : 'phrase'}>
       {chords.length > 0 && <div className="phrase-chords">
-        {chords.map(s => <span key={s.start} style={{ '--c': s.color }}
+        {chords.map(s => <span key={s.start} style={{ '--c': chordColor(s) }}
           aria-current={time != null && s.start <= time && time < s.end}>{shortName(s)}</span>)}
       </div>}
       <div dir="auto">{time == null ? line.text || '♪' : <Vocal line={line} time={time} />}</div>

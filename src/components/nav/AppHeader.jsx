@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { SEESOUND } from '../../harmony/colors.js';
+import { usePalette } from '../../hooks/usePalette.js';
 import { Icon } from '../../ui/icons.jsx';
 import { LANGS, setLang, t, useLang } from '../../ui/i18n/index.js';
 
@@ -66,12 +66,13 @@ export function SectionLinks({ baseHref }) {
   );
 }
 
-const SLICE = 360 / SEESOUND.length;
-const WHEEL = `conic-gradient(${SEESOUND.map((color, i) => `${color} ${i * SLICE}deg ${(i + 1) * SLICE}deg`).join(', ')})`;
+const SLICE = 360 / 12;
+const wheelOf = (palette) => `conic-gradient(${palette.slice(0, 12).map((color, i) => `${color} ${i * SLICE}deg ${(i + 1) * SLICE}deg`).join(', ')})`;
 
 /** Brand, sections, AR camera, game, note colours (onColours), language and settings (onSettings). children: the section navigation. */
 export function AppHeader({ arHref = null, gameHref = null, brandHref = null, onColours = null, onSettings = null, children }) {
   useLang();
+  const palette = usePalette();
   return (
     <header className={onSettings ? 'top has-settings' : 'top'}>
       {brandHref ? <a className="brand" href={brandHref} aria-label={t('lab.back')}>SeeSound</a> : <div className="brand">SeeSound</div>}
@@ -79,7 +80,7 @@ export function AppHeader({ arHref = null, gameHref = null, brandHref = null, on
       <div className="top-tools">
         {arHref && <a className="top-link" href={arHref}><Icon name="camera" /><span>{t('nav.ar')}</span></a>}
         {gameHref && <a className="top-link" href={gameHref} title={t('nav.game')}><Icon name="game" /><span>{t('nav.game')}</span></a>}
-        {onColours && <button type="button" className="icon-button" aria-label={t('colours.title')} title={t('colours.title')} onClick={onColours}><span className="colour-wheel" style={{ background: WHEEL }} /></button>}
+        {onColours && <button type="button" className="icon-button" aria-label={t('colours.title')} title={t('colours.title')} onClick={onColours}><span className="colour-wheel" style={{ background: wheelOf(palette) }} /></button>}
         <LangButton />
         {onSettings && <button type="button" className="icon-button" aria-label={t('nav.settings')} title={t('nav.settings')} onClick={onSettings}><Icon name="settings" /></button>}
       </div>

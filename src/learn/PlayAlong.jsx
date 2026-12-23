@@ -1,6 +1,8 @@
 import { memo, useMemo, useRef, useState } from 'react';
+import { chordColor } from '../harmony/colors.js';
 import { chordStyle } from '../harmony/ink.js';
 import { shortName } from '../harmony/theory.js';
+import { usePalette } from '../hooks/usePalette.js';
 import { Icon } from '../ui/icons.jsx';
 import { Sheet } from '../ui/Sheet.jsx';
 import { BeatDots } from '../visual/LiveStage.jsx';
@@ -77,10 +79,11 @@ function CapoStepper({ capo, onChange }) {
 /** Every chord of a charted song on one page, in order. */
 const SongSheet = memo(function SongSheet({ segments }) {
   useLang();
+  usePalette();
   return (
     <details className="fold song-sheet">
       <summary>{t('learn.songSheet')}<small>{t('learn.songSheetNote')}</small></summary>
-      <ol>{segments.map((segment) => <li key={segment.start} style={chordStyle(segment.color)}>{shortName(segment)}</li>)}</ol>
+      <ol>{segments.map((segment) => <li key={segment.start} style={chordStyle(chordColor(segment))}>{shortName(segment)}</li>)}</ol>
     </details>
   );
 });

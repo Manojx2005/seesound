@@ -3,6 +3,7 @@ import { DEMO } from '../ar/demoSong.js';
 import { FxCanvas } from '../ar/FxCanvas.jsx';
 import { WHOLE_VIEW } from '../ar/fxRenderer.js';
 import { shaderSettings, strandColors } from '../ar/screenFx.js';
+import { usePalette } from '../hooks/usePalette.js';
 import { useReducedMotion } from '../hooks/useReducedMotion.js';
 import { levelToIntensity } from './stageModel.js';
 
@@ -55,7 +56,8 @@ export function PageRibbons({ harmony, levelStore, melodyStore = null, isListeni
   const shownChord = chord ?? (isListening && harmony.key ? null : calmChord);
   const { tint } = strandColors(shownChord, harmony.key, null);
   const melody = isListening && !isReduced ? melodyStore : null; // with Reduce Motion, nothing changes on every note
-  const strands = useMemo(() => liveStrands(shownChord, harmony.key, melody), [shownChord, harmony.key, melody]);
+  const palette = usePalette();
+  const strands = useMemo(() => liveStrands(shownChord, harmony.key, melody), [shownChord, harmony.key, melody, palette]);
   const settings = {
     get notes() { return strands().notes; },
     get melody() { return strands().melody; },

@@ -1,5 +1,5 @@
 // What every poster style draws with: the box, colours, the ground it is printed on and simple shapes.
-import { SEESOUND } from '../harmony/colors.js';
+import { noteColor } from '../harmony/palette.js';
 
 export const POSTER = Object.freeze({ width: 800, height: 1200 });
 export const { width: W, height: H } = POSTER;
@@ -13,7 +13,7 @@ export const lightOf = (hex) => { const [r, g, b] = rgb(hex); return (r * 0.3 + 
 export const inkOn = (hex) => (lightOf(hex) > 0.46 ? '#0a0418' : '#ffffff');
 /** Lemon and ice blue disappear on light paper: the lighter the colour, the deeper it is printed. */
 export const onPaper = (hex) => mix(hex, '#7a3d00', Math.max(0, lightOf(hex) - 0.62) * 0.55);
-export const keyColor = (song) => SEESOUND[song.tonic];
+export const keyColor = (song) => noteColor(song.tonic);
 
 /** Yellow and orange keys: a dark or pale version of them is brown or murky, and olive chords drown in it. */
 const isGolden = (hex) => { const [r, g, b] = rgb(hex); return r > b * 1.4 && g > 72; };
