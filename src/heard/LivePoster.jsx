@@ -1,4 +1,5 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useDeferredValue, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { usePalette } from '../hooks/usePalette.js';
 import { POSTER, drawArt } from '../poster/drawArt.js';
 import { PosterSheet } from '../poster/PosterSheet.jsx';
 import { posterSong } from '../poster/posterSong.js';
@@ -12,12 +13,13 @@ const DETAIL = 0.3; // small enough to redraw on every chord
 
 function SmallPoster({ song, style, version }) {
   const ref = useRef(null);
+  const palette = useDeferredValue(usePalette());
   useLayoutEffect(() => {
     const ctx = ref.current.getContext('2d');
     if (!ctx) return;
     ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
     drawArt(ctx, style, posterSong(song, version), DETAIL);
-  }, [song, style, version]);
+  }, [song, style, version, palette]);
   return <canvas ref={ref} className="live-poster-art" width={POSTER.width * SCALE} height={POSTER.height * SCALE} aria-hidden="true" />;
 }
 

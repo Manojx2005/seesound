@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { beamsFor, rightBeamFor } from '../visual/stageLight.js';
-import { SEESOUND } from '../harmony/colors.js';
+import { noteColor } from '../harmony/palette.js';
 import { useReducedMotion } from '../hooks/useReducedMotion.js';
 import { useBeamGlide } from './beamGlide.js';
 import { aimBeams } from './spotTargets.js';
@@ -16,7 +16,7 @@ export function StageLight({ chord, musicalKey, melody = null, beat, isFlashOn =
   const rightBeam = rightBeamFor(melody, musicalKey);
   const beams = aimBeams(lamps, targets ?? [], rightBeam);
   const beamRef = useBeamGlide(beams, useReducedMotion());
-  const accentFor = (id) => SEESOUND[(lamps.length ? lamps[id % lamps.length].pc : null) ?? melody?.pc ?? musicalKey?.tonic ?? id % 12];
+  const accentFor = (id) => noteColor((lamps.length ? lamps[id % lamps.length].pc : null) ?? melody?.pc ?? musicalKey?.tonic ?? id % 12);
   return (
     <div className="stage-light" aria-hidden="true">
       <svg className="stage-beams" viewBox="0 0 100 100" preserveAspectRatio="none">

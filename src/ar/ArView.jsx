@@ -6,7 +6,9 @@ import { useBeatFlashSetting } from '../components/Harmony.jsx';
 import { usePersonMask } from './usePersonMask.js';
 import { harmonyColor } from '../harmony/colors.js';
 import { ColorChart } from '../learn/ColorChart.jsx';
+import { ResetColours } from '../learn/ResetColours.jsx';
 import { predictNext } from '../learn/predict.js';
+import { usePalette } from '../hooks/usePalette.js';
 import { t, useLang } from '../ui/i18n/index.js';
 import { HudBottom, HudTop } from './ArHud.jsx';
 import { ArSettings } from './ArSettings.jsx';
@@ -118,6 +120,7 @@ function TrackedStage({ crowdLine, players, videoRef, facing, enabled, ...props 
  */
 export default function ArView() {
   useLang();
+  usePalette();
   const { camera, listener, wakeLock, isActive, isListening, begin, switchSource, end, resumeFromTap } = useArSession();
   const { session, harmony } = listener;
   const [isFlashOn, setFlash] = useBeatFlashSetting();
@@ -237,6 +240,7 @@ export default function ArView() {
         <section className="ar-sheet" aria-label={t('chart.title')}>
           <button type="button" className="ar-pill ar-sheet-close" onClick={() => setChartOpen(false)}>{t('ar.close')}</button>
           <ColorChart musicalKey={musicalKey} current={now} />
+          <ResetColours className="ar-pill" />
         </section>
       )}
       {!isActive && (

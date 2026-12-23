@@ -1,6 +1,8 @@
 import { harmonyColor } from '../harmony/colors.js';
 import { PITCH_NAMES } from '../harmony/chroma.js';
+import { setChordColor } from '../harmony/palette.js';
 import { CIRCLE_OF_FIFTHS, chordId, diatonicChords, shortName } from '../harmony/theory.js';
+import { usePalette } from '../hooks/usePalette.js';
 import { t, useLang } from '../ui/i18n/index.js';
 import { keyLabel } from '../ui/i18n/terms.js';
 
@@ -8,21 +10,24 @@ const QUALITIES = ['major', 'minor'];
 
 function Cell({ root, quality, numeral, isCurrent }) {
   const chord = { root, quality };
+  const color = harmonyColor(root, quality);
   return (
     <td className={`chart-cell${numeral ? ' in-key' : ''}${isCurrent ? ' is-current' : ''}`}>
-      <span className="chart-swatch" style={{ '--c': harmonyColor(root, quality) }} aria-hidden="true" />
+      <span className="chart-swatch" style={{ '--c': color }} aria-hidden="true" />
       <span className="chart-name">{shortName(chord)}</span>
       <span className="chart-numeral">{numeral ?? ''}</span>
+      <input type="color" value={color} aria-label={t('colours.ofChord', { chord: shortName(chord) })} onChange={(event) => setChordColor(root, quality, event.target.value)} />
     </td>
   );
 }
 
 /**
  * Which colour means which chord: all 24 major and minor chords, roots round the circle of fifths.
- * The current key's chords carry their numeral; the chord playing now is ringed.
+ * A press on one opens the colour picker. The current key's chords carry their numeral; the chord playing now is ringed.
  */
 export function ColorChart({ musicalKey = null, current = null, showTitle = true }) {
   useLang();
+  usePalette();
   const inKey = new Map(diatonicChords(musicalKey).map((chord) => [chordId(chord), chord.numeral]));
   const currentId = current ? chordId(current) : null;
   return (

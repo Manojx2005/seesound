@@ -1,23 +1,7 @@
 // Harmony → colour. The hue comes from the root note, the shade from major/minor.
-//
-// SEESOUND is our own set. The hue climbs the wheel one step per semitone (C raspberry … B pink), so the notes of a
-// chord, and the chords that usually share a song (C, F, G, Am), land far apart. Lightness also jumps between
-// neighbours, so the notes stay apart for colour-blind eyes and every shade is readable on the dark panels.
-// tests/harmony.test.js holds these distances.
-export const SEESOUND = Object.freeze([
-  '#ff116b', // C   raspberry
-  '#e05113', // C♯  ember
-  '#ffc084', // D   apricot
-  '#c39f00', // E♭  old gold
-  '#fbf502', // E   lemon
-  '#00f086', // F   spring green
-  '#00a28d', // F♯  deep teal
-  '#51e5ff', // G   ice blue
-  '#2087ff', // A♭  azure
-  '#9da5ff', // A   lavender
-  '#ae6bc2', // B♭  plum
-  '#ff75c3', // B   pink
-]);
+import { SEESOUND, getPalette } from './palette.js';
+
+export { SEESOUND };
 
 // SCRIABIN is his "clavier à lumières" (Prometheus, 1910) as commonly reconstructed:
 // the roots go round the circle of fifths C red → G orange → D yellow → A green → E sky blue…
@@ -68,15 +52,20 @@ export function hslToHex({ h, s, l }) {
 }
 
 /** Colour of a chord or key: root (0 = C) picks the hue, quality/mode the shade. */
-export function harmonyColor(root, quality, palette = SEESOUND) {
+export function harmonyColor(root, quality, palette = getPalette()) {
   const base = palette[root];
   if (quality !== 'minor') return base;
+  const own = palette[SEESOUND.length + root]; // chosen by the listener
+  if (own) return own;
   const { h, s, l } = hexToHsl(base);
   return hslToHex({ h, s: s * MINOR_SHADE.saturation, l: l * MINOR_SHADE.lightness });
 }
 
+/** A chord's colour now. A chord also carries the colour it had when it was found, which may have been changed since. */
+export const chordColor = (chord) => (chord ? harmonyColor(chord.root, chord.quality) : null);
+
 /** A beat's colour: its chord when clear, else the key, else null (nothing to show). */
-export function beatColor({ chord, key }, palette = SEESOUND) {
+export function beatColor({ chord, key }, palette = getPalette()) {
   if (chord?.isClear) return harmonyColor(chord.root, chord.quality, palette);
   if (key) return harmonyColor(key.tonic, key.mode, palette);
   return null;

@@ -1,6 +1,6 @@
 // Draws one of the looks in visionShader.js on a transparent canvas. A look's program is made the first time it is
 // chosen, and away from the main thread where the browser can.
-import { SEESOUND } from '../../harmony/colors.js';
+import { noteColor } from '../../harmony/palette.js';
 import { bufferSize } from '../fxRenderer.js';
 import { VERTEX } from '../fxShader.js';
 import { HISTORY, ROWS } from './songGrowth.js';
@@ -91,8 +91,8 @@ export function createVisionRenderer(canvas, { onError = (error) => console.erro
     gl.uniform1f(where.uFlash, u.isFlashOn ? 1 : 0);
     gl.uniform1f(where.uAmount, u.amount);
     gl.uniform4f(where.uShape, u.shape.petals, u.shape.point, u.shape.seed, u.still ? 1 : 0);
-    gl.uniform3fv(where.uHeart, rgb(SEESOUND[u.still?.heart ?? 0]));
-    gl.uniform3fv(where.uEdge, rgb(SEESOUND[u.still?.edge ?? 0]));
+    gl.uniform3fv(where.uHeart, rgb(noteColor(u.still?.heart ?? 0)));
+    gl.uniform3fv(where.uEdge, rgb(noteColor(u.still?.edge ?? 0)));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     return true;
   }

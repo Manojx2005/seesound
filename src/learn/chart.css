@@ -2,11 +2,14 @@
 .chart-note { margin: 0 0 6px; font-size: 13px; color: var(--mute); }
 .chart-key { margin: 0 0 10px; height: 20px; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .chart-table { width: 100%; border-collapse: separate; border-spacing: 0 4px; font-size: 15px; }
-.chart-table th { font-size: 12px; font-weight: 600; color: var(--mute); text-align: left; padding: 0 8px; }
+.chart-table th { white-space: nowrap; font-size: 12px; font-weight: 600; color: var(--mute); text-align: left; padding: 0 8px; }
 .chart-table tbody th { width: 3em; font-size: 14px; color: var(--ink); }
-.chart-cell { padding: 0; }
+.chart-cell { position: relative; padding: 4px 0; }
+.chart-cell input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; opacity: 0; cursor: pointer; }
+.chart-cell:has(input:focus-visible) { outline: 2px solid var(--ink); border-radius: 6px; }
+@media (hover: hover) { .chart-cell:hover .chart-swatch { filter: brightness(1.15); } }
 .chart-cell > * { vertical-align: middle; }
-.chart-swatch { display: inline-block; width: 30px; height: 22px; margin-right: 8px; border-radius: 5px; background: var(--c); }
+.chart-swatch { display: inline-block; width: 34px; height: 26px; margin-right: 8px; border-radius: 5px; background: var(--c); }
 .chart-name { display: inline-block; width: 3.2em; font-weight: 600; }
 .chart-numeral { display: inline-block; min-width: 2.4em; font-size: 13px; color: var(--mute); }
 .chart-table.has-key .chart-cell:not(.in-key) { opacity: 0.45; }
