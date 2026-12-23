@@ -1,5 +1,7 @@
 # Music or noise: check on real sound
 
+> **Measured on an older version** (`f70bc88`). The rule against fans and air conditioners (`MACHINE` in `src/ar/musicDetector.js`) was added later, so these numbers do not describe the current app. Run it again on the same clips.
+
 2026-12-22. `node eval/music_gate.mjs <folder>` on 30 real clips (15 music, 15 not music), code at `f70bc88`, gate settings unchanged.
 
 **17 of 30 clips judged right**: 6 of 15 music clips and 11 of 15 noise clips. On the earlier synthetic clips it was 24 of 24.

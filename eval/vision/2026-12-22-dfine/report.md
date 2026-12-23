@@ -1,5 +1,7 @@
 # D-FINE S thresholds for the AR camera
 
+> **The AR camera has its own settings now:** `personThreshold` 0.14 and `instrumentThreshold` 0.2, in `src/ar/usePlayerDetector.js`. "Today's AR settings" and "Setting them in the AR view" below describe the version before that.
+
 **Best pair: `personThreshold=0.25`, `instrumentThreshold=0.20`.** It gives the most performers fully right of all 81 pairs tried, and almost the most audience removed.
 
 Scored on the 119 held-out frames (`labels.test.json`: 4 videos, 345 performers, 378 labelled audience members). Only the two score thresholds were changed.
