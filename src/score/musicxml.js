@@ -1,5 +1,6 @@
 // Reads a MusicXML score into parts and steps (see readScore.js for the shape). Rests, grace notes, cue notes and drums are
 // left out; repeats are read once, as they are written.
+import { qualityOf } from './chordNames.js';
 import { gatherSteps } from './steps.js';
 
 const SEMITONES = Object.freeze({ C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 });
@@ -35,10 +36,20 @@ function readPitch(note, shift) {
   return { midi: 12 * (octave + 1) + SEMITONES[letter] + alter + shift, diatonic: octave * 7 + LETTERS.indexOf(letter), letter, alter };
 }
 
+/** A chord name over the staff, or null for "no chord". */
+function readHarmony(node) {
+  const root = child(node, 'root');
+  const letter = root && text(root, 'root-step');
+  if (!(letter in SEMITONES)) return null;
+  const kind = text(node, 'kind') ?? 'major';
+  return { root: (SEMITONES[letter] + Math.round(number(root, 'root-alter')) + 12) % 12, ...qualityOf(/^(dim|half-dim)/.test(kind) ? 'dim' : /^minor/.test(kind) ? 'm' : '') };
+}
+
 function readPart(node, name) {
   const steps = gatherSteps();
   const measures = [];
   const clefs = [];
+  const chords = [];
   let divisions = 1;
   let shift = 0;
   let start = 0;
@@ -56,6 +67,7 @@ function readPart(node, name) {
         for (const clef of children(item, 'clef')) clefs[(Number(clef.getAttribute('number')) || 1) - 1] ??= readClef(clef);
       } else if (item.localName === 'backup') at -= length;
       else if (item.localName === 'forward') at += length;
+      else if (item.localName === 'harmony') { const chord = readHarmony(item); if (chord) chords.push({ beat: at + number(item, 'offset') / divisions, chord }); }
       else if (item.localName === 'note' && !child(item, 'grace')) {
         if (!child(item, 'chord')) { onset = at; at += length; }
         const pitch = child(item, 'cue') ? null : readPitch(item, shift);
@@ -67,7 +79,7 @@ function readPart(node, name) {
     start = end;
   }
 
-  return { name, clefs: Array.from(clefs, (clef) => clef ?? { sign: 'G', base: clefBase('G') }), measures, steps: steps.all() };
+  return { name, clefs: Array.from(clefs, (clef) => clef ?? { sign: 'G', base: clefBase('G') }), measures, steps: steps.all(), chords };
 }
 
 /** xml: the document's text. Throws when it is not a part-wise MusicXML score. */

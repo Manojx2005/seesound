@@ -8,7 +8,8 @@ import { Sheet } from '../ui/Sheet.jsx';
 import { BeatDots } from '../visual/LiveStage.jsx';
 import { findProgression } from '../progressions/corpus.js';
 import { t, useLang } from '../ui/i18n/index.js';
-import { CAPO_FRETS, transposeChord, transposeKey, useCapoSetting } from './capo.js';
+import { transposeChord, transposeKey, useCapoSetting } from './capo.js';
+import { CapoStepper } from './CapoStepper.jsx';
 import { beatsUntil, segmentIndexAt } from './chart.js';
 import { ChordCard } from './ChordCard.jsx';
 import { FileLane, LiveLane, usePlayhead } from './ChordLane.jsx';
@@ -63,17 +64,6 @@ function progressionText(progression, error) {
   const degrees = progression.degrees.join('–');
   const examples = progression.examples.slice(0, 2).map(({ title, artist }) => t('progressions.example', { title, artist })).join(' / ');
   return t(examples ? 'progressions.alsoIn' : 'progressions.count', { degrees, examples, count: progression.songCount });
-}
-
-/** The capo fret, one step at a time. */
-function CapoStepper({ capo, onChange }) {
-  return (
-    <div className="segmented" role="group" aria-label={t('learn.capo')}>
-      <button type="button" aria-label={t('learn.capoDown')} disabled={capo === 0} onClick={() => onChange(capo - 1)}><Icon name="minus" /></button>
-      <output>{t('learn.capoFret', { fret: capo })}</output>
-      <button type="button" aria-label={t('learn.capoUp')} disabled={capo === CAPO_FRETS.at(-1)} onClick={() => onChange(capo + 1)}><Icon name="plus" /></button>
-    </div>
-  );
 }
 
 /** Every chord of a charted song on one page, in order. */

@@ -42,16 +42,23 @@ describe('voicePitch', () => {
 });
 
 describe('hearVoice', () => {
-  const learn = (hz) => Array.from({ length: 10 }).reduce((voice) => hearVoice(voice, hz), NEW_VOICE);
+  const learn = (hz) => Array.from({ length: 16 }).reduce((voice) => hearVoice(voice, hz), NEW_VOICE);
   it('learns the middle of each voice, so everyone can reach the top and the bottom', () => {
     for (const hz of [110, 260]) {
       const voice = learn(hz);
       expect(voice.centre).toBeCloseTo(midiOf(hz));
-      const at = (steps) => [1, 2, 3].reduce((v) => hearVoice(v, hz * 2 ** (steps / 12)), voice).height;
+      const at = (steps) => [1, 2, 3, 4, 5].reduce((v) => hearVoice(v, hz * 2 ** (steps / 12)), voice).height;
       expect(at(0)).toBeCloseTo(0.5);
-      expect(at(6)).toBeCloseTo(1);
+      expect(at(6)).toBeGreaterThan(0.7);
+      expect(at(10)).toBeCloseTo(1);
       expect(at(-9)).toBe(0);
     }
+  });
+  it('holds still through the small shakes of a held note, and follows a real move', () => {
+    const at = (voice, steps) => hearVoice(voice, 220 * 2 ** (steps / 12));
+    const shaky = [0.8, -0.7, 0.9, -0.9, 0.6, -0.8, 0.9].reduce(at, learn(220));
+    expect(shaky.height).toBe(0.5);
+    expect([4, 4, 4, 4, 4].reduce(at, shaky).height).toBeGreaterThan(0.6);
   });
   it('is not thrown by one wrong octave, and says when the voice stops', () => {
     const voice = [220, 220, 440].reduce(hearVoice, learn(220));
@@ -75,21 +82,23 @@ describe('the rules', () => {
     expect(game.isOver).toBe(false);
     expect(game.score).toBeGreaterThan(40);
   });
-  it('ends when the glider meets a gate', () => {
-    const game = play(() => 1);
-    expect(game).toMatchObject({ isOver: true, score: 0 });
+  it('forgives two touches, one gate at a time, and ends at the third', () => {
+    const lives = [];
+    const game = play((now) => { lives.push(now.lives); return 1; });
+    expect([...new Set(lives)]).toEqual([3, 2, 1]);
+    expect(game).toMatchObject({ isOver: true, lives: 0, score: 2 });
     expect(stepGame(game, { seconds: 1, height: 0, aspect: 1 })).toBe(game);
   });
   it('leaves time to breathe, then sinks', () => {
     let game = newGame(0.1);
     const wait = (steps) => { for (let i = 0; i < steps; i += 1) game = stepGame(game, { seconds: 0.02, height: null, aspect: 0.46 }); return game.y; };
-    expect(wait(20)).toBeCloseTo(0.5);
-    expect(wait(60)).toBeLessThan(0.45);
+    expect(wait(50)).toBeCloseTo(0.5);
+    expect(wait(80)).toBeLessThan(0.45);
   });
   it('gets faster and narrower, up to a limit', () => {
     expect(levelAt(10).speed).toBeGreaterThan(levelAt(0).speed);
     expect(levelAt(10).half).toBeLessThan(levelAt(0).half);
-    expect(levelAt(500)).toEqual(levelAt(24));
+    expect(levelAt(500)).toEqual(levelAt(40));
   });
 });
 
@@ -107,7 +116,7 @@ describe('Glider', () => {
   let now;
   let frame;
   const run = (seconds) => act(() => { for (let i = 0; i < seconds * 60; i += 1) { now += 1000 / 60; frame(now); } });
-  const hear = (hz) => act(() => { for (let i = 0; i < 12; i += 1) mic.onChunk(sing(hz, { length: 2048 })); });
+  const hear = (hz) => act(() => { for (let i = 0; i < 18; i += 1) mic.onChunk(sing(hz, { length: 2048 })); });
   const start = async () => { await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Start' })); }); };
   beforeEach(() => {
     now = 0;
@@ -124,7 +133,8 @@ describe('Glider', () => {
   });
   afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
-  it('learns the voice, plays, ends in silence and starts again at once', async () => {
+  it('learns the voice, plays, loses its lives and starts again at once', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.5); // every gate in the middle
     render(<Glider homeHref="/" />);
     await start();
     expect(screen.getByText('Say “aah”')).toBeTruthy();
@@ -132,10 +142,12 @@ describe('Glider', () => {
     run(0.1);
     expect(screen.queryByText('Say “aah”')).toBeNull();
     hear(200 * 2 ** (11 / 12)); // far too high for the first gate
-    run(6);
-    expect(screen.getByText('0')).toBeTruthy();
+    run(4);
+    expect(screen.getByRole('img', { name: '2 lives left' })).toBeTruthy();
+    run(14);
     fireEvent.click(screen.getByRole('button', { name: 'Again' }));
     expect(document.querySelector('.glider').dataset.phase).toBe('play');
+    expect(screen.getByRole('img', { name: '3 lives left' })).toBeTruthy();
   });
 
   it('can be played with the arrow keys, and keeps the best score', async () => {

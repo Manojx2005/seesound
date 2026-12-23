@@ -38,11 +38,14 @@ function autopilot() {
       if (isSky(column, y * 4)) { if (start < 0) start = y; end = y; } else if (start >= 0 && y - start > height * 0.1) break;
     }
     const target = (1 - (start + end) / 2 / height - 0.1) / 0.8;
-    window.sing(200 * 2 ** ((Math.max(0, Math.min(1, target)) - 0.5)));
+    const lift = Math.max(0, Math.min(1, target)) - 0.5;
+    const steps = lift * (lift > 0 ? 18 : 12);
+    window.sing(200 * 2 ** ((steps + Math.sign(steps)) / 12)); // the voice's first semitone moves nothing
   }, 40);
 }
 
 test('a voice flies through the gates; silence ends the game', async ({ page }) => {
+  test.setTimeout(90_000);
   mkdirSync(RENDER_DIR, { recursive: true });
   await page.addInitScript(fakeVoice);
   await page.goto('/glider.html');
@@ -52,10 +55,10 @@ test('a voice flies through the gates; silence ends the game', async ({ page }) 
   await page.getByRole('button', { name: 'Start' }).click();
   await expect(page.locator('[data-phase="play"]')).toBeVisible({ timeout: 8000 });
   await page.evaluate(autopilot);
-  await expect.poll(async () => Number(await page.locator('.glider-score').textContent()), { timeout: 25_000 }).toBeGreaterThanOrEqual(5);
+  await expect.poll(async () => Number(await page.locator('.glider-score').textContent()), { timeout: 35_000 }).toBeGreaterThanOrEqual(5);
   await page.screenshot({ path: join(RENDER_DIR, 'glider-play.png') });
   await page.evaluate(() => { clearInterval(window.pilot); window.sing(0); });
-  await expect(page.getByRole('button', { name: 'Again' })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('button', { name: 'Again' })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText('New best!')).toBeVisible();
   await page.waitForTimeout(300);
   await page.getByRole('link', { name: 'Back to SeeSound' }).click({ trial: true });

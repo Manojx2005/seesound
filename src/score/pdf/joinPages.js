@@ -26,13 +26,17 @@ function placeParts(parts, full) {
 function joinPart(lines) {
   const measures = [{ beat: 0, label: '1' }];
   const steps = [];
+  const chords = [];
   let beat = 0;
   let waiting = []; // notes a line break holds over
-  for (const { columns, bars, held, cut } of lines) {
+  for (const { columns, bars, held, cut, names = [] } of lines) {
     const heldNotes = new Map(held.map(([from, to]) => [to, from]));
     let bar = 0;
     const nextMeasure = () => measures.push({ beat, label: String(measures.length + 1) });
+    let named = 0;
     columns.forEach((column, i) => {
+      // A name stands over the note it begins with, or a little before it.
+      while (named < names.length && names[named].x < (column.x + (columns[i + 1]?.x ?? Infinity)) / 2) { chords.push({ beat, chord: names[named].chord }); named += 1; }
       while (bar < bars.length && bars[bar] < column.x) { if (steps.at(-1)?.measure === measures.length - 1 || bar > 0 || i > 0) nextMeasure(); bar += 1; }
       const notes = [];
       for (const head of column.notes) {
@@ -52,5 +56,5 @@ function joinPart(lines) {
     waiting = cut.start;
   }
   if (measures.length > 1 && steps.at(-1)?.measure < measures.length - 1) measures.length = steps.at(-1).measure + 1;
-  return { name: lines.map(({ label }) => label).find((label) => IS_NAME.test(label)) ?? null, clefs: lines[0]?.clefs ?? [], measures, steps };
+  return { name: lines.map(({ label }) => label).find((label) => IS_NAME.test(label)) ?? null, clefs: lines[0]?.clefs ?? [], measures, steps, chords };
 }

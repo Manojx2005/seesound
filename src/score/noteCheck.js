@@ -36,6 +36,20 @@ const isExplained = (peak, notes) => notes.some((midi) => {
   return harmonic >= 1 && harmonic <= HARMONICS && isAt(peak, midi + above(harmonic));
 });
 
+const OWN_LEVEL = 0.1;
+
+/** The peaks that are notes of their own, low to high: what a lower note's overtones explain is left out. */
+export function ownNotes(peaks) {
+  const own = [];
+  const roots = [];
+  peaks.filter(({ level }) => level >= OWN_LEVEL).toSorted((a, b) => a.pitch - b.pitch).forEach((peak) => {
+    if (isExplained(peak, roots)) return;
+    own.push(peak);
+    roots.push(peak.pitch);
+  });
+  return own;
+}
+
 /** The note behind the peaks that `notes` do not explain, or null. */
 export function strangeNote(peaks, notes) {
   const strange = peaks.filter((peak) => peak.level >= STRANGE_LEVEL && !isExplained(peak, notes));
@@ -48,3 +62,12 @@ export function strangeNote(peaks, notes) {
   }
   return Math.round(lowest);
 }
+
+/** The share of what sounds that `notes` explain, 0 to 1. */
+export function soundShare(peaks, notes) {
+  const sum = (list) => list.reduce((total, { level }) => total + level, 0);
+  return peaks.length ? sum(peaks.filter((peak) => isExplained(peak, notes))) / sum(peaks) : 0;
+}
+
+/** What sounds besides `notes`. */
+export const unexplained = (peaks, notes) => (notes.length ? peaks.filter((peak) => !isExplained(peak, notes)) : peaks);

@@ -3,7 +3,7 @@ import { useWakeLock } from '../../ar/useWakeLock.js';
 import { Icon } from '../../ui/icons.jsx';
 import { t, useLang } from '../../ui/i18n/index.js';
 import { drawScene, growTrail } from './drawScene.js';
-import { newGame, stepGame } from './rules.js';
+import { LIVES, newGame, stepGame } from './rules.js';
 import { useVoice, voiceError } from './useVoice.js';
 
 const BEST = 'seesound.glider.best';
@@ -52,6 +52,7 @@ export function Glider({ homeHref }) {
   const { voice, open, close } = useVoice();
   const [phase, setPhase] = useState('ready');
   const [score, setScore] = useState(0);
+  const [lives, setLives] = useState(LIVES);
   const [best, setBest] = useState(readBest);
   const [error, setError] = useState(null);
   useWakeLock(phase === 'say' || phase === 'play');
@@ -60,6 +61,7 @@ export function Glider({ homeHref }) {
     const { width, height } = viewOf();
     world.current = { game: newGame(startX(width / height)), trail: [] };
     setScore(0);
+    setLives(LIVES);
   }, []);
 
   const begin = async ({ isNew }) => {
@@ -96,6 +98,7 @@ export function Glider({ homeHref }) {
         const game = stepGame({ ...before, x: startX(aspect) }, { seconds, height: height ?? keys.current, aspect });
         world.current = { game, trail: growTrail(world.current.trail, { travelled: game.travelled, y: game.y, midi }) };
         if (game.score !== before.score) setScore(game.score);
+        if (game.lives !== before.lives) setLives(game.lives);
         if (game.isOver) {
           if (game.score > readBest()) saveBest(game.score); // at once: the page may be closed next
           setPhase('over');
@@ -143,6 +146,11 @@ export function Glider({ homeHref }) {
     <main className="glider" data-phase={phase}>
       <canvas ref={canvas} aria-hidden="true" />
       <p className="glider-score" aria-label={t('glider.score', { score })}>{!isCovered && score}</p>
+      {!isCovered && (
+        <p className="glider-lives" role="img" aria-label={t('glider.lives', { lives })}>
+          {Array.from({ length: LIVES }, (_, i) => <span key={i} data-left={i < lives}><Icon name="heart" size={22} /></span>)}
+        </p>
+      )}
       <a className="glider-exit" href={homeHref} aria-label={t('glider.exit')}><Icon name="close" size={22} /></a>
       {phase === 'say' && <p className="glider-say" role="status">{t('glider.say')}</p>}
       {phase === 'play' && score === 0 && <p className="glider-hint">{t('glider.how')}</p>}

@@ -1,5 +1,6 @@
 // Reads the notes of a page from where its symbols stand. Every pitch comes from the staff, the clef, the key and the
 // accidentals before it in its bar. Lengths are only roughly known (hollow or filled): the score check waits for each note.
+import { namesOver } from '../chordNames.js';
 import { joinText } from './drawing.js';
 import { bitmapOf, matchShape } from './shapes.js';
 import { findSystems } from './staves.js';
@@ -223,7 +224,7 @@ const START = Object.freeze({ clef: { sign: 'G', base: 30 }, key: new Map() });
 
 /**
  * drawing: from readDrawing. references: the reference shapes. memories: what each staff ended the last page with (changed in place).
- * Returns the systems: [{ parts: [{ clefs, bars, columns, cut, label }] }].
+ * Returns the systems: [{ parts: [{ clefs, bars, columns, cut, label, names }] }].
  */
 export function readPage(drawing, references, memories) {
   const { staves, uprights, systems } = findSystems(drawing);
@@ -249,7 +250,7 @@ export function readPage(drawing, references, memories) {
       });
       const [staff] = together;
       const label = joinText(drawing.texts.filter(({ x, right, y }) => right < staff.left + staff.space && x >= 0 && y > staff.top - staff.space && y < together.at(-1).bottom + staff.space));
-      return { clefs, bars, columns, held, cut, label };
+      return { clefs, bars, columns, held, cut, label, names: namesOver(drawing, staff) };
     }),
   }));
 }

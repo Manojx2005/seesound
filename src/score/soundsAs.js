@@ -11,13 +11,26 @@ export const SOUNDS_AS = Object.freeze([
   { id: 'f', shift: -7, names: /french horn|horn in f|\bhorn|english horn|cor anglais|ホルン/i },
 ]);
 
+const VIOLIN_LOWEST = 55;
+const GUITAR_LOWEST = 50; // as written, with the lowest string tuned down to D
 const OTHER_KEYS = /\bin (a|c|d|e|g)\b|bass clarinet|バスクラリネット/i;
 
-export function guessSound({ name, clefs }) {
+/** One plain treble staff that goes below a violin's lowest string, but not below a guitar's, is a guitar's. */
+function looksLikeGuitar({ clefs, steps = [] }) {
+  const lowest = steps.reduce((least, { notes }) => Math.min(least, ...notes.map(({ midi }) => midi)), Infinity);
+  return clefs.length === 1 && clefs[0].base === TREBLE && lowest < VIOLIN_LOWEST && lowest >= GUITAR_LOWEST;
+}
+
+export function guessSound(part) {
+  const { name, clefs } = part;
+  if (!name && looksLikeGuitar(part)) return SOUNDS_AS.find(({ id }) => id === 'octave');
   if (!name || OTHER_KEYS.test(name)) return SOUNDS_AS[0];
   const found = SOUNDS_AS.find(({ names }) => names?.test(name)) ?? SOUNDS_AS[0];
   return found.id === 'octave' && clefs[0]?.base !== TREBLE ? SOUNDS_AS[0] : found;
 }
+
+/** Whether a part could be a guitar's or ukulele's, played with a capo: one treble staff, not of a wind instrument or a bass. */
+export const canHaveCapo = ({ clefs }, soundId) => clefs.length === 1 && clefs[0].sign === 'G' && [null, 'written', 'octave'].includes(soundId);
 
 export function shiftSteps(steps, shift) {
   if (!shift) return steps;

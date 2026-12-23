@@ -68,6 +68,42 @@ export function soundingNotes(frets) {
   return frets.flatMap((fret, string) => (fret === MUTED ? [] : [GUITAR_TUNING[string] + fret]));
 }
 
+const LAST_FRET = 19;
+const FAR = 10; // what a place outside the drawing costs, against one inside it
+const STRETCH = 0.2; // for every fret between the lowest and highest finger
+
+/** Whether a fret is among those a drawing of this shape shows. */
+export const isShown = (fret, { baseFret, span }) => fret === 0 || (fret >= baseFret && fret < baseFret + span);
+
+function placeCost(string, fret, shape) {
+  if (!shape) return fret;
+  if (shape.frets[string] === fret) return 0;
+  return isShown(fret, shape) ? 1 + fret / FAR : FAR + fret;
+}
+
+/**
+ * Where notes are played on a guitar, each on a string of its own: [{ midi, string (0 = low E), fret }]. The fingers of
+ * the chord shape come first, then the frets near it, and without a shape the lowest frets. Null when a guitar cannot play them.
+ */
+export function placeNotes(midis, shape = null) {
+  let best = null;
+  const place = (index, places, cost) => {
+    if (index === midis.length) {
+      const fretted = places.map(({ fret }) => fret).filter((fret) => fret > 0);
+      const total = cost + (fretted.length ? STRETCH * (Math.max(...fretted) - Math.min(...fretted)) : 0);
+      if (!best || total < best.total) best = { total, places };
+      return;
+    }
+    GUITAR_TUNING.forEach((open, string) => {
+      const fret = midis[index] - open;
+      if (fret < 0 || fret > LAST_FRET || places.some((other) => other.string === string)) return;
+      place(index + 1, [...places, { midi: midis[index], string, fret }], cost + placeCost(string, fret, shape));
+    });
+  };
+  if (midis.length <= GUITAR_TUNING.length) place(0, [], 0);
+  return best?.places ?? null;
+}
+
 /** Piano keys in root position from the root at or above C4 (MIDI 60): [root, third, fifth] as MIDI notes. */
 export function pianoKeys(chord) {
   if (!chord) return [];

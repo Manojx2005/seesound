@@ -53,16 +53,25 @@ export function voicePitch(samples, sampleRate) {
 
 export const midiOf = (hz) => 69 + 12 * Math.log2(hz / 440);
 
-const RECENT = 3; // the middle one of three readings: one wrong octave never moves the glider
-const CENTRE_READINGS = 10; // about half a second of voice
-const REACH = 6; // semitones from the person's own middle to the top or bottom: an easy speaking range
+const RECENT = 5; // the middle one of five readings: a wrong octave or two never moves the glider
+const CENTRE_READINGS = 16; // about 0.7 s of voice
+// Semitones from the person's own middle to the top and the bottom. Voices go up more easily than down.
+const REACH = Object.freeze({ up: 9, down: 6 });
+const STILL = 1; // semitones: nobody holds a note exactly, so a shake smaller than this moves nothing
 const median = (values) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
 
-export const NEW_VOICE = Object.freeze({ centre: null, first: [], recent: [], height: null, midi: null });
+export const NEW_VOICE = Object.freeze({ centre: null, first: [], recent: [], steady: null, height: null, midi: null });
+
+/** Where a pitch lies between the bottom (0) and the top (1) for a voice with this middle. */
+function heightOf(midi, centre) {
+  const steps = midi - centre;
+  return Math.max(0, Math.min(1, 0.5 + steps / (2 * (steps > 0 ? REACH.up : REACH.down))));
+}
 
 /**
  * Takes one pitch reading (Hz or null) and says where the voice now points.
- * centre: this person's comfortable pitch (MIDI), learned from their first half second; height: 0 (low) to 1 (high),
+ * centre: this person's comfortable pitch (MIDI), learned from their first moments; steady: the pitch without its
+ * small shakes, which follows only when the voice really moves; height: 0 (low) to 1 (high),
  * null while there is no voice.
  */
 export function hearVoice(voice, hz) {
@@ -73,5 +82,6 @@ export function hearVoice(voice, hz) {
     const first = [...voice.first, midi];
     return { ...voice, recent, midi, first, centre: first.length >= CENTRE_READINGS ? median(first) : null };
   }
-  return { ...voice, recent, midi, height: Math.max(0, Math.min(1, 0.5 + (midi - voice.centre) / (REACH * 2))) };
+  const steady = Math.max(midi - STILL, Math.min(midi + STILL, voice.steady ?? voice.centre));
+  return { ...voice, recent, midi, steady, height: heightOf(steady, voice.centre) };
 }

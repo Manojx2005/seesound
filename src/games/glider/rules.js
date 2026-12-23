@@ -4,11 +4,13 @@
 export const GLIDER_SIZE = 0.02; // radius
 export const GATE_WIDTH = 0.075;
 const FIRST_GATE_S = 2.6;
-const FOLLOW = 7; // how quickly the glider goes where the voice points, per second
-const HOLD_S = 0.5; // time to breathe before it starts to sink
-const SINK = 0.14; // heights per second
+const FOLLOW = 5; // how quickly the glider goes where the voice points, per second
+const HOLD_S = 1.2; // time to breathe before it starts to sink
+const SINK = 0.1; // heights per second
 const [LOWEST, HIGHEST] = [0.1, 0.9];
-const HARDEST_AT = 24; // gates until it is as fast and narrow as it gets
+export const LIVES = 3;
+const SAFE_S = 1.6; // after a touch nothing else counts for this long
+const HARDEST_AT = 40; // gates until it is as fast and narrow as it gets
 const MAX_STEP_S = 0.05;
 
 const NOTES = [0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11]; // G's ice blue would vanish in the sky
@@ -19,11 +21,11 @@ const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 /** How the game is after `score` gates: speed (heights/s), half the opening, distance and the largest jump between gates. */
 export function levelAt(score) {
   const t = Math.min(1, score / HARDEST_AT);
-  return { speed: between(0.2, 0.33, t), half: between(0.17, 0.115, t), distance: between(0.56, 0.62, t), jump: between(0.26, 0.42, t) };
+  return { speed: between(0.16, 0.28, t), half: between(0.2, 0.13, t), distance: between(0.6, 0.64, t), jump: between(0.18, 0.38, t) };
 }
 
 export function newGame(x) {
-  return { x, y: 0.5, target: 0.5, silentS: 0, score: 0, travelled: 0, gates: [], made: 0, isOver: false };
+  return { x, y: 0.5, target: 0.5, silentS: 0, score: 0, travelled: 0, gates: [], made: 0, lives: LIVES, safeS: 0, isOver: false };
 }
 
 function nextGate(game, x, random) {
@@ -65,5 +67,8 @@ export function stepGame(game, { seconds, height, aspect, random = Math.random }
     .filter((gate) => gate.x > -GATE_WIDTH);
   const passed = gates.filter((gate) => gate.isPassed && !game.gates.find(({ id }) => id === gate.id).isPassed).length;
   const moved = addGates({ ...game, y, target, silentS, gates, travelled: game.travelled + move, score: game.score + passed }, aspect, random);
-  return { ...moved, isOver: moved.gates.some((gate) => isHit(moved, gate)) };
+  const safeS = Math.max(0, game.safeS - dt);
+  if (safeS > 0 || !moved.gates.some((gate) => isHit(moved, gate))) return { ...moved, safeS };
+  const lives = game.lives - 1;
+  return { ...moved, lives, safeS: SAFE_S, isOver: lives === 0 };
 }

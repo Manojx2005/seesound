@@ -1,5 +1,6 @@
 // Reads MuseScore's own files (.mscx, and .mscz, which is the same in a ZIP) into parts and steps (see readScore.js for the shape).
 import { clefBase } from './musicxml.js';
+import { qualityOf } from './chordNames.js';
 import { gatherSteps } from './steps.js';
 
 const LENGTHS = Object.freeze({ long: 16, breve: 8, whole: 4, half: 2, quarter: 1, eighth: 0.5, '16th': 0.25, '32nd': 0.125, '64th': 0.0625, '128th': 0.03125, '256th': 0.015625 });
@@ -47,9 +48,17 @@ function readParts(score) {
   });
 }
 
+/** A chord name: its root is counted in fifths, with C at 14. */
+function readHarmony(node) {
+  const info = child(node, 'harmonyInfo') ?? node;
+  const fifths = Number.parseInt(text(info, 'root'), 10);
+  return Number.isFinite(fifths) ? { root: ((((fifths - 14) * 7) % 12) + 12) % 12, ...qualityOf(text(info, 'name') ?? '') } : null;
+}
+
 /** Reads one staff's measures. onNote(note, beat, tie, measure). Returns the measures and the first clef. */
 function readStaff(node, staff, shift, onNote) {
   const measures = [];
+  const chords = [];
   let clef = null;
   let start = 0;
   let bar = 4;
@@ -68,6 +77,7 @@ function readStaff(node, staff, shift, onNote) {
         else if (name === 'TimeSig') bar = 4 * Number(text(item, 'sigN') ?? 4) / Number(text(item, 'sigD') ?? 4);
         else if (name === 'Tuplet') tuplets.push(Number(text(item, 'normalNotes')) / Number(text(item, 'actualNotes')));
         else if (name === 'endTuplet') tuplets.pop();
+        else if (name === 'Harmony') { const chord = readHarmony(item); if (chord) chords.push({ beat: at, chord }); }
         else if (name === 'location') at += fraction(text(item, 'fractions'));
         else if (name === 'Chord' || name === 'Rest') {
           if (isGrace(item)) continue;
@@ -85,7 +95,7 @@ function readStaff(node, staff, shift, onNote) {
     }
     start += measure.getAttribute('len') ? fraction(measure.getAttribute('len')) : Math.max(bar, end - start);
   }
-  return { measures, clef };
+  return { measures, clef, chords };
 }
 
 /** xml: the text of a .mscx document (MuseScore 3 or later). */
@@ -101,13 +111,14 @@ export function readMscx(xml) {
     const read = ids.map((id, index) => { // some versions number the staves only where the music is
       next += 1;
       const node = staves.get(id ?? String(next)) ?? staves.get(String(next));
-      return node ? readStaff(node, index, shift, isDrums ? () => {} : steps.add) : { measures: [], clef: null };
+      return node ? readStaff(node, index, shift, isDrums ? () => {} : steps.add) : { measures: [], clef: null, chords: [] };
     });
     return {
       name,
       clefs: read.map(({ clef }, i) => clefs[i] ?? clef ?? { sign: 'G', base: clefBase('G') }),
       measures: read[0]?.measures ?? [],
       steps: steps.all(),
+      chords: read.find(({ chords }) => chords.length)?.chords ?? [],
     };
   });
   return { title: title || null, parts };
