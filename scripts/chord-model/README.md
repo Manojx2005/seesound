@@ -73,6 +73,39 @@ node scripts/chord-model/held-triads.mjs $D/chosen.json
 3. The 27 held-out songs are among those sets. Without them nothing shows that it still reads real pop, and v6 stays.
 4. `held-triads.mjs` finds no chord newly wrong, and all tests pass.
 
+### A second rule: a model for live listening only (fixed 22 December 2026, before the pop test was run)
+
+The candidate of `eval/reports/chord_finetune.md` was better live in all eight comparisons but not on opened files, so
+live listening could use it while opened files keep v6. **That idea came after seeing those results**, so it has to pass
+on songs neither model learned from: the RWC Popular Music recordings (CC BY-NC 4.0) whose charts were not in training or
+tuning (`open-sets.mjs --rwc-pop`). They are never trained on, and the test is run once. It replaces v6 for live
+listening only if, on those songs, live:
+
+1. clean and through the cheap phone, the mean change is not below zero and its 95 % interval does not reach below −1 point;
+2. through the other phone, the mean change is not below −1 point;
+3. all tests pass, and `held-triads.mjs` finds no chord newly wrong live, other than very low pure tones, which both
+   models mostly misread. (This exception too was made after seeing that list.)
+
+Otherwise v6 stays for everything.
+
+**Result: it failed** (22 December 2026): worse on real pop in every comparison, live −0.6 clean and −0.4 through the cheap
+phone. v6 stays. See `eval/reports/chord_finetune.md`.
+
+### The second round, with real pop in training (fixed 22 December 2026, before training it)
+
+The first candidate never heard a real full band. This round adds the RWC-Pop recordings whose charts were in training or
+tuning before; the 62 test songs stay out. One model is chosen on the tuning songs of the three real sets (GuitarSet,
+Winterreise, RWC-Pop), live and file. It then meets the test songs once. **All test sets are then used for a second time**, so
+a narrow pass means less than it would have the first time, and no further model is judged on them.
+
+- It replaces v6 everywhere if rules 1 and 2 above hold with RWC-Pop as the pop set in place of the 27 lost songs, and
+  `held-triads.mjs` finds no chord newly wrong other than very low pure tones.
+- If that fails only for opened files, it is used for live listening alone.
+- Otherwise v6 stays, and the work on it ends here.
+
+**Result: v6 stays** (23 December 2026). The second candidate was better live on all three sets, by 0.3 to 0.7 points, but not on
+opened files, and live it no longer reads a low C minor with overtones.
+
 ### Known weakness of v6 (2026-12-22)
 
 `held-triads.mjs` shows that v6 reads a plain held E minor without room or noise as E major (E2 bass) or B augmented

@@ -1,6 +1,7 @@
 # Fine-tuning the chord model on open data (22 December 2026)
 
-**Result: better live, not better on opened files, so v6 stays in the app.** The candidate is kept outside the repository.
+**Result: v6 stays in the app.** The first candidate was better on solo guitar but slightly worse on real full-band pop. A second one,
+trained with real pop, was slightly better live everywhere, but not on opened files, and it lost one held chord. Both are kept outside the repository.
 
 ## Final test
 
@@ -38,6 +39,51 @@ The rule in `scripts/chord-model/README.md` was fixed before training. The candi
 get worse on Winterreise, held chords are newly wrong, and the 27 held-out pop songs no longer exist with the team, so
 nothing shows that it still reads full-band pop.
 
+## Real pop, tested afterwards
+
+The candidate's gains when listening live suggested using it there alone. A rule for that was written down first, then both
+models met 62 real pop recordings from the RWC Popular Music Database, once. Neither had heard them; the 37 songs whose
+charts had been rendered for training or tuning, and one that could not be matched to its chart, were left out.
+
+| Sound | Mode | v6 | Candidate | Difference |
+|---|---|---:|---:|---|
+| Clean | Live | 68.1% | 67.5% | -0.6 (-1.3 to -0.1) |
+| Clean | File | 79.5% | 78.1% | -1.4 (-2.1 to -0.8) |
+| Cheap phone | Live | 54.5% | 54.2% | -0.4 (-0.9 to 0.1) |
+| Cheap phone | File | 72.3% | 71.2% | -1.2 (-2.0 to -0.4) |
+| Other phone | Live | 59.6% | 58.8% | -0.8 (-1.4 to -0.2) |
+| Other phone | File | 74.3% | 72.2% | -2.2 (-3.1 to -1.2) |
+
+It failed. Rendered bands had shown a gain of about 2 points live, where real bands show a small loss.
+
+## Second round: real pop in training
+
+Four versions were trained with 31 real pop recordings added (6 more for tuning). The one with the smallest worst loss on the
+tuning songs was chosen, not the one with the best average: that one lost 1.3 points on opened pop songs, and the rule allows no
+set to get worse. This change of criterion was made before the test. The test songs were **used for the second time**.
+
+| Music | Recordings | Sound | Mode | v6 | Second candidate | Difference |
+|---|---:|---|---|---:|---:|---|
+| Real guitar (GuitarSet) | 60 | Clean | Live | 64.2% | 64.7% | +0.5 (0.1 to 0.8) |
+| Real guitar (GuitarSet) | 60 | Clean | File | 71.5% | 71.3% | -0.2 (-1.2 to 0.5) |
+| Real guitar (GuitarSet) | 60 | Cheap phone | Live | 62.2% | 62.9% | +0.7 (0.1 to 1.3) |
+| Real guitar (GuitarSet) | 60 | Cheap phone | File | 71.4% | 71.5% | +0.1 (-0.7 to 0.8) |
+| Real voice and piano (Winterreise) | 16 | Clean | Live | 63.1% | 63.4% | +0.3 (0.0 to 0.6) |
+| Real voice and piano (Winterreise) | 16 | Clean | File | 76.2% | 75.7% | -0.5 (-1.8 to 0.6) |
+| Real voice and piano (Winterreise) | 16 | Cheap phone | Live | 51.2% | 51.9% | +0.7 (0.3 to 1.2) |
+| Real voice and piano (Winterreise) | 16 | Cheap phone | File | 66.5% | 66.1% | -0.3 (-1.5 to 0.7) |
+| Real pop (RWC-Pop) | 62 | Clean | Live | 68.1% | 68.6% | +0.5 (0.3 to 0.7) |
+| Real pop (RWC-Pop) | 62 | Clean | File | 79.5% | 79.7% | +0.2 (-0.0 to 0.4) |
+| Real pop (RWC-Pop) | 62 | Cheap phone | Live | 54.5% | 55.2% | +0.7 (0.5 to 0.9) |
+| Real pop (RWC-Pop) | 62 | Cheap phone | File | 72.3% | 72.7% | +0.4 (-0.1 to 0.8) |
+
+- **Live**, all six rows are better, by 0.3 to 0.7 points: a real gain, but a small one.
+- **Opened files** show no clear gain, and guitar and Winterreise break the rule's limits.
+- **Held chords:** two that v6 reads live now show nothing. A very low G in pure tones is allowed by the rule; a low C minor with
+  overtones is not. So it does not replace v6 for live listening either.
+
+By the rule in `scripts/chord-model/README.md` the work on v6 ends here: these test songs cannot judge another model fairly.
+
 ## What was learned: rendered songs alone mislead
 
 On the tuning songs, a model trained only on rendered charts gained 6.2 points on average over rendered songs and held chords, yet
@@ -58,5 +104,5 @@ Six models were trained (two on rendered songs only, four with recordings); the 
 ## Limits
 
 - GuitarSet players share the same pieces, so its test is of new players, not new music.
-- No full-band pop recording is in any set. Rendered songs are a synthesized band.
+- The first candidate had no full-band pop recording in training. Rendered songs are a synthesized band.
 - "Cheap phone" is a simulation, not a phone.

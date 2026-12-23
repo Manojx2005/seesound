@@ -16,15 +16,15 @@ Finished, and covered by unit and browser tests:
 
 Not done or not known:
 
+- Never tried on a real phone: the glider with a real voice, posters through a phone microphone. The new AR looks at full resolution, recording and sharing work well on the user's Android phone (22 December). Safari was never tried.
 - Playing from a score (`src/score/`) is tuned on generated notes only (`eval/score_check.mjs`): try real instruments. The user chose to wait at each note. The notes model is too slow for this (1 to 2 s), so the sound is compared with the notes the score expects.
 - Reading pages: PDFs are read from their drawing (`src/score/pdf/`), photos and scans by homr's weights (`src/score/photo/`). homr's code is AGPL: do not copy it. The 100 MB of weights need a host with CORS before photos work on a published site (`VITE_SCORE_MODELS_URL`); the user has not chosen one. Not tried: real photos, phones, PDFs from MuseScore, Finale or Sibelius.
-- Never tried on a real phone: recording, sharing, the glider with a real voice, posters through a phone microphone.
 - Songs that follow each other without a pause share one poster unless a second one is recognised. After a song from Songs, only another song from Songs is: online identification waits while one plays.
 - The AR rule against fans and air conditioners (`MACHINE` in `src/ar/musicDetector.js`) is set on generated hums, not yet on real recordings: run `eval/music_gate.mjs` on the 30 clips in `data/music_gate_testset/manifest.csv` (the audio is not in git). `eval/reports/music_gate.md` is from before the rule. Solo singing and distant music are still often missed.
 - The AR band camera's person and instrument limits were not tried on a real stage after the settings fix.
 - The AR camera page makes no posters.
 - On an Android phone World fell into blocks of 8 by 8 pixels: it seems to keep moving pixels that have left a shader loop. In the looks' shaders, running on after a `break` or `continue` must change nothing (`e2e/ar-vision-gpu.spec.js`). The fix was confirmed there. On a desktop GPU, per pixel, Bloom costs about 0.6 of the ribbons, Door 1.2 and World 1.5. Each look draws as sharply as the device keeps smooth (`src/ar/vision/sharpness.js`): the user found 512 pixels far too coarse. Slowing the processor in Chrome does not slow the GPU: time the GPU too.
-- Chord model v6 stays: a fine-tuned candidate is better live but not on opened files (`eval/reports/chord_finetune.md`), and the 27 held-out songs are no longer available.
+- Chord model v6 stays after two rounds of fine-tuning (`eval/reports/chord_finetune.md`). The second candidate is 0.3 to 0.7 points better live, also on real pop, but not on opened files, and it lost a held chord. The test songs have been used twice: judging another model needs new ones. The 27 held-out songs are no longer available.
 - Bass guitar in a full band is mostly missed.
 - Titles found online and Japanese-style detection are not measured on real Japanese songs.
 
