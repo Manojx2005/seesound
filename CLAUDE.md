@@ -3,18 +3,21 @@
 SeeSound shows music as colour. `README.md` is the front page and `docs/guide.md` says what each part does; this file holds what the code does not say.
 Keep it current when a decision changes. The repository is public: no private details, keys or local paths here.
 
-## Where things stand (22 December 2026)
+## Where things stand (23 December 2026)
 
 Finished, and covered by unit and browser tests:
 
 - The app rebuilt from the design boards: Listen, Explore, Play and Songs, with one main job per screen.
 - AR looks that grow from the song alone (`src/ar/vision/`): Bloom (default), Door and World, with a finished flower per song and a garden (`src/garden/`). They must not use detection: the user found that ribbons missed objects and the main subject. Ribbons stay as the fourth choice; their style is in the settings.
 - AR camera ribbons: ribbons behind people, a form of light for each melody note (`src/ar/blooms.js`), recording to one video. The band detector runs on the GPU in its own worker (`src/ar/detector.worker.js`); do not move it back to the vision lab's runtime, which cannot run D-FINE there.
+- Device music as a source, and playing from one's own score in Play (PDF, photos, MuseScore, MusicXML, MIDI).
 - Trained models for chords, key and instruments (`src/sound/harmony/chordModel.json`, `src/harmony/chordKeyWeights.json`, `src/sound/instrumentModel.json`).
 - Song posters in twelve styles, each with several compositions picked by the song and changed with Shuffle (`src/poster/styles/`), the voice glider game, posters of whatever is heard (`src/heard/`), and note colours in the header.
 
 Not done or not known:
 
+- Playing from a score (`src/score/`) is tuned on generated notes only (`eval/score_check.mjs`): try real instruments. The user chose to wait at each note. The notes model is too slow for this (1 to 2 s), so the sound is compared with the notes the score expects.
+- Reading pages: PDFs are read from their drawing (`src/score/pdf/`), photos and scans by homr's weights (`src/score/photo/`). homr's code is AGPL: do not copy it. The 100 MB of weights need a host with CORS before photos work on a published site (`VITE_SCORE_MODELS_URL`); the user has not chosen one. Not tried: real photos, phones, PDFs from MuseScore, Finale or Sibelius.
 - Never tried on a real phone: recording, sharing, the glider with a real voice, posters through a phone microphone.
 - Songs that follow each other without a pause share one poster unless a second one is recognised. After a song from Songs, only another song from Songs is: online identification waits while one plays.
 - The AR rule against fans and air conditioners (`MACHINE` in `src/ar/musicDetector.js`) is set on generated hums, not yet on real recordings: run `eval/music_gate.mjs` on some. Solo singing and distant music are still often missed.

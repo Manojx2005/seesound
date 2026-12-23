@@ -5,6 +5,7 @@ import { Controls, DockStatus, LoadProgress } from './components/Controls.jsx';
 import { BeatPulse, useBeatFlashSetting } from './components/Harmony.jsx';
 import { HeardSheet } from './components/HeardSheet.jsx';
 import { LibraryPanel, coverOf } from './components/LibraryPanel.jsx';
+import { PhoneSheet } from './components/PhoneSheet.jsx';
 import { SettingsSheet } from './components/SettingsSheet.jsx';
 import { LyricLine, NowPlaying, SongNameSheet } from './components/SongCard.jsx';
 import { Stage } from './components/Stage.jsx';
@@ -28,6 +29,9 @@ import { PlayAlong, fileMoment } from './learn/PlayAlong.jsx';
 import { SavedSongBar } from './learn/SavedSongBar.jsx';
 import { predictNext } from './learn/predict.js';
 import { useChordChart } from './learn/useChordChart.js';
+import { ScorePractice } from './score/ScorePractice.jsx';
+import { ScoreSheet } from './score/ScoreSheet.jsx';
+import { useScorePractice } from './score/useScorePractice.js';
 import { LiveStage } from './visual/LiveStage.jsx';
 import { PageRibbons } from './visual/PageRibbons.jsx';
 import { createMelodyStore } from './visual/melodyStore.js';
@@ -52,14 +56,17 @@ export default function App() {
   const [tab, setTab] = useHashTab(TABS);
   const lens = useSoundLens();
   const [melodyStore] = useState(createMelodyStore);
+  const practice = useScorePractice();
   const { onChunk: showToLens } = lens;
+  const { push: checkScore } = practice;
   const onChunk = useCallback((chunk, meta) => {
     melodyStore.push(chunk, meta); // first: the lens takes the samples with it to its worker
+    checkScore(chunk, meta);
     showToLens(chunk, meta);
-  }, [melodyStore, showToLens]);
+  }, [melodyStore, checkScore, showToLens]);
   const listener = useGenreListener(onChunk);
   const {
-    model, deepStatus, styleStatus, session, harmony, levelStore, player, inputs, inputId, chooseInput, startMicrophone, startFile, stop,
+    model, deepStatus, styleStatus, session, harmony, levelStore, player, inputs, inputId, chooseInput, startMicrophone, startDevice, startFile, stop,
   } = listener;
   const isActive = ['starting', 'listening', 'silent'].includes(session.status);
   const isListening = LIVE.has(session.status);
@@ -87,7 +94,7 @@ export default function App() {
 
   useEffect(() => { setSongKnown(Boolean(match)); }, [match, setSongKnown]);
   useEffect(() => {
-    if (session.status === 'stopped') lens.finishLive();
+    if (session.status === 'stopped' || session.status === 'idle') lens.finishLive();
   }, [session.status, lens.finishLive]);
   useEffect(() => {
     if (!player) return undefined;
@@ -101,8 +108,13 @@ export default function App() {
 
   const isStarting = tab === 'listen' && session.status === 'idle';
   const listenMic = () => { closeSaved(); lens.stopReference(); startMicrophone(); };
+  const listenDevice = () => { closeSaved(); lens.stopReference(); startDevice(); };
   const openFile = (file) => { closeSaved(); lens.stopReference(); startFile(file); };
+  const openScore = (score) => { closeSaved(); practice.open(score); setSheet(null); };
+  /** The home screen has no controls for sound, so going there ends it. */
+  const goHome = () => { closeSaved(); lens.stopReference(); listener.reset(); setTab('listen'); };
   const learnSong = async (song) => {
+    practice.close();
     if (isListening && match?.libraryId === song.id) { setTab('learn'); return; } // already playing: follow it live
     if (!(await openSaved(song))) return;
     if (isActive) stop();
@@ -121,13 +133,13 @@ export default function App() {
       <PageRibbons harmony={harmony} levelStore={levelStore} melodyStore={melodyStore} isListening={isListening} view={isStarting ? 'start' : tab} />
       {isListening && isFlashOn && <BeatPulse beat={fileBeats?.length ? fileBeat : harmony.beats.at(-1) ?? null} />}
 
-      <AppHeader arHref={AR_HREF} gameHref={GAME_HREF} onColours={() => setSheet({ id: 'colours' })} onSettings={() => setSheet({ id: 'settings' })}>
+      <AppHeader arHref={AR_HREF} gameHref={GAME_HREF} onHome={goHome} onColours={() => setSheet({ id: 'colours' })} onSettings={() => setSheet({ id: 'settings' })}>
         <TabBar tabs={TABS.map((id) => ({ id, label: t('nav.' + id) }))} current={tab} onChange={setTab} />
       </AppHeader>
 
       {isStarting && (
         <main id="view-listen" role="tabpanel" aria-labelledby="tab-listen">
-          <StartScreen model={model} session={session} isReady arHref={AR_HREF} gameHref={GAME_HREF} onMicrophone={listenMic} onFile={openFile} />
+          <StartScreen model={model} session={session} isReady arHref={AR_HREF} gameHref={GAME_HREF} onMicrophone={listenMic} onDevice={listenDevice} onFile={openFile} onPhone={() => setSheet({ id: 'phone' })} />
         </main>
       )}
 
@@ -146,10 +158,13 @@ export default function App() {
         </main>
       )}
 
-      {tab === 'learn' && (
+      {tab === 'learn' && practice.score && (
+        <ScorePractice key={practice.id} practice={practice} isListening={isListening} onOther={() => setSheet({ id: 'score' })} />
+      )}
+      {tab === 'learn' && !practice.score && (
         <PlayAlong key={saved?.song.id ?? 'live'} harmony={harmony} isListening={isListening && !saved} chart={saved?.chart ?? chordChart} player={saved?.player ?? player}
           match={saved ? null : match} lyrics={saved ? null : songId.lyrics} fileName={saved ? savedFileName(saved.song) : listener.currentFile?.name}
-          isSaved={Boolean(saved)} libraryMatch={saved ? null : songId.libraryMatch} songSequence={songId.songSequence} progressionError={songId.progressionError} />
+          isSaved={Boolean(saved)} libraryMatch={saved ? null : songId.libraryMatch} songSequence={songId.songSequence} progressionError={songId.progressionError} onScore={() => setSheet({ id: 'score' })} />
       )}
 
       {tab === 'songs' && (
@@ -162,7 +177,7 @@ export default function App() {
 
       {isSavedShown && <SavedSongBar song={saved.song} player={saved.player} onClose={closeSaved} />}
       {!isStarting && !isSavedShown && (
-        <Controls isReady isActive={isActive} player={player} onMute={listener.setMuted} onMicrophone={listenMic} onFile={openFile} onStop={stop}>
+        <Controls isReady isActive={isActive} player={player} onMute={listener.setMuted} onMicrophone={listenMic} onDevice={listenDevice} onFile={openFile} onStop={stop}>
           <DockStatus model={model} session={session} levelStore={levelStore} gainDb={display?.gainDb ?? 0}
             isBoosted={display?.isBoosted ?? false} music={display?.music} isPlaying={Boolean(player)} />
           <LoadProgress model={model} />
@@ -175,6 +190,8 @@ export default function App() {
       {sheet?.id === 'heard' && <HeardSheet display={display} deepStatus={deepStatus} styleStatus={styleStatus} onClose={closeSheet} />}
       {sheet?.id === 'details' && <DetailsSheet group={sheet.group} lens={lens} stopLive={stop} changes={harmony.changes} music={isListening ? display?.music ?? null : null} instruments={display?.instruments ?? null}
         fileAnalysis={fileAnalysis} player={player} hasFile={Boolean(listener.currentFile)} onClose={closeSheet} />}
+      {sheet?.id === 'phone' && <PhoneSheet onClose={closeSheet} />}
+      {sheet?.id === 'score' && <ScoreSheet onOpen={openScore} onClose={closeSheet} />}
       {sheet?.id === 'name' && <SongNameSheet songId={songId} isListening={isListening} onClose={closeSheet} />}
     </div>
   );

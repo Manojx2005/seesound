@@ -114,7 +114,10 @@ export async function createAudioEngine({ onChunk, context }) {
    */
   async function useStream(stream) {
     stop();
+    const mine = turn;
     await ctx.resume();
+    if (mine !== turn) stream.getTracks().forEach((track) => track.stop());
+    assertCurrent(mine);
     const source = ctx.createMediaStreamSource(stream);
     source.connect(capture);
     source.connect(heard);

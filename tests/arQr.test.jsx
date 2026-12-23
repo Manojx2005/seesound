@@ -3,7 +3,9 @@ import { EventEmitter } from 'node:events';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { isOnThisComputer, isTouchDevice, phoneAccess, phoneArAddress, qrPath } from '../src/ar/phoneAddress.js';
-import { MAX_POLLS, POLL_MS, PhoneQr } from '../src/ar/PhoneQr.jsx';
+import { PhoneQr } from '../src/ar/PhoneQr.jsx';
+import { MAX_POLLS, POLL_MS } from '../src/ar/usePhoneAccess.js';
+import { PhoneSheet } from '../src/components/PhoneSheet.jsx';
 import { createPhoneMode, createPhoneModeMiddleware, isLocalRequest } from '../server/phoneModePlugin.js';
 import { PHONE_URL_FILE, clearPhoneUrl, isPhoneUrl, phoneRecord, readPhoneUrl, writePhoneUrl } from '../scripts/lib/phoneUrlFile.js';
 
@@ -240,5 +242,34 @@ describe('PhoneQr on the AR start screen', () => {
     render(<PhoneQr fetcher={vi.fn().mockResolvedValue({ ok: false })} location={LOCAL} />);
     await flush();
     expect(screen.getByText(/npm run dev/)).toBeTruthy();
+  });
+});
+
+describe('PhoneSheet on the home screen', () => {
+  it('links to the app, not the AR camera, and says the link is public', async () => {
+    const fetcher = vi.fn().mockResolvedValue(answer({ state: 'ready', phone: TUNNEL, reason: null }));
+    render(<PhoneSheet onClose={vi.fn()} fetcher={fetcher} location={LOCAL} />);
+    expect(screen.getByRole('status').textContent).toContain('Opening phone access');
+    await flush();
+    expect(screen.getByRole('img', { name: 'QR code for SeeSound on your phone' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: TUNNEL.app }).getAttribute('href')).toBe(TUNNEL.app);
+    expect(screen.getByText(/Anyone with this link/)).toBeTruthy();
+  });
+
+  it('uses the page\'s own address when phones can reach it, and offers another try after a failure', async () => {
+    const unused = vi.fn();
+    render(<PhoneSheet onClose={vi.fn()} fetcher={unused} location={{ protocol: 'https:', hostname: 'quiet-river.trycloudflare.com', origin: TUNNEL_URL }} />);
+    expect(screen.getByRole('link', { name: TUNNEL.app })).toBeTruthy();
+    expect(unused).not.toHaveBeenCalled();
+    cleanup();
+    const fetcher = vi.fn()
+      .mockResolvedValueOnce(answer({ state: 'failed', phone: null, reason: 'rate-limited' }))
+      .mockResolvedValue(answer({ state: 'ready', phone: TUNNEL, reason: null }));
+    render(<PhoneSheet onClose={vi.fn()} fetcher={fetcher} location={LOCAL} />);
+    await flush();
+    expect(screen.getByRole('alert').textContent).toContain('Cloudflare is busy');
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Try again' })); });
+    await flush();
+    expect(screen.getByRole('link', { name: TUNNEL.app })).toBeTruthy();
   });
 });

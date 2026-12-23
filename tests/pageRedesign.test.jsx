@@ -44,10 +44,16 @@ describe('RecentChords', () => {
 });
 
 describe('StartScreen', () => {
-  test('offers the microphone, a file, the demo and the camera', () => {
+  test('offers the microphone, the music on this device, a file, the demo and the camera', () => {
     const onMicrophone = vi.fn();
+    const onDevice = vi.fn();
     const onFile = vi.fn();
-    const { container } = render(<StartScreen model={{ status: 'ready' }} session={{ status: 'idle' }} isReady arHref="/ar.html" onMicrophone={onMicrophone} onFile={onFile} />);
+    const onPhone = vi.fn();
+    const { container } = render(<StartScreen model={{ status: 'ready' }} session={{ status: 'idle' }} isReady arHref="/ar.html" onMicrophone={onMicrophone} onDevice={onDevice} onFile={onFile} onPhone={onPhone} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Open on your phone' }));
+    expect(onPhone).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole('button', { name: 'Music on this device' }));
+    expect(onDevice).toHaveBeenCalledOnce();
     fireEvent.click(screen.getByRole('button', { name: 'Listen' }));
     expect(onMicrophone).toHaveBeenCalledOnce();
     const file = new File(['x'], 'song.mp3', { type: 'audio/mpeg' });

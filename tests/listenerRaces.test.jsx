@@ -119,6 +119,63 @@ describe('starting and stopping', () => {
   });
 });
 
+describe('music on this device', () => {
+  const share = (getDisplayMedia) => { navigator.mediaDevices.getDisplayMedia = getDisplayMedia; };
+  const makeShared = (hasAudio = true) => {
+    const audio = Object.assign(new EventTarget(), { stop: vi.fn(), label: 'Tab' });
+    const video = { stop: vi.fn() };
+    const audios = hasAudio ? [audio] : [];
+    return { audio, video, getTracks: () => audios, getAudioTracks: () => audios, getVideoTracks: () => [video] };
+  };
+  const press = async (result) => { act(() => { result.current.startDevice(); }); await settle(); };
+
+  test('a computer shares its own sound, and "Stop sharing" stops the listening', async () => {
+    const shared = makeShared();
+    share(async () => shared);
+    const { result } = renderHook(() => useGenreListener(vi.fn()));
+    await press(result);
+    expect(result.current.session).toMatchObject({ status: 'listening', source: 'computer' });
+    expect(result.current.player).toBeNull();
+    expect(openings).toHaveLength(0); // no microphone
+    expect(shared.video.stop).toHaveBeenCalled();
+    act(() => { shared.audio.dispatchEvent(new Event('ended')); });
+    expect(result.current.session.status).toBe('stopped');
+  });
+
+  test('closing the question changes nothing; sharing without sound says how to share it', async () => {
+    const { result } = renderHook(() => useGenreListener(vi.fn()));
+    share(async () => { throw new DOMException('no', 'NotAllowedError'); });
+    await press(result);
+    expect(result.current.session.status).toBe('idle');
+    share(async () => makeShared(false));
+    await press(result);
+    expect(result.current.session).toMatchObject({ status: 'error', error: t('ar.computer.noAudio') });
+  });
+
+  test('sound shared after another source was pressed is let go', async () => {
+    let answer;
+    share(() => new Promise((resolve) => { answer = resolve; }));
+    const { result } = renderHook(() => useGenreListener(vi.fn()));
+    await press(result);
+    act(() => { result.current.startMicrophone(); });
+    await settle();
+    const shared = makeShared();
+    answer(shared);
+    await settle();
+    expect(shared.audio.stop).toHaveBeenCalled();
+    expect(result.current.session.source).toBe('microphone');
+  });
+
+  test('a phone, which cannot share sound, listens through the microphone', async () => {
+    const { result } = renderHook(() => useGenreListener(vi.fn()));
+    await press(result);
+    openings[0].resolve(makeStream());
+    await settle();
+    expect(result.current.session).toMatchObject({ status: 'listening', source: 'device' });
+    expect(statusLine({ status: 'ready' }, { status: 'silent', source: 'device' }).text).toBe(t('status.silentDevice'));
+  });
+});
+
 describe('the pages', () => {
   const click = (element) => act(() => { element.click(); });
 
@@ -140,6 +197,22 @@ describe('the pages', () => {
     click(container.querySelector('.dock .listen-button'));
     await settle();
     expect(release).toHaveBeenCalled();
+  });
+
+  test('the name in the header leads home from any page, and closes the microphone on the way', async () => {
+    const { container } = render(<App />);
+    click(container.querySelector('.listen-hero'));
+    await settle();
+    const stream = makeStream();
+    openings[0].resolve(stream);
+    await settle();
+    click(container.querySelector('#tab-songs'));
+    await settle();
+    expect(container.querySelector('.start')).toBeNull();
+    click(container.querySelector('button.brand'));
+    await settle();
+    expect(container.querySelector('.start')).toBeTruthy();
+    expect(stream.track.stop).toHaveBeenCalled();
   });
 
   test('the sound lab has one listen button', () => {
