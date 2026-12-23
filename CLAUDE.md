@@ -14,6 +14,13 @@ Finished, and covered by unit and browser tests:
 - Trained models for chords, key and instruments (`src/sound/harmony/chordModel.json`, `src/harmony/chordKeyWeights.json`, `src/sound/instrumentModel.json`).
 - Song posters in twelve styles, each with several compositions picked by the song and changed with Shuffle (`src/poster/styles/`), the voice glider game, posters of whatever is heard (`src/heard/`), and note colours in the header.
 
+In progress, on the branch `feat/score-play-through-capo-chords` (not merged; `main` is without it): play-through marks, capo, chords and strumming for sheet music, and an easier glider. Next steps:
+
+1. The page to play from shows the note (E) on the left and the bar's chord (a drawing and a big C) on the right, and the user finds that they contradict each other. Proposed, not yet agreed: a switch, Notes or Chords. Notes shows the note and only its place; Chords shows the chord's name on the left and its full drawing, to strum; the big name on the right goes in both, and the chord names stay above the staff. Ask before building it. Tried and turned down: the note's place alone without a switch, and the note marked in the chord as it is now (`src/score/ScoreChord.jsx`, `placeNotes` in `src/learn/shapes.js`).
+2. "Heard C3" was shown for a guitar while the tile was E4 (string 4, fret 2). Read as written that is C2, below a guitar's lowest string, so it is probably an octave too low (`src/score/follower.js`, `src/score/noteCheck.js`). Not looked into yet.
+3. Chords guessed for sheets without printed names (`src/score/barChords.js`) now follow the key around each bar. An odd one remains: D♯ in bar 10 of Tárrega's Capricho árabe.
+4. Merge into `main` when the user is happy with the page.
+
 Not done or not known:
 
 - Playing from a score (`src/score/`) is tuned on generated notes only (`eval/score_check.mjs`): try real instruments. The user chose to wait at each note, then asked for playing through to a mark as well (`src/score/playThrough.js`, `eval/score_through.mjs`). A phone turns the room's noise up in pauses: measure with pauses. A capo rewrites the page as it is pressed, and the song keeps its key (the user's choice). The drawing beside the note is the bar's chord (the user tried the note's place there and wanted the chord back), with the note to play marked in it by its letter and colour; the tile says its string and fret in words, as "C4" alone was not understood. People strum the chord that is drawn, so that has to count: once for every strum, and never another chord, nor strings that only ring on (`src/score/strumReader.js` waits for a strike and asks the trained chord model; measure with `eval/score_strum.mjs`, whose guitar rings on as a real one does). Names printed on the page are used before the guess in `src/score/barChords.js`. The notes model is too slow for this (1 to 2 s), so the sound is compared with the notes the score expects.
@@ -49,5 +56,5 @@ Not done or not known:
 
 - `npm ci`, then `npm run dev` (http://localhost:5173).
 - Unit tests, faster as two halves at once: `npx vitest run --shard=1/2 --maxWorkers=5` and `--shard=2/2`.
-- Browser tests: `npx playwright install chromium webkit` once, then `npm run e2e:ar`. Do not run other heavy work beside them; they time out.
+- Browser tests: `npx playwright install chromium webkit` once, then `npm run e2e:ar`. Do not run other heavy work beside them; they time out. The tests that listen to the microphone (glider, heard-poster) can also fail when run beside each other: run them one at a time (`--workers=1`). They start their own server, which Vite refuses while `npm run dev` runs: stop that first.
 - Song lookup by microphone needs a key in `.env.local` (see `.env.example`). Everything else works without one.
