@@ -7,6 +7,7 @@
   <a href="#every-note-has-a-colour">Colours</a> ·
   <a href="#point-your-camera-at-the-music">AR camera</a> ·
   <a href="#every-song-becomes-a-poster">Posters</a> ·
+  <a href="#play-it-yourself">Play</a> ·
   <a href="#try-it">Try it</a> ·
   <a href="docs/guide.md">Full guide</a>
 </p>
@@ -23,7 +24,7 @@ Play a song near the microphone, or open a file. One ribbon for each note of the
 
 <p align="center"><img src="docs/readme/notes.svg" alt="One octave of a piano, each key in the colour of its note: C pink-red, D peach, E yellow, F green, G light blue, A lavender, B pink" width="760"></p>
 
-The same note always has the same colour, so after a while you can start to *read* a song by looking at it. Chromesthesia differs from person to person: these colours are SeeSound's own, chosen to be easy to tell apart.
+The same note always has the same colour, so after a while you can start to *read* a song by looking at it. Chromesthesia differs from person to person: these colours are SeeSound's own, chosen to be easy to tell apart. Yours are different? Press the colour wheel and choose your own.
 
 ## Point your camera at the music
 
@@ -41,11 +42,22 @@ The same note always has the same colour, so after a while you can start to *rea
 
 Twelve styles, drawn from the song's own chords, key and loudness. The same song keeps its poster, and **Shuffle** finds another version. *(The songs shown here are made up.)*
 
+## Play it yourself
+
+<img src="docs/readme/play.webp" alt="Sheet music practice: a note and its place on a guitar, a chord to strum, the same note on a cello, the game Find the note, and the list of free sheet music" width="100%">
+
+Open your sheet music as a PDF, photo, MuseScore, MusicXML or MIDI file. SeeSound shows each note or chord and where your fingers go, listens while you play, and waits until it is right.
+
+- **Eight instruments:** guitar, bass guitar, ukulele, violin, viola, cello, double bass and piano
+- **Made easier:** simpler chords, the easiest capo, an example to listen to, one bar on repeat, and a small game, **Find the note**
+- **A band's sheet?** Get the tune and everybody's chords as one part for you
+- **No sheet?** Start with ten free guitar pieces, or practise the chords of a recording
+
 ## And there is more
 
 | | |
 |---|---|
-| 🎹 **Play along** | See the chord now and the one coming next on guitar, bass, ukulele, violin, viola, cello, double bass or piano, with a chart made from your own file. Or open your sheet music (PDF, photo, MuseScore, MusicXML, MIDI) and check that you play it right, a band's sheet for one player too. No sheet? Ten free guitar pieces come with it, or practise the chords of a recording |
+| 🎹 **Play along** | See the chord now and the one coming next, with a chart made from your own file |
 | 🎮 **Voice glider** | A small game: sing high to fly up, low to fly down |
 | 🔍 **Explore** | Style, key, tempo, instruments and mood, in plain words |
 | 🎧 **Your songs** | Recognises songs you added, offline |
@@ -54,7 +66,7 @@ Twelve styles, drawn from the song's own chords, key and loudness. The same song
 
 ## Try it
 
-You need [Node.js](https://nodejs.org/) 20 or newer, and Chrome or Edge.
+You need [Node.js](https://nodejs.org/) 22.12 or newer, and Chrome or Edge.
 
 ```bash
 git clone https://github.com/manojx2005/seesound.git
@@ -78,13 +90,14 @@ flowchart LR
   D --> E([Live ribbons])
   D --> F([AR camera])
   D --> G([Posters])
+  D --> H([Play])
 ```
 
 Built with React, WebGL and small models that run inside the browser. The chord, key and instrument models were trained for this project.
 
 ## Good to know
 
-SeeSound is a student project and still a prototype. Chords are estimates, and loud or crowded mixes are harder. It has been tested in Chrome on a computer, but **not yet on a real phone**. [All known limits](docs/guide.md#known-limits).
+SeeSound is a student project and still a prototype. Chords are estimates, and loud or crowded mixes are harder. It is tested in Chrome on a computer. The AR camera, recording and sharing also work on an Android phone; Safari has not been tried. Sheet music practice has been tested on generated sound only, **not yet on real instruments**, and a photographed page should be checked against the paper. [All known limits](docs/guide.md#known-limits).
 
 ## Learn more
 
@@ -96,4 +109,4 @@ SeeSound is a student project and still a prototype. Chords are estimates, and l
 
 ---
 
-<sub>All rights reserved for now. Some parts, such as the MAEST style model, are for non-commercial use only.</sub>
+<sub>All rights reserved for now. Some parts, such as the MAEST style model and the free guitar pieces (<a href="public/sheets/CREDITS.txt">credits</a>), are for non-commercial use only.</sub>

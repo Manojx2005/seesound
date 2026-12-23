@@ -52,7 +52,7 @@ Every feature, command, setup step and known limit in detail. For a quick look, 
 
 ## Quick start
 
-You need [Node.js](https://nodejs.org/) 20 or newer and Chrome or Edge.
+You need [Node.js](https://nodejs.org/) 22.12 or newer and Chrome or Edge.
 
 ```bash
 git clone https://github.com/manojx2005/seesound.git
