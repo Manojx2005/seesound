@@ -4,8 +4,8 @@ import { createLibraryStore } from '../library/store.js';
 import { Icon } from '../ui/icons.jsx';
 import { Sheet } from '../ui/Sheet.jsx';
 import { t, useLang } from '../ui/i18n/index.js';
+import { FreeSheets } from './FreeSheets.jsx';
 import { readScore } from './readScore.js';
-import { sampleScore } from './sampleScore.js';
 import './score.css';
 
 const STORE_NAME = 'seesound-scores';
@@ -39,11 +39,12 @@ function progressText(progress) {
   return t('loading' in progress ? 'score.loading' : 'score.reading');
 }
 
-/** Adds a score: a file, one opened before, or a tune to try it with. */
-export function ScoreSheet({ onOpen, onClose }) {
+/** Adds a score: a file, one opened before, or free sheet music. Without one, a recording's chords can be practised. */
+export function ScoreSheet({ onOpen, onRecording, onClose }) {
   const lang = useLang();
   const { kept, keep, remove } = useKeptScores();
   const [state, setState] = useState({ isOpening: false, error: null });
+  const [isFree, setFree] = useState(false);
   const work = useRef(null);
   useEffect(() => () => work.current?.abort(), []); // closing the sheet stops the reading
   const openFiles = async (files) => {
@@ -62,6 +63,7 @@ export function ScoreSheet({ onOpen, onClose }) {
     }
   };
   const openKept = ({ id, score }) => { keep(id, score); onOpen(score); };
+  if (isFree) return <FreeSheets onOpen={onOpen} onClose={() => setFree(false)} />;
   return (
     <Sheet title={t('score.title')} className="is-narrow" onClose={onClose}>
       <div className="score-add">
@@ -73,7 +75,8 @@ export function ScoreSheet({ onOpen, onClose }) {
         <progress className="score-reading" data-on={Boolean(state.progress)} aria-hidden="true" value={state.progress?.loading ?? state.progress?.reading ?? 0} />
       </div>
       <div className="row-list">
-        <button type="button" className="row" onClick={() => onOpen(sampleScore(t('score.sampleTitle')))}><span>{t('score.sample')}</span><Icon name="chevron" /></button>
+        <button type="button" className="row" disabled={state.isOpening} onClick={() => setFree(true)}><span>{t('score.free')}<small>{t('score.free.hint')}</small></span><Icon name="chevron" /></button>
+        <FilePicker className="row" isReady={!state.isOpening} onFiles={([file]) => onRecording(file)}><span>{t('score.recording')}</span><Icon name="chevron" /></FilePicker>
       </div>
       {kept.length > 0 && (
         <section className="score-kept">

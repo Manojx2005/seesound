@@ -40,6 +40,7 @@ function joinUpright(lines) {
 function findFives(lines) {
   const used = new Set();
   const staves = [];
+  const tabs = [];
   const fits = (from, y, gap) => lines.find((line) => !used.has(line) && Math.abs(line.y - y) < gap * 0.12 + 0.1 && Math.abs(line.left - from.left) < gap && Math.abs(line.right - from.right) < gap);
   for (const first of lines) {
     if (used.has(first)) continue;
@@ -51,10 +52,12 @@ function findFives(lines) {
       if (rows.length < 4) continue;
       rows.forEach((row) => used.add(row));
       if (rows.length === 5) staves.push({ top: first.y, bottom: rows[4].y, space: (rows[4].y - first.y) / 4, left: first.left, right: first.right });
+      if (rows.length === 6) tabs.push({ top: first.y, bottom: rows[5].y, space: (rows[5].y - first.y) / 5, left: first.left, right: first.right });
       break; // four or six lines: tablature
     }
   }
-  return staves.sort((a, b) => a.top - b.top || a.left - b.left);
+  const inOrder = (list) => list.sort((a, b) => a.top - b.top || a.left - b.left);
+  return { staves: inOrder(staves), tabs: inOrder(tabs) };
 }
 
 /** Shares the staves out into systems, and each system's staves into parts: [[[staff, staff], [staff]], …]. */
@@ -85,9 +88,9 @@ function group(staves, uprights, shapes) {
   }));
 }
 
-/** drawing: from readDrawing. Returns the systems of a page from top to bottom, each a list of parts, each a list of staves. */
+/** drawing: from readDrawing. Returns the systems of a page from top to bottom, each a list of parts, each a list of staves; and tabs, the tablatures of six strings. */
 export function findSystems({ width, lines, shapes }) {
-  const staves = findFives(joinLevel(lines.filter(isLevel)).filter(({ left, right }) => right - left > MIN_LENGTH * width));
+  const { staves, tabs } = findFives(joinLevel(lines.filter(isLevel)).filter(({ left, right }) => right - left > MIN_LENGTH * width));
   const uprights = joinUpright(lines.filter(isUpright));
-  return { staves, uprights, systems: group(staves, uprights, shapes) };
+  return { staves, tabs, uprights, systems: group(staves, uprights, shapes) };
 }

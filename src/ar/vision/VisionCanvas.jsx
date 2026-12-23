@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useReducedMotion } from '../../hooks/useReducedMotion.js';
 import { beatPulse, fadeToward } from '../screenFx.js';
+import { watchSize } from '../watchSize.js';
 import { createSharpness } from './sharpness.js';
 import { createVisionRenderer } from './visionRenderer.js';
 
@@ -24,6 +25,7 @@ export function VisionCanvas({ look, growth, shape, spot, isOn, isPlaying, beatA
     const canvas = canvasRef.current;
     let renderer = createVisionRenderer(canvas);
     if (!renderer) return undefined;
+    const watched = watchSize(canvas);
     const screen = Math.max(globalThis.screen?.width ?? 0, globalThis.screen?.height ?? 0, 400) * (globalThis.devicePixelRatio || 1);
     const paces = Object.fromEntries(Object.entries(SIZES).map(([name, sizes]) => [name, createSharpness({ ...sizes, screen })])); // each look keeps the size it found
     const at = [0.5, 0.5];
@@ -47,7 +49,7 @@ export function VisionCanvas({ look, growth, shape, spot, isOn, isPlaying, beatA
         pace = paces[shown](0);
       }
       const glide = 1 - Math.exp(-elapsed / GLIDE_MS);
-      const view = [canvas.clientWidth || 1, canvas.clientHeight || 1];
+      const view = watched.size();
       (s.spot ?? firstSpot(view)).forEach((v, i) => { at[i] = s.isReduced || amount === 0 ? v : at[i] + (v - at[i]) * glide; });
       const next = fadeToward(amount, s.isOn ? 1 : 0, elapsed);
       const isVisible = next > 0 && renderer.draw(s.look, {
@@ -73,6 +75,7 @@ export function VisionCanvas({ look, growth, shape, spot, isOn, isPlaying, beatA
     frame = requestAnimationFrame(loop);
     return () => {
       cancelAnimationFrame(frame);
+      watched.stop();
       canvas.removeEventListener('webglcontextrestored', onRestored);
       renderer.dispose();
     };

@@ -1,7 +1,8 @@
 // Opens a person's own score, on the device: MusicXML (.musicxml, .xml, .mxl), MuseScore (.mscz, .mscx), MIDI (.mid), PDF or photos of its pages.
 //
-// score: { title, parts: [{ name, clefs: [{ sign, base }], measures: [{ beat, label }], steps }] }
+// score: { title, parts: [{ name, clefs: [{ sign, base }], measures: [{ beat, label }], steps, chords? }] }
 // step:  { beat, measure (an index), notes: [{ midi (as it sounds), diatonic (as it is written), letter, alter, staff, beats }] }
+// chords: the names printed over the staff, [{ beat, chord: { root, quality } }], as they are written
 // A step is everything that starts together: one note, or a chord.
 import { isMidi, readMidi } from './midi.js';
 import { readMusicXml } from './musicxml.js';

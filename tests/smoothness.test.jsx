@@ -6,8 +6,10 @@ import { readFileSync } from 'node:fs';
 import { fft, hannWindow, magnitudeSpectrum, realMagnitudes } from '../src/audio/fft.js';
 import { DockStatus } from '../src/components/Controls.jsx';
 import { applyHarmonyEvents, initialHarmony, isSameHarmonyView } from '../src/harmony/state.js';
+import { watchSize } from '../src/ar/watchSize.js';
 import { createLevelStore } from '../src/hooks/levelStore.js';
 import { modelInput } from '../src/model/modelInput.js';
+import { decodePacked } from '../src/sound/packedLayer.js';
 
 /** Deterministic noise in [-0.5, 0.5). */
 const noise = (length) => {
@@ -94,4 +96,36 @@ describe('modelInput', () => {
 
 test('the chord lane position is not inherited by its blocks', () => {
   expect(readFileSync('src/learn/learn.css', 'utf8')).toMatch(/@property --t \{[^}]*inherits: false/);
+});
+
+describe('packed weights', () => {
+  test('are unpacked once, however many models use them', () => {
+    const layer = { rows: 2, cols: 2, scales: [0.5, 2], q: btoa(String.fromCharCode(1, 255, 127, 128)), b: [0.25, -1] };
+    const decoded = decodePacked(layer);
+    expect([...decoded.weights]).toEqual([0.5, -0.5, 254, -256]);
+    expect([...decoded.bias]).toEqual([0.25, -1]);
+    expect(decodePacked(layer)).toBe(decoded);
+  });
+});
+
+describe('watchSize', () => {
+  test('measures only when the size changes, and says when the element is scrolled away', () => {
+    const observers = {};
+    const observer = (name) => class { constructor(notify) { observers[name] = this; this.notify = notify; this.disconnect = vi.fn(); } observe() {} };
+    vi.stubGlobal('ResizeObserver', observer('resize'));
+    vi.stubGlobal('IntersectionObserver', observer('seen'));
+    let width = 300;
+    const measured = vi.fn(() => width);
+    const watched = watchSize({ get clientWidth() { return measured(); }, clientHeight: 200 });
+    width = 400;
+    expect([watched.size(), watched.size()]).toEqual([[300, 200], [300, 200]]);
+    expect(measured).toHaveBeenCalledTimes(1);
+    observers.resize.notify();
+    expect(watched.size()).toEqual([400, 200]);
+    observers.seen.notify([{ isIntersecting: false }]);
+    expect(watched.isSeen()).toBe(false);
+    watched.stop();
+    expect(observers.seen.disconnect).toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
 });

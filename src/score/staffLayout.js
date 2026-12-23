@@ -6,6 +6,7 @@ const STEP_GAP = Object.freeze({ least: 34, perBeat: 12, most: 78 });
 const BAR_ROOM = 16;
 const MARGIN = 26; // above and below the outermost note or line, for stems
 const STAFF_GAP = 34;
+const CHORD_ROOM = 20; // a line of chord names above everything
 
 const heightOf = (note, base) => -(note.diatonic - base) * SPACE / 2;
 
@@ -31,7 +32,7 @@ export function layoutStaff(part, steps, staff = null) {
     floor = y + bottom;
     return { index, base, sign, y };
   });
-  const top = reach[0].top - MARGIN;
+  const top = reach[0].top - MARGIN - CHORD_ROOM;
   const staffOf = new Map(staves.map((item) => [item.index, item]));
 
   let x = 0;

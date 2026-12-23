@@ -68,7 +68,13 @@ function drawTrail(ctx, { height }, game, trail) {
   }));
 }
 
-function drawGlider(ctx, { height }, { x, y }) {
+const BLINKS = 4; // per second
+
+/** Faint half of the time while a touch does not count. */
+const glow = (safeS) => (safeS > 0 && Math.floor(safeS * BLINKS * 2) % 2 === 0 ? 0.35 : 1);
+
+function drawGlider(ctx, { height }, { x, y, safeS }) {
+  ctx.globalAlpha = glow(safeS);
   const [cx, cy, size] = [x * height, (1 - y) * height, GLIDER_SIZE * height];
   ctx.fillStyle = INK;
   ctx.beginPath();
@@ -78,6 +84,7 @@ function drawGlider(ctx, { height }, { x, y }) {
   ctx.beginPath();
   ctx.arc(cx + size * 0.34, cy - size * 0.28, size * 0.32, 0, Math.PI * 2);
   ctx.fill();
+  ctx.globalAlpha = 1;
 }
 
 /** @param view the canvas's size in CSS pixels; scale: its pixels per CSS pixel */

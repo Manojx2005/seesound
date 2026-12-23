@@ -72,3 +72,7 @@ Used by `scripts/chord-model/` and reported in `eval/reports/chord_finetune.md`.
 - The four ChoCo partitions of the real-song benchmark above, CC BY 4.0, rendered as a synthesized band.
 - [RWC Music Database: Popular Music](https://zenodo.org/records/18656623), Goto et al., CC BY-NC 4.0: 62 recordings tested on, 37 used in the second round.
   [Chord annotations](https://github.com/rwc-music/rwc-annotations), Cho and Bello, CC BY-NC 4.0.
+
+## Sheet music in the app
+
+`public/sheets/` holds ten guitar pieces by Ferdinando Carulli (1770-1841), Fernando Sor (1778-1839), Dionisio Aguado (1784-1849) and Matteo Carcassi (1792-1853). The music is in the public domain. The editions are from [Music for Classical Guitar](https://music4classicalguitar.github.io), unchanged, under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/): credit them, share them under the same licence, and do not use them commercially. The credit is in `public/sheets/CREDITS.txt`, which the app links to.

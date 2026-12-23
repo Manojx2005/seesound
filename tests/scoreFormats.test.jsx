@@ -5,7 +5,7 @@ import { cleanup, fireEvent, render, renderHook, screen, act, waitFor } from '@t
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { readPdf, titleOf } from '../src/score/pdf/readPdf.js';
 import { findSystems } from '../src/score/pdf/staves.js';
-import { cutPage } from '../src/score/photo/pageImage.js';
+import { cutPage, findStaves } from '../src/score/photo/pageImage.js';
 import { loadModels, MODELS } from '../src/score/photo/models.js';
 import { readPictures } from '../src/score/photo/readPictures.js';
 import { readSymbols } from '../src/score/photo/readSymbols.js';
@@ -74,6 +74,47 @@ describe('PDF files', () => {
     expect(part.steps.map(({ measure }) => measure)).toEqual([0, 0, 1, 1]);
   });
 
+  const readDrawn = async (...more) => (await readPdf(new Uint8Array(), { pdfjs: pdfOf([...page.slice(0, 6), ...more]), references: [] })).parts;
+  const head = (x, y, sign = '\ue0a4') => shown('n', sign, x, y, 6);
+  const digit = (text, x, y) => shown(text, text, x, y - 2.2, 6);
+  const tabLines = [0, 1, 2, 3, 4, 5].map((i) => line(50, 640 - i * 6, 550, 640 - i * 6));
+
+  test('a small natural over a turn is no new key, and one beside the bar line is', async () => {
+    const key = shown('s', '\ue262', 60, 697, 6); // F sharp, at the start of the line
+    const [over] = await readDrawn(...key, ...head(120, 697), ...shown('s', '\ue261', 121, 710, 6), ...head(200, 697));
+    expect(midisOf(over.steps)).toEqual([[78], [78]]);
+    const [beside] = await readDrawn(...key, ...head(120, 697), ...shown('s', '\ue261', 304, 697, 6), ...head(400, 697));
+    expect(midisOf(beside.steps)).toEqual([[78], [77]]);
+  });
+
+  test('the 8 of a tempo, drawn digit by digit, is no octave sign', async () => {
+    const dash = [line(134, 712, 290, 712)];
+    const [plain] = await readDrawn(...dash, ...shown('8', '8', 130, 711, 6), ...head(140, 679));
+    expect(midisOf(plain.steps)).toEqual([[79]]);
+    const [tempo] = await readDrawn(...dash, ...shown('1', '1', 124, 711, 6), ...shown('8', '8', 130, 711, 6), ...shown('0', '0', 136, 711, 6), ...head(140, 679));
+    expect(midisOf(tempo.steps)).toEqual([[67]]);
+  });
+
+  test('harmonics, with their diamond heads, are notes', async () => {
+    const [part] = await readDrawn(...head(120, 679), ...head(200, 679, '\ue0db'));
+    expect(midisOf(part.steps)).toEqual([[67], [67]]);
+  });
+
+  test('tablature under a staff says where its notes are played', async () => {
+    const [part, ...others] = await readDrawn(...tabLines, ...head(120, 679), ...head(200, 691), ...digit('0', 121, 628), ...digit('1', 198, 622), ...digit('2', 204, 622));
+    expect(others).toEqual([]);
+    expect(part.steps.map(({ notes }) => notes.map(({ midi, place }) => [midi, place]))).toEqual([[[67, { string: 3, fret: 0 }]], [[74, { string: 2, fret: 12 }]]]);
+  });
+
+  test('tablature with other music than its staff, or alone, is a part of its own', async () => {
+    const frets = [...digit('3', 121, 616), ...digit('2', 200, 622), ...digit('0', 200, 640), ...digit('12', 400, 640)];
+    const parts = await readDrawn(...tabLines, line(300, 640, 300, 610), ...head(120, 679), ...head(200, 679), ...frets);
+    expect(parts.map(({ steps }) => midisOf(steps))).toEqual([[[67], [67]], [[48], [52, 64], [76]]]);
+    const { parts: [alone] } = await readPdf(new Uint8Array(), { pdfjs: pdfOf([...tabLines, ...frets]), references: [] });
+    expect(midisOf(alone.steps)).toEqual([[48], [52, 64], [76]]);
+    expect(alone.steps[1].notes[0].place).toEqual({ string: 2, fret: 2 });
+  });
+
   test('a staff drawn bar by bar is one staff, whatever the order and length of its pieces', () => {
     const lines = [0, 1, 2, 3, 4].flatMap((i) => [[50, 250], [450, 560], [250, 330], [330, 450]].map(([x1, x2]) => ({ x1, x2, y1: 100 + i * 6, y2: 100 + i * 6, weight: 0.5 })));
     expect(findSystems({ width: 600, lines, shapes: [] }).staves).toMatchObject([{ left: 50, right: 560, top: 100, bottom: 124 }]);
@@ -122,6 +163,15 @@ describe('photos', () => {
     expect(parts.map(({ steps }) => midisOf(steps))).toEqual([[[60]], [[64], [67]]]);
   });
 
+  test('lengths, rests and tuplets come from the symbols, and lines read one by one share their beats', () => {
+    const upper = [symbol('note_4.', 'E4'), symbol('note_8', 'F4'), symbol('rest_4'), symbol('note_12', 'G4'), symbol('note_12', 'A4'), symbol('note_12', 'B4'), symbol('barline'), symbol('note_1', 'C5'), symbol('barline')];
+    const lower = [symbol('note_2', 'C3'), symbol('note_2', 'D3'), symbol('barline'), symbol('rest_1'), symbol('barline')];
+    const [first, second] = joinSystems([{ parts: [readSymbols(upper, 1), readSymbols(lower, 1)] }]);
+    expect(first.steps.map(({ beat }) => Number(beat.toFixed(3)))).toEqual([0, 1.5, 3, 3.333, 3.667, 4]);
+    expect(second.steps.map(({ beat }) => beat)).toEqual([0, 2]);
+    expect(first.measures.map(({ beat }) => beat)).toEqual([0, 4]);
+  });
+
   test('finds slanted staves under a shadow, joins two by their bar line and cuts them out straight', () => {
     const [width, height, gap] = [1200, 900, 11];
     const data = new Uint8Array(width * height);
@@ -139,6 +189,23 @@ describe('photos', () => {
     expect(left.length).toBeGreaterThan(4);
     expect(Math.abs(left[0] - right[0])).toBeLessThanOrEqual(2);
     expect(cutPage({ width: 400, height: 300, data: new Uint8Array(120000).fill(250) })).toEqual([]);
+  });
+
+  test('takes neither the edge of a table nor tablature for a staff, and finds the notes above wider tablature', () => {
+    const [width, height] = [1200, 1000];
+    const page = () => new Uint8Array(width * height).fill(240);
+    const lines = (data, top, count, gap, from = 80) => { for (let i = 0; i < count; i += 1) for (let x = from; x < 1120; x += 1) for (const dy of [0, 1]) data[(top + i * gap + dy) * width + x] = 25; };
+    const tablature = page();
+    for (const top of [150, 500]) { lines(tablature, top, 5, 13); lines(tablature, top + 150, 6, 25); }
+    const middles = (data) => findStaves({ width, height, data }).map((staff) => Math.round(staff.middle(600)));
+    const found = middles(tablature);
+    expect(found).toHaveLength(2);
+    [176, 526].forEach((middle, i) => expect(Math.abs(found[i] - middle)).toBeLessThanOrEqual(2));
+    const table = page();
+    lines(table, 300, 5, 12);
+    for (let y = 60; y < 130; y += 1) for (let x = 80; x < 1120; x += 1) table[y * width + x] = 90; // wood, with a darker grain
+    lines(table, 70, 5, 12);
+    expect(middles(table).map((middle) => Math.abs(middle - 324) <= 2)).toEqual([true]);
   });
 
   test('writes the music down symbol by symbol until the model says it ends', async () => {

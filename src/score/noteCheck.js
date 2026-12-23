@@ -2,6 +2,8 @@
 // whatever is heard: it only asks "are these notes here, and is anything else?"
 const TOLERANCE = 0.45; // semitones
 const HARMONICS = 12;
+const HIGHEST_NOTE = 88; // of a guitar: a low string's peaks above it are its overtones, however many
+const HIGH_HARMONICS = 40;
 const PRESENT_LEVEL = 0.1;
 const LOW_PITCH = 60; // below about middle C a phone hears little of the note itself, only what stands above it
 const OVERTONE_LEVEL = 0.05;
@@ -13,11 +15,11 @@ const levelAt = (peaks, pitch) => peaks.reduce((max, peak) => (isAt(peak, pitch)
 
 /**
  * Whether the note itself sounds: its own peak, or for a low note the overtones only it would have. `ringing`: notes played
- * just before, whose overtones prove nothing.
+ * just before, whose overtones prove nothing. low: the pitch below which overtones are enough.
  */
-export function isPresent(peaks, midi, ringing = []) {
+export function isPresent(peaks, midi, ringing = [], low = LOW_PITCH) {
   if (levelAt(peaks, midi) >= PRESENT_LEVEL) return true;
-  if (midi >= LOW_PITCH) return false;
+  if (midi >= low) return false;
   const overtones = [2, 3, 4, 5, 6].filter((harmonic) => levelAt(peaks, midi + above(harmonic)) >= OVERTONE_LEVEL);
   const others = ringing.filter((other) => other !== midi);
   const isOwn = (harmonic) => overtones.includes(harmonic) && !isExplained({ pitch: midi + above(harmonic) }, others);
@@ -33,8 +35,22 @@ export function strengthOf(peaks, midi) {
 
 const isExplained = (peak, notes) => notes.some((midi) => {
   const harmonic = Math.round(2 ** ((peak.pitch - midi) / 12));
-  return harmonic >= 1 && harmonic <= HARMONICS && isAt(peak, midi + above(harmonic));
+  return harmonic >= 1 && harmonic <= (peak.pitch > HIGHEST_NOTE ? HIGH_HARMONICS : HARMONICS) && isAt(peak, midi + above(harmonic));
 });
+
+const OWN_LEVEL = 0.1;
+
+/** The peaks that are notes of their own, low to high: what a lower note's overtones explain is left out. */
+export function ownNotes(peaks) {
+  const own = [];
+  const roots = [];
+  peaks.filter(({ level }) => level >= OWN_LEVEL).toSorted((a, b) => a.pitch - b.pitch).forEach((peak) => {
+    if (isExplained(peak, roots)) return;
+    own.push(peak);
+    roots.push(peak.pitch);
+  });
+  return own;
+}
 
 /** The note behind the peaks that `notes` do not explain, or null. */
 export function strangeNote(peaks, notes) {
@@ -48,3 +64,12 @@ export function strangeNote(peaks, notes) {
   }
   return Math.round(lowest);
 }
+
+/** The share of what sounds that `notes` explain, 0 to 1. */
+export function soundShare(peaks, notes) {
+  const sum = (list) => list.reduce((total, { level }) => total + level, 0);
+  return peaks.length ? sum(peaks.filter((peak) => isExplained(peak, notes))) / sum(peaks) : 0;
+}
+
+/** What sounds besides `notes`. */
+export const unexplained = (peaks, notes) => (notes.length ? peaks.filter((peak) => !isExplained(peak, notes)) : peaks);

@@ -85,7 +85,7 @@ describe('ChordDiagram and InstrumentSwitch', () => {
     expect(screen.getByRole('img', { name: /low string to high: x 0 2 2 1 0/ })).toBeTruthy();
     rerender(<HowToPlay chord={{ root: 5, quality: 'major' }} />);
     expect(screen.getByRole('img', { name: /low string to high: 1 3 3 2 1 1/ })).toBeTruthy();
-    fireEvent.click(screen.getByRole('radio', { name: 'Piano' }));
+    fireEvent.change(screen.getByRole('combobox', { name: 'Instrument' }), { target: { value: 'piano' } });
     expect(screen.getByRole('img', { name: 'Piano keys: F A C' })).toBeTruthy();
     expect(localStorage.getItem('seesound.learn.instrument')).toBe('piano');
   });

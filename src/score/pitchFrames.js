@@ -1,5 +1,7 @@
 // What a check of single notes and chords needs from the sound: its spectral peaks about 23 times a second, and attacks.
 import { fftRotations, hannWindow, magnitudeSpectrum } from '../audio/fft.js';
+import { clearLow } from './lowNote.js';
+import { createStrumReader } from './strumReader.js';
 import { createRingBuffer } from '../audio/ringBuffer.js';
 
 const WINDOW_SECONDS = 0.17; // long enough to tell low neighbours apart, short enough to answer at once
@@ -39,9 +41,13 @@ function findPeaks(spectrum, binHz) {
 
 /**
  * push(chunk) returns the frames that became ready: { time, peaks, attackAt }. time is in seconds of sound heard;
- * peaks: { pitch (a MIDI number with its fraction), level (1 = the strongest), amplitude }; attackAt: the last attack's time.
+ * peaks: { pitch (a MIDI number with its fraction), level (1 = the strongest), amplitude }; attackAt: the last attack's time;
+ * strum: on the frame where a strum became known, what strumReader.js says of it; struckAt: when the last one began. options: for strumReader.js, and isLine: one note at a time is played, so a low one is found by its whole row of overtones.
  */
-export function createPitchFrames(sampleRate) {
+export function createPitchFrames(sampleRate, options = {}) {
+  const strumReader = createStrumReader(sampleRate, options);
+  let strums = [];
+  let struckAt = -Infinity;
   const size = powerOfTwo(sampleRate * WINDOW_SECONDS);
   const hop = size / 4;
   const ring = createRingBuffer(size + ATTACK_SIZE);
@@ -73,12 +79,23 @@ export function createPitchFrames(sampleRate) {
   function readFrame() {
     const samples = ring.latest(size);
     const isSound = Math.sqrt(samples.reduce((sum, x) => sum + x * x, 0) / size) > MIN_RMS;
-    return { time: heard / sampleRate, peaks: isSound ? findPeaks(magnitudeSpectrum(samples, window, rotations), sampleRate / size) : [], attackAt };
+    const peaks = isSound ? findPeaks(magnitudeSpectrum(samples, window, rotations), sampleRate / size) : [];
+    return { time: heard / sampleRate, peaks: options.isLine ? clearLow(peaks) : peaks, attackAt };
+  }
+
+  /** The frame, with the strum that became known by then. */
+  function withStrum(frame) {
+    const due = strums.filter(({ time }) => time <= frame.time);
+    strums = strums.slice(due.length);
+    struckAt = due.at(-1)?.struckAt ?? struckAt;
+    const strum = due.findLast(({ chords }) => chords);
+    return strum ? { ...frame, struckAt, strum } : { ...frame, struckAt };
   }
 
   return {
     push(chunk) {
       const frames = [];
+      strums = [...strums, ...strumReader.push(chunk)];
       const step = ATTACK_SIZE / 2;
       for (let at = 0; at < chunk.length;) {
         const count = Math.min(chunk.length - at, step - (heard % step));
@@ -86,7 +103,7 @@ export function createPitchFrames(sampleRate) {
         at += count;
         heard += count;
         if (heard % step === 0 && ring.size >= ATTACK_SIZE) readAttack();
-        if (heard % hop === 0 && ring.size >= size) frames.push(readFrame());
+        if (heard % hop === 0 && ring.size >= size) frames.push(withStrum(readFrame()));
       }
       return frames;
     },

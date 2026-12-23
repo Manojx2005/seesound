@@ -44,9 +44,13 @@ export function evenLight({ width, height, data }) {
 }
 
 const INK = 150;
+const LINE = 170; // a staff line on a photo is a little lighter
+const ALSO_COMMON = 0.2; // of the commonest distance
+const MOST_SIZES = 3;
+const LOOKS = 200; // places along a staff where its lines are checked
 
-/** The distance between staff lines in pixels: the commonest sum of a thin dark run and the light run after it. */
-export function lineDistance({ width, height, data }) {
+/** The distances between staff lines in pixels, commonest first: sums of a thin dark run and the light run after it. Tablature stands wider than notes. */
+export function lineDistances({ width, height, data }) {
   const counts = new Float32Array(80);
   for (let x = Math.floor(width * 0.1); x < width * 0.9; x += 3) {
     let start = 0;
@@ -64,13 +68,17 @@ export function lineDistance({ width, height, data }) {
       isDark = now;
     }
   }
-  let best = 0;
-  let distance = 0;
-  for (let i = 5; i < 79; i += 1) {
-    const total = counts[i - 1] + counts[i] + counts[i + 1];
-    if (total > best) { best = total; distance = (counts[i - 1] * (i - 1) + counts[i] * i + counts[i + 1] * (i + 1)) / total; }
+  const around = (i) => counts[i - 1] + counts[i] + counts[i + 1];
+  const sizes = Array.from({ length: 74 }, (_, i) => i + 5).sort((a, b) => around(b) - around(a));
+  const most = around(sizes[0]);
+  if (most <= width / 20) return [];
+  const found = [];
+  for (const i of sizes) {
+    if (around(i) < most * ALSO_COMMON || found.length === MOST_SIZES) break;
+    const distance = (counts[i - 1] * (i - 1) + counts[i] * i + counts[i + 1] * (i + 1)) / around(i);
+    if (found.every((other) => Math.abs(other - distance) > Math.max(2, other * 0.2))) found.push(distance);
   }
-  return best > width / 20 ? distance : null;
+  return found;
 }
 
 /** In one upright strip of the page: where five evenly spaced dark rows stand. [{ y (of the middle line), space, score }] */
@@ -102,10 +110,28 @@ function stavesInStrip({ width, height, data }, from, to, distance) {
   return found;
 }
 
-/** The staves of a page: [{ left, right, middle(x), space(x) }] from top to bottom. The page may be tilted or slightly curved. */
+/**
+ * Whether five lines are a staff of notes. The edge of a table under the page is dark between the lines as well, and tablature
+ * has a sixth line: the model would make up music for either.
+ */
+function isNoteStaff({ width, data }, { left, right, middle, space }) {
+  const at = (x, y) => data[Math.round(y) * width + Math.round(x)] ?? 255;
+  const xs = Array.from({ length: LOOKS }, (_, i) => left + (right - left) * (i + 0.5) / LOOKS);
+  const between = xs.map((x) => at(x, middle(x) + 0.5 * space(x))).sort((a, b) => a - b)[LOOKS / 2];
+  const hasLine = (n) => xs.filter((x) => [-2, -1, 0, 1, 2].some((k) => at(x, middle(x) + n * space(x) + k) < LINE)).length > LOOKS * 0.7;
+  return between > LINE && !hasLine(-3) && !hasLine(3);
+}
+
+/** The staves of notes on a page: [{ left, right, middle(x), space(x) }] from top to bottom. The page may be tilted or slightly curved. */
 export function findStaves(image) {
-  const distance = lineDistance(image);
-  if (!distance) return [];
+  const all = lineDistances(image).reduce((found, distance) => addStaves(image, distance, found), []);
+  const longest = Math.max(...all.map(({ left, right }) => right - left));
+  const staves = all.filter(({ left, right }) => right - left > longest * 0.2);
+  return staves.sort((a, b) => a.middle((a.left + a.right) / 2) - b.middle((b.left + b.right) / 2));
+}
+
+/** before: the staves of commoner sizes, which are kept: lines of two staves together can look like one of another size. */
+function addStaves(image, distance, before) {
   const step = image.width / STRIPS;
   const tracks = [];
   for (let strip = 0; strip < STRIPS; strip += 1) {
@@ -122,9 +148,10 @@ export function findStaves(image) {
   }
   stitch(tracks, distance);
   const weight = ({ points }) => points.reduce((sum, { score }) => sum + score, 0);
-  const kept = [];
+  const kept = [...before];
   for (const track of tracks.filter(({ points }) => points.length >= STRIPS * 0.2).sort((p, q) => weight(q) - weight(p))) {
     const staff = describe(track.points, step, image.width);
+    if (!isNoteStaff(image, staff)) continue;
     // Beams and ledger lines beside a staff can look like another one, a little higher or lower.
     const isGhost = kept.some((other) => {
       const [from, to] = [Math.max(staff.left, other.left), Math.min(staff.right, other.right)];
@@ -132,9 +159,7 @@ export function findStaves(image) {
     });
     if (!isGhost) kept.push(staff);
   }
-  const longest = Math.max(...kept.map(({ left, right }) => right - left));
-  const staves = kept.filter(({ left, right }) => right - left > longest * 0.2);
-  return staves.sort((a, b) => a.middle((a.left + a.right) / 2) - b.middle((b.left + b.right) / 2));
+  return kept;
 }
 
 /** Joins pieces of one staff that dense beams have cut apart: they lie on the same slightly sloping line. */

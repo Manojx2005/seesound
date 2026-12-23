@@ -10,15 +10,16 @@ const HOLLOW_BEATS = 2;
 const LINES = [0, 1, 2, 3, 4];
 const FAR = 4000;
 
-const Column = memo(function Column({ column, staves, bottom, state }) {
+const Column = memo(function Column({ column, staves, top, bottom, state, label }) {
   usePalette();
   return (
     <g className="staff-column" data-state={state}>
       {column.bar !== null && <path className="staff-line" d={`M${column.bar} ${staves[0].y - 4 * SPACE}V${bottom}`} />}
+      {label && <text className="staff-chord" x={column.x - 7} y={top + 15} fill={label.color}>{label.name}</text>}
       {stemsOf(column, staves).map(({ x, from, to }) => <path key={x + ':' + from} className="staff-stem" d={`M${x} ${from}V${to}`} />)}
-      {column.notes.map(({ midi, y, dx, alter, beats, ledgers }) => {
+      {column.notes.map(({ midi, shown = midi, y, dx, alter, beats, ledgers }) => {
         const x = column.x + dx;
-        const colour = noteColor(((midi % 12) + 12) % 12);
+        const colour = noteColor(((shown % 12) + 12) % 12);
         const isHollow = beats >= HOLLOW_BEATS;
         return (
           <g key={midi}>
@@ -39,8 +40,8 @@ function stateOf(i, index, missed) {
   return missed.includes(i) ? 'missed' : 'past';
 }
 
-/** The staff, sliding under a fixed place for the note to play now. */
-export function StaffStrip({ layout, index, missed }) {
+/** The staff, sliding under a fixed place for the note to play now. labels: chord names above it, by column. */
+export function StaffStrip({ layout, index, missed, labels }) {
   const { staves, columns, top, height, bottom } = layout;
   const box = `0 ${top} ${height} ${height}`; // square, so x and y share one scale and x can be given in % of its own width
   const first = Math.max(0, index - BEHIND);
@@ -52,7 +53,7 @@ export function StaffStrip({ layout, index, missed }) {
       <div className="score-strip-now" />
       <div className="staff-window"><svg className="staff-notes" viewBox={box} aria-hidden="true" style={{ '--x': `${-100 * columns[index].x / height}%` }}>
         {columns.slice(first, index + AHEAD).map((column, i) => (
-          <Column key={first + i} column={column} staves={staves} bottom={bottom} state={stateOf(first + i, index, missed)} />
+          <Column key={first + i} column={column} staves={staves} top={top} bottom={bottom} label={labels.get(first + i)} state={stateOf(first + i, index, missed)} />
         ))}
       </svg></div>
       <svg viewBox={box} aria-hidden="true">

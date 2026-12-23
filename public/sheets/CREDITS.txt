@@ -1,0 +1,10 @@
+Free sheet music in SeeSound
+
+Pieces by Ferdinando Carulli (1770-1841), Fernando Sor (1778-1839),
+Dionisio Aguado (1784-1849) and Matteo Carcassi (1792-1853). The music is in the public domain.
+
+The editions (the .mscz files in this folder) come from Music for Classical Guitar and are unchanged.
+https://music4classicalguitar.github.io
+Licence: Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International (CC BY-NC-SA 4.0)
+https://creativecommons.org/licenses/by-nc-sa/4.0/
+They may be shared with this credit and under the same licence, not for commercial use.

@@ -1,10 +1,12 @@
 // The app's line icons, drawn on a 24-unit grid in the text colour. Decorative: the control's text names it.
 const SHAPES = {
   chevron: <path d="M9 5l7 7-7 7" />,
+  out: <path d="M8 16L18 6M9 6h9v9" />,
   mic: <><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></>,
   stop: <rect x="5.5" y="5.5" width="13" height="13" rx="2" fill="currentColor" />,
   file: <><path d="M9 18V5l11-2v13" /><circle cx="6.5" cy="18" r="2.5" /><circle cx="17.5" cy="16" r="2.5" /></>,
   device: <><rect x="3" y="4" width="18" height="13" rx="2" /><path d="M9 20.5h6M8 9.5v2M12 7.5v6M16 9.5v2" /></>,
+  heart: <path d="M12 20S4 15 4 9.500A4.300 4.300 0 0 1 12 7.500a4.300 4.300 0 0 1 8 2C20 15 12 20 12 20z" fill="currentColor" />,
   phone: <><rect x="6.5" y="2.500" width="11" height="19" rx="2.500" /><path d="M11 18h2" /></>,
   camera: <><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></>,
   full: <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />,
