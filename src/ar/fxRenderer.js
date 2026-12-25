@@ -14,30 +14,30 @@ const UNIFORMS = ['uVideoSize', 'uView', 'uMirror', 'uTime', 'uPulse', 'uWave', 
   'uDream', 'uKaleido', 'uLine', 'uRects', 'uRectCount', 'uPeople', 'uHasPeople', 'uPeopleBefore', 'uPeopleTurn'];
 const PEOPLE_TURN_S = 0.09; // outlines come about ten times a second: ease from one to the next, so edges do not jump
 
-function compile(gl, type, source) {
-  const shader = gl.createShader(type);
-  gl.shaderSource(shader, source);
-  gl.compileShader(shader);
-  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-    const log = gl.getShaderInfoLog(shader);
-    gl.deleteShader(shader);
-    throw new Error(`screen effect shader did not compile: ${log}`);
-  }
-  return shader;
+/** Starts making the program. Asking how it went waits for the GPU's driver (half a second on a slow phone), so that is for checkProgram. */
+function beginProgram(gl) {
+  const program = gl.createProgram();
+  const shaders = [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]].map(([type, source]) => {
+    const shader = gl.createShader(type);
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+    gl.attachShader(program, shader);
+    return shader;
+  });
+  gl.linkProgram(program);
+  return { program, shaders };
 }
 
-function link(gl) {
-  const program = gl.createProgram();
-  const shaders = [compile(gl, gl.VERTEX_SHADER, VERTEX), compile(gl, gl.FRAGMENT_SHADER, FRAGMENT)];
-  shaders.forEach((s) => gl.attachShader(program, s));
-  gl.linkProgram(program);
-  shaders.forEach((s) => gl.deleteShader(s));
+/** Throws when the program cannot be used. */
+function checkProgram(gl, { program, shaders }) {
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-    const log = gl.getProgramInfoLog(program);
+    const broken = shaders.find((shader) => !gl.getShaderParameter(shader, gl.COMPILE_STATUS));
+    const message = broken ? `did not compile: ${gl.getShaderInfoLog(broken)}` : `did not link: ${gl.getProgramInfoLog(program)}`;
+    shaders.forEach((shader) => gl.deleteShader(shader));
     gl.deleteProgram(program);
-    throw new Error(`screen effect shader did not link: ${log}`);
+    throw new Error(`screen effect shader ${message}`);
   }
-  return program;
+  shaders.forEach((shader) => gl.deleteShader(shader));
 }
 
 /** The drawing-buffer size for a canvas shown at css px on a screen with this pixel ratio. */
@@ -58,29 +58,55 @@ const NO_NOTES = new Float32Array(MAX_NOTES * 4);
 const NO_BLOOMS = new Float32Array(MAX_BLOOMS * 4);
 
 /**
- * A renderer for one canvas, or null when the browser has no WebGL (the plain camera then shows alone).
+ * A renderer for one canvas, or null when the browser has no WebGL (the plain camera then shows alone). Where the browser can
+ * make the program away from the main thread, draw returns false until it is ready.
  * @param {HTMLCanvasElement} canvas
  * @param {{ onError?: (error: Error) => void }} [options]
  */
 export function createFxRenderer(canvas, { onError = null } = {}) {
   const gl = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, powerPreference: 'low-power' });
   if (!gl) return null;
-  let program;
+  const parallel = gl.getExtension?.('KHR_parallel_shader_compile');
+  let made;
   try {
-    program = link(gl);
+    made = beginProgram(gl); // throws when the GPU has already dropped the context
   } catch (error) {
     onError?.(error);
     return null;
   }
+  const { program } = made;
+  let where = null; // the places of the uniforms, once the program is ready
+  let isBroken = false;
+
+  function finish() {
+    try {
+      checkProgram(gl, made);
+    } catch (error) {
+      isBroken = true;
+      if (!gl.isContextLost?.()) onError?.(error);
+      return;
+    }
+    where = Object.fromEntries(UNIFORMS.map((name) => [name, gl.getUniformLocation(program, name)]));
+    // Nothing else draws on this canvas, so these stay set.
+    const aPos = gl.getAttribLocation(program, 'aPos');
+    gl.useProgram(program);
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.enableVertexAttribArray(aPos);
+    gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+  }
+
   let isLost = false;
   const onLost = (event) => { event.preventDefault(); isLost = true; };
   canvas.addEventListener('webglcontextlost', onLost);
 
-  const where = Object.fromEntries(UNIFORMS.map((name) => [name, gl.getUniformLocation(program, name)]));
   const buffer = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); // one triangle covers the view
-  const aPos = gl.getAttribLocation(program, 'aPos');
+  if (!parallel) finish();
+  if (isBroken) {
+    canvas.removeEventListener('webglcontextlost', onLost);
+    return null;
+  }
 
   /** A texture for one outline of the people, kept on its own unit. */
   function outlineTexture(unit) {
@@ -125,20 +151,21 @@ export function createFxRenderer(canvas, { onError = null } = {}) {
    *   boxes as 0–1 [x, y, w, h] in the video, people as { mask, version } from usePersonMask)
    */
   function draw(u) {
-    if (isLost) return false;
+    if (isLost || isBroken) return false;
+    if (!where) {
+      if (!gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR)) return false;
+      finish();
+      if (isBroken) return false;
+    }
     const [width, height] = bufferSize(u.view[0], u.view[1], u.dpr);
     if (canvas.width !== width || canvas.height !== height) {
       canvas.width = width;
       canvas.height = height;
+      gl.viewport(0, 0, width, height);
     }
     const [videoWidth, videoHeight] = u.video?.width > 0 ? [u.video.width, u.video.height] : u.view;
     const now = performance.now() / 1000; // not u.time: Reduce Motion holds that still
     const hasPeople = showPeople(u.people, now);
-    gl.viewport(0, 0, width, height);
-    gl.useProgram(program);
-    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-    gl.enableVertexAttribArray(aPos);
-    gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
     gl.uniform2f(where.uVideoSize, videoWidth, videoHeight);
     gl.uniform2f(where.uView, u.view[0], u.view[1]);
     gl.uniform1f(where.uMirror, u.mirror ? 1 : 0);
@@ -167,7 +194,7 @@ export function createFxRenderer(canvas, { onError = null } = {}) {
 
   function dispose() {
     canvas.removeEventListener('webglcontextlost', onLost);
-    if (isLost) return;
+    if (isLost || isBroken) return;
     gl.deleteBuffer(buffer);
     textures.forEach((texture) => gl.deleteTexture(texture));
     gl.deleteProgram(program);

@@ -281,10 +281,33 @@ describe('WebGL renderer', () => {
     expect(gl.deleteProgram).not.toHaveBeenCalled();
   });
 
+  it('waits for a shader that is made in the background, then draws or says what went wrong', () => {
+    let isDone = false;
+    const background = (gl) => {
+      const ask = gl.getProgramParameter;
+      gl.getExtension = () => ({ COMPLETION_STATUS_KHR: 'done' });
+      gl.getProgramParameter = vi.fn((program, name) => (name === 'done' ? isDone : ask(program, name)));
+      return gl;
+    };
+    const gl = background(fakeGl());
+    const renderer = createFxRenderer(fakeCanvas(gl));
+    expect(renderer.draw(FRAME)).toBe(false);
+    expect(gl.getProgramParameter).not.toHaveBeenCalledWith(expect.anything(), gl.LINK_STATUS); // that would hold up the page
+    expect(gl.getUniformLocation).not.toHaveBeenCalled();
+    const onError = vi.fn();
+    const broken = createFxRenderer(fakeCanvas(background(fakeGl({ links: false }))), { onError });
+    isDone = true;
+    expect(renderer.draw(FRAME)).toBe(true);
+    expect(broken.draw(FRAME)).toBe(false);
+    expect(broken.draw(FRAME)).toBe(false);
+    expect(onError).toHaveBeenCalledTimes(1);
+    broken.dispose();
+  });
+
   it('returns null without WebGL or when the shader fails, so the plain camera shows', () => {
     expect(createFxRenderer(fakeCanvas(null))).toBeNull();
     const onError = vi.fn();
-    expect(createFxRenderer(fakeCanvas(fakeGl({ compiles: false })), { onError })).toBeNull();
+    expect(createFxRenderer(fakeCanvas(fakeGl({ compiles: false, links: false })), { onError })).toBeNull();
     expect(onError).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringMatching(/did not compile: bad shader/) }));
     expect(createFxRenderer(fakeCanvas(fakeGl({ links: false })), { onError })).toBeNull();
     expect(onError).toHaveBeenLastCalledWith(expect.objectContaining({ message: expect.stringMatching(/did not link: bad link/) }));
@@ -523,6 +546,8 @@ describe('ScreenFx', () => {
     const cancel = vi.spyOn(globalThis, 'cancelAnimationFrame').mockImplementation(() => {});
     const videoRef = { current: VIDEO };
     const { container, unmount } = render(<ScreenFx videoRef={videoRef} effect="kaleido" target="band" isMusicOn beat={{ flashAt: 0 }} isMirrored={false} hasCamera crowdLine={0.7} boxes={[[0.1, 0.1, 0.3, 0.5]]} />);
+    act(() => frames.at(-1)(performance.now()));
+    expect(HTMLCanvasElement.prototype.getContext).not.toHaveBeenCalled(); // the page itself shows first
     act(() => frames.at(-1)(performance.now() + 500));
     expect(gl.drawArrays).toHaveBeenCalled();
     expect(container.querySelector('.fx-canvas').classList.contains('is-on')).toBe(true);

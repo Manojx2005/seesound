@@ -1,13 +1,17 @@
 // How smoothly the app runs on a slow phone: node eval/smoothness.mjs [address of a built app] [slowdown, 4]
 // Needs Chrome. Build first (npm run build), then `npx vite preview --port 5198`. Music is played into the microphone; the models are
 // not downloaded, so this measures the page itself: missed frames, long tasks and what they were doing.
+// --flame trace.json also records a flame graph of every thread and prints the hottest functions. For readable names, build with
+// `npx vite build --minify false --outDir <folder>`. Recording slows the page: compare frame rates without it.
 import { chromium } from '@playwright/test';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { parseArgs } from 'node:util';
+import { FLAME_CATEGORIES, printFlame } from './flame.mjs';
 import { playNotes } from '../src/sound/eval/playedNotes.js';
 
-const [address = 'http://localhost:5198/', slowdown = '4'] = process.argv.slice(2);
+const { values: { flame }, positionals: [address = 'http://localhost:5198/', slowdown = '4'] } = parseArgs({ allowPositionals: true, options: { flame: { type: 'string' } } });
 const RATE = 48000;
 const folder = mkdtempSync(join(tmpdir(), 'smooth-'));
 const CHORDS = [[48, 55, 60, 64], [43, 55, 59, 62], [45, 57, 60, 64], [41, 53, 57, 60]];
@@ -60,6 +64,7 @@ async function measure(name, seconds, act = async () => {}) {
   long.toSorted((a, b) => b.ms - a.ms).slice(0, 2).forEach(({ ms, render, scripts }) => console.log(' '.repeat(28) + `${Math.round(ms)} ms, drawing ${Math.round(render)}: ${scripts.join(' ; ')}`));
 }
 
+if (flame) await browser.startTracing(page, { categories: FLAME_CATEGORIES });
 await page.goto(address);
 await page.waitForTimeout(2500);
 const paint = await page.evaluate(() => performance.getEntriesByType('paint').map(({ name, startTime }) => `${name} ${Math.round(startTime)}`).join(', '));
@@ -78,9 +83,15 @@ await measure('settings open', 3, () => page.getByRole('button', { name: /settin
 await page.keyboard.press('Escape');
 await tab('Play');
 await page.getByRole('button', { name: /sheet music/i }).first().click();
-await measure('open a score', 1.5, () => page.getByRole('button', { name: /twinkle/i }).first().click());
+await page.getByRole('button', { name: /free sheet music/i }).click();
+await measure('open a score', 1.5, () => page.locator('.sheet .row-list button.row').first().click());
 await measure('playing a score', 6);
 await measure('hearing the example', 6, () => page.getByRole('button', { name: 'Listen', exact: true }).last().click());
 console.log('errors:', JSON.stringify(errors), `memory ${((await metrics()).JSHeapUsedSize / 1e6).toFixed(0)} MB`);
+if (flame) {
+  const trace = await browser.stopTracing();
+  writeFileSync(flame, trace);
+  printFlame(JSON.parse(trace.toString()).traceEvents);
+}
 await browser.close();
 rmSync(folder, { recursive: true, force: true });

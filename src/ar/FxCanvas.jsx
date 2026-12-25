@@ -73,8 +73,9 @@ export function FxCanvas({ settings }) {
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    let renderer = canvas ? createFxRenderer(canvas) : null;
-    if (!renderer) return undefined;
+    if (!canvas) return undefined;
+    let renderer = null;
+    let isPagePainted = false;
     const watched = watchSize(canvas);
     const isPhone = isTouchDevice();
     const govern = createDrawGovernor(isPhone, settingsRef.current.minSide);
@@ -88,6 +89,17 @@ export function FxCanvas({ settings }) {
     let amount = 0;
     let shown = false;
     const loop = (now) => {
+      if (!renderer) {
+        // Starting WebGL holds the page for 0.2 s or more on a slow phone: let the page itself show first.
+        if (!isPagePainted) {
+          isPagePainted = true;
+          last = now;
+          frame = requestAnimationFrame(loop);
+          return;
+        }
+        renderer = createFxRenderer(canvas);
+        if (!renderer) return; // no WebGL: the page stays without ribbons
+      }
       frame = requestAnimationFrame(loop);
       if (now - lastDraw < pace.frameMs) return;
       if (!watched.isSeen()) { lastDraw = now; last = now; return; } // scrolled away: rest
@@ -105,6 +117,7 @@ export function FxCanvas({ settings }) {
           amount, tint, notes, maxSide: pace.maxSide,
           blooms: s.isReduced ? null : blooms.see(s.isMusicOn ? s.melody ?? null : null, now, tint[3]),
         }));
+      if (!isVisible) amount = 0; // still being made, or lost: it fades in once it can draw
       s.onFrame?.(canvas, isVisible); // now: the browser empties the canvas once it is shown
       if (isVisible !== shown) {
         shown = isVisible;
@@ -122,7 +135,7 @@ export function FxCanvas({ settings }) {
       cancelAnimationFrame(frame);
       watched.stop();
       canvas.removeEventListener('webglcontextrestored', onRestored);
-      renderer.dispose();
+      renderer?.dispose();
     };
   }, []);
 

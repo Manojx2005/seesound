@@ -17,8 +17,8 @@ export function hasClippedChannel(channels) {
   return channels.some((samples) => {
     const limit = Math.max(3, Math.ceil(samples.length * .005));
     let clipped = 0;
-    for (const value of samples) {
-      if (Math.abs(value) >= .999 && ++clipped >= limit) return true;
+    for (let i = 0; i < samples.length; i += 1) {
+      if (Math.abs(samples[i]) >= .999 && ++clipped >= limit) return true;
     }
     return false;
   });
@@ -31,11 +31,11 @@ export function hasClippedChannel(channels) {
  */
 export function mixToMono(channels) {
   if (channels.length === 0) return new Float32Array();
-  if (channels.length === 1) return Float32Array.from(channels[0]);
+  if (channels.length === 1) return new Float32Array(channels[0]); // a copy; Float32Array.from goes value by value
   const levels = channels.map(rms);
   const loudest = levels.indexOf(Math.max(...levels));
   const isDominant = levels.every((level, i) => i === loudest || level * DOMINANT_RATIO < levels[loudest]);
-  if (isDominant) return Float32Array.from(channels[loudest]);
+  if (isDominant) return new Float32Array(channels[loudest]);
 
   const out = new Float32Array(channels[0].length);
   for (const channel of channels) {

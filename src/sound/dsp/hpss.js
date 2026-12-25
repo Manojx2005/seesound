@@ -9,30 +9,26 @@ export function hpssConfig(rate, size, hop) {
   };
 }
 
-// In-place quickselect for exact median without sorting the entire window.
-function selectKth(arr, length, k) {
-  let left = 0;
-  let right = length - 1;
-  while (left < right) {
-    const pivot = arr[(left + right) >> 1];
-    let i = left;
-    let j = right;
-    while (i <= j) {
-      while (arr[i] < pivot) i += 1;
-      while (arr[j] > pivot) j -= 1;
-      if (i <= j) {
-        const tmp = arr[i];
-        arr[i] = arr[j];
-        arr[j] = tmp;
-        i += 1;
-        j -= 1;
-      }
-    }
-    if (k <= j) right = j;
-    else if (k >= i) left = i;
-    else break;
+/** Puts value into the sorted first `length` places of a list with room for one more. */
+function insertSorted(sorted, length, value) {
+  let i = length;
+  for (; i > 0 && sorted[i - 1] > value; i -= 1) sorted[i] = sorted[i - 1];
+  sorted[i] = value;
+}
+
+/** Swaps one value of a sorted list for another, keeping it sorted. */
+function replaceSorted(sorted, before, after) {
+  if (before === after) return;
+  let low = 0;
+  let high = sorted.length - 1;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if (sorted[middle] < before) low = middle + 1;
+    else high = middle;
   }
-  return arr[k];
+  if (after > before) for (; low < sorted.length - 1 && sorted[low + 1] < after; low += 1) sorted[low] = sorted[low + 1];
+  else for (; low > 0 && sorted[low - 1] > after; low -= 1) sorted[low] = sorted[low - 1];
+  sorted[low] = after;
 }
 
 // Centred soft masks (power 2). K-weighting is applied in the frequency domain;
@@ -40,21 +36,20 @@ function selectKth(arr, length, k) {
 export function percussiveLoudness(history, { timeRadius, radius, weight }) {
   if (history.length < 2 * timeRadius + 1) return null;
   const center = history[timeRadius];
-  const temporalLen = history.length;
-  const verticalLen = 2 * radius + 1;
-  const temporal = new Float64Array(temporalLen);
-  const vertical = new Float64Array(verticalLen);
+  const last = center.length - 1;
+  const temporal = new Float64Array(history.length);
+  // The bins around this one, kept sorted: from one bin to the next only one value leaves and one comes in.
+  const vertical = new Float64Array(2 * radius + 1);
+  for (let i = -radius; i <= radius; i += 1) insertSorted(vertical, i + radius, center[Math.min(last, Math.max(0, i))]);
   let drums = 0;
   let total = 0;
-  for (let bin = 1; bin < center.length; bin += 1) {
+  for (let bin = 1; bin <= last; bin += 1) {
+    replaceSorted(vertical, center[Math.max(0, bin - 1 - radius)], center[Math.min(last, bin + radius)]);
     const energy = center[bin] ** 2 * weight[bin];
     if (energy <= 1e-12) continue;
-    for (let i = 0; i < temporalLen; i += 1) temporal[i] = history[i][bin];
-    for (let i = -radius; i <= radius; i += 1) {
-      vertical[i + radius] = center[Math.min(center.length - 1, Math.max(0, bin + i))];
-    }
-    const h = selectKth(temporal, temporalLen, timeRadius) ** 2;
-    const p = selectKth(vertical, verticalLen, radius) ** 2;
+    for (let i = 0; i < temporal.length; i += 1) insertSorted(temporal, i, history[i][bin]);
+    const h = temporal[timeRadius] ** 2;
+    const p = vertical[radius] ** 2;
     const mask = p > 0 ? p / (h + p) : 0;
     drums += energy * mask ** 2;
     total += energy;

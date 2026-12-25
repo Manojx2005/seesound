@@ -76,13 +76,16 @@ function createWindowBuffer(size) {
   return {
     push(value) {
       data[write] = value;
-      write = (write + 1) % size;
-      filled = Math.min(size, filled + 1);
+      write += 1;
+      if (write === size) write = 0;
+      if (filled < size) filled += 1;
     },
     /** Copies the latest out.length samples into out (oldest first). */
     copyLatest(out) {
       const start = (write - out.length + size) % size;
-      for (let i = 0; i < out.length; i += 1) out[i] = data[(start + i) % size];
+      const first = Math.min(out.length, size - start);
+      out.set(data.subarray(start, start + first));
+      out.set(data.subarray(0, out.length - first), first);
       return out;
     },
     has: (count) => filled >= count,
@@ -90,7 +93,11 @@ function createWindowBuffer(size) {
   };
 }
 
-const rmsOf = (frame) => Math.sqrt(frame.reduce((sum, v) => sum + v * v, 0) / frame.length);
+function rmsOf(frame) {
+  let sum = 0;
+  for (let i = 0; i < frame.length; i += 1) sum += frame[i] * frame[i];
+  return Math.sqrt(sum / frame.length);
+}
 const emaAlpha = (stepSeconds, tauSeconds) => 1 - Math.exp(-stepSeconds / tauSeconds);
 const mean = (values) => values.reduce((a, b) => a + b, 0) / (values.length || 1);
 const TARGET_LEVEL = fromDbfs(DEFAULT_LOUDNESS.targetDbfs);

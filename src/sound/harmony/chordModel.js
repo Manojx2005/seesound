@@ -17,10 +17,31 @@ function decodeLayer(layer) {
   return { rows, cols, weights, bias: Float32Array.from(b) };
 }
 
-/** out = layer(input), with ReLU when `relu`. */
+/**
+ * out = layer(input), with ReLU when `relu`. Four rows at a time: the processor adds to four sums at once, and each is still
+ * added up in the same order, so the result is the same to the last bit.
+ */
 function dense(layer, input, out, relu) {
   const { rows, cols, weights, bias } = layer;
-  for (let r = 0; r < rows; r += 1) {
+  let r = 0;
+  for (; r + 3 < rows; r += 4) {
+    let a = bias[r];
+    let b = bias[r + 1];
+    let c = bias[r + 2];
+    let d = bias[r + 3];
+    for (let i = 0, at = r * cols; i < cols; i += 1, at += 1) {
+      const x = input[i];
+      a += weights[at] * x;
+      b += weights[at + cols] * x;
+      c += weights[at + 2 * cols] * x;
+      d += weights[at + 3 * cols] * x;
+    }
+    out[r] = relu && a < 0 ? 0 : a;
+    out[r + 1] = relu && b < 0 ? 0 : b;
+    out[r + 2] = relu && c < 0 ? 0 : c;
+    out[r + 3] = relu && d < 0 ? 0 : d;
+  }
+  for (; r < rows; r += 1) {
     let sum = bias[r];
     const base = r * cols;
     for (let c = 0; c < cols; c += 1) sum += weights[base + c] * input[c];
