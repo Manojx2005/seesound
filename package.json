@@ -32,7 +32,7 @@
     "eval:vision": "node scripts/eval-vision.js",
     "compare:vision": "node scripts/compare-vision.js"
   },
-  "license": "UNLICENSED",
+  "license": "MIT",
   "type": "module",
   "dependencies": {
     "@huggingface/transformers": "^4.3.2",

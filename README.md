@@ -109,4 +109,4 @@ SeeSound is a student project and still a prototype. Chords are estimates, and l
 
 ---
 
-<sub>All rights reserved for now. Some parts, such as the MAEST style model and the free guitar pieces (<a href="public/sheets/CREDITS.txt">credits</a>), are for non-commercial use only.</sub>
+<sub>SeeSound's own code is under the <a href="LICENSE">MIT licence</a>. <a href="docs/guide.md#licence">Some parts keep their own terms</a>: the MAEST style model and the free guitar pieces (<a href="public/sheets/CREDITS.txt">credits</a>) are for non-commercial use only.</sub>

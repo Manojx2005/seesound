@@ -14,6 +14,7 @@ Every feature, command, setup step and known limit in detail. For a quick look, 
 - [Contributing](#contributing)
 - [Data and privacy rules](#data-and-privacy-rules)
 - [Known limits](#known-limits)
+- [Licence](#licence)
 
 ---
 
@@ -374,4 +375,12 @@ The full plan is in `docs/plan.html` and the day-1 checklists are in `docs/week1
 
 ---
 
-*Private project. All rights reserved for now; a licence will be chosen before any public release.*
+## Licence
+
+SeeSound's own code is under the [MIT licence](../LICENSE). These parts are not covered by it and keep their own terms:
+
+- **`src/maest/`**: follows the code of [MAEST](https://github.com/palonso/MAEST) (MTG-UPF), which is under AGPL-3.0. The model itself is for non-commercial use only.
+- **`public/sheets/*.mscz`**: CC BY-NC-SA 4.0, [credits](../public/sheets/CREDITS.txt), non-commercial use only.
+- **Chord data and what is derived from it**: CC BY 4.0, CC0 and MIT, [credits](../public/progression-credits.txt) and [sources](../data/progressions/SOURCES.md).
+- **Test set lists and labels in `data/`**: the clips, images and annotations they describe belong to their owners; see the `license` or `licence` column and the README or card beside each.
+- **Models, libraries and services** the app downloads or calls: see [Licences of the models](#licences-of-the-models).

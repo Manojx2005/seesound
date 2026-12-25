@@ -53,6 +53,7 @@ Not done or not known:
 - **AR.** Looks must be beautiful first, not a camera filter or loose shapes floating about, and give people a reason to come back. Never blur faces or the picture. It must suit daily life, not only concerts. Colours must be easy to see and tell apart. Ribbons go behind people.
 - **Cheap phone microphones.** Detection must work through one. Score every accuracy change under the "Cheap phone mic" condition in `src/sound/eval/degrade.js` as well as clean.
 - **Non-commercial.** Data under licences such as CC BY-NC is allowed, with credit in `data/progressions/SOURCES.md`.
+- **MIT for our own code.** The parts with other terms are listed under "Licence" in `docs/guide.md`; add to that list when something from outside comes in. `src/maest/features.js` is a port of AGPL code: do not count it as ours.
 - **Private by default.** Sound stays on the device.
 
 ## Working rules
