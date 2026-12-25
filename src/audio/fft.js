@@ -1,4 +1,4 @@
-// Shared spectral helpers (MAEST features, harmony and beat tracking).
+// Shared spectral helpers (harmony, notes and beat tracking).
 
 /** Periodic Hann window (matches numpy/transformers window_function default). */
 export function hannWindow(length) {

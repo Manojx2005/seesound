@@ -81,9 +81,9 @@ describe('music terms', () => {
     expect(keyLabel('C major')).toBe('C major');
   });
 
-  it('translates genre families, Discogs genres and visual words, keeping unknown names', () => {
+  it('translates genre families, genres and visual words, keeping unknown names', () => {
     expect(genreName('Rock')).toBe('ロック');
-    expect(genreName('Funk / Soul')).toBe('ファンク / ソウル');
+    expect(genreName('Hip Hop')).toBe('ヒップホップ');
     expect(genreName('City Pop')).toBe('City Pop');
     expect(visualWord('hue')).toBe('色相');
     expect(paramLabel(undefined, 'missing.id')).toBe('missing.id');

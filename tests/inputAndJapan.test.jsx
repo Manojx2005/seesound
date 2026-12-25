@@ -86,9 +86,4 @@ describe('JapanCard', () => {
     rerender(<JapanCard japanese={japan(0.2)} isJapanese={false} status="ready" />);
     expect(screen.getAllByRole('listitem').map((row) => row.textContent)).toEqual(['This does not sound like Japanese music.']);
   });
-
-  test('shows the MAEST style with its source when MAEST found it', () => {
-    render(<JapanCard japanese={{ japanese: 0.6, top: { id: 'maest', label: 'City Pop' }, ranked: [], source: 'MAEST' }} isJapanese status="ready" />);
-    expect(screen.getByRole('listitem').textContent).toBe('City PopMAEST');
-  });
 });

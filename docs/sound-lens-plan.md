@@ -40,7 +40,7 @@ Out of scope here: the colour mapping itself (profiles, `mapping.json`), the fin
 | Session and data flow | `src/hooks/useGenreListener.js` (322 lines) | Owns the engine, a 30 s ring buffer (`src/audio/ringBuffer.js`), the harmony tracker (run on each chunk, ~1 ms), the AST worker (last **6 s**, 16 kHz) and the MAEST worker (last **30 s**, every 5–15 s) |
 | Harmony and rhythm | `src/harmony/tracker.js` (+ `chroma.js`, `chords.js`, `key.js`, `colors.js`), `src/rhythm/` | Decimates to ~11 kHz; hop 256 (~21 ms); onset FFT 1024; chroma FFT 4096; tempo 60–180 BPM from 8 s of onsets; chord = 24 major/minor triads; key = Krumhansl–Schmuckler; **assumes A = 440 Hz** |
 | AST | `src/model/classifier.worker.js`, `src/genre/` | Scores all **527 AudioSet labels**, but `pickScores(…, RELEVANT_LABELS)` keeps only ~50 genre labels. Moods, instruments, voice, applause/crowd, reverb and distortion are thrown away |
-| MAEST | `src/model/deep.worker.js`, `src/maest/` | 400 Discogs styles |
+| MAEST | removed in December 2026, see [detailed-styles.md](detailed-styles.md) | 400 Discogs styles |
 | CLAP | `classifier.worker.js`, `src/style/` | Audio embedding (512-d) compared with precomputed text embeddings (`npm run build:styles`) |
 | Page | `src/App.jsx`, `src/components/*` | Stage, Controls, Scores, Harmony, JapanCard, SongCard; dark styling in `src/styles.css` |
 | Output format | `toMusicFrame()` in `src/genre/scoring.js` | `MusicFrame` has genre only; `mood`, `instruments`, `features` are *planned* fields |

@@ -10,17 +10,12 @@ function noteFor(japanese, status) {
   return status === 'loading' ? t('japan.loading') : t('japan.pending');
 }
 
-/** Rows for the likely styles; MAEST names one style without a share, so its row shows the source instead. */
-function styleRows(japanese) {
-  if (japanese.source === 'MAEST') {
-    return [{ id: 'maest', label: japanese.top.label, score: japanese.japanese, text: japanese.source }];
-  }
-  return (japanese.ranked ?? []).map(({ id, label, share }) => ({ id, label, score: share }));
-}
+/** Rows for the likely styles, each with its share. */
+const styleRows = (japanese) => (japanese.ranked ?? []).map(({ id, label, share }) => ({ id, label, score: share }));
 
 /**
  * How likely the music is Japanese, and which style.
- * japanese: fused CLAP + MAEST verdict ({ japanese, top, ranked, source }); isJapanese: steady on/off.
+ * japanese: the verdict of CLAP or of the song itself ({ japanese, top, ranked }); isJapanese: steady on/off.
  */
 export function JapanCard({ japanese, isJapanese, status }) {
   useLang();

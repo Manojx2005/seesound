@@ -124,7 +124,6 @@ export const JA = Object.freeze({
   'lang.label': '言語',
   'source.label': '音源',
   'foot.quick': ({ runtime }) => `ジャンル判定: AST（AudioSet）${runtime ? `・${runtime}` : ''}`,
-  'foot.deep': '詳細スタイル: MAEST（Discogs）{ms} ms',
   'foot.local': '音はこのブラウザの中だけで調べます。曲名や歌詞を探すときだけ、必要な情報を送ります。',
   quote: '「{text}」',
 
@@ -163,12 +162,7 @@ export const JA = Object.freeze({
   'meter.input': '入力レベル',
 
   'genres.title': 'ジャンル',
-  'genres.titleStyles': 'ジャンル',
   'genres.empty': '少しお待ちください',
-  'deep.pending': 'くわしいジャンルを準備中',
-  'deep.loadingMb': 'くわしいジャンルを準備中… {loaded} / {total} MB',
-  'deep.loading': 'くわしいジャンルを準備中…',
-  'deep.error': 'くわしいジャンルを読み込めませんでした',
 
   'instruments.title': '楽器',
   'instruments.empty': '少しお待ちください',

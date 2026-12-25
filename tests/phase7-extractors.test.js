@@ -167,12 +167,10 @@ describe('Phase 7 space, structure, loudness range, meter, and melody extractors
     const stereo = stereoStats([samples.subarray(0, 2048), samples.subarray(0, 2048)], false);
     engine.receiveModel({
       heads: { context: { Applause: 0.7 }, event: { Rain: 0.4 }, effect: { Distortion: 0.2, Reverberation: 0.3 } },
-      detail: { top: 'City Pop', genre: 'Pop', label: 'Pop · City Pop', score: 0.74 },
     });
     const frames = engine.push(samples, { stereo });
     const latest = frames.at(-1);
     expect(isLensFrame(latest)).toBe(true);
-    expect(latest.params['style.detail'].raw.label).toBe('Pop · City Pop');
     expect(latest.params['context.applause'].raw).toBe(0.7);
     expect(latest.params['sound.event.rain'].raw).toBe(0.4);
 

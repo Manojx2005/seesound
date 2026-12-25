@@ -8,7 +8,6 @@ import { LangSwitch } from './nav/AppHeader.jsx';
 function aboutText(model, display) {
   const parts = [t('foot.quick', { runtime: model.runtime })];
   if (display?.ms) parts.push(`${Math.round(display.ms)} ms`);
-  if (display?.deepMs) parts.push(t('foot.deep', { ms: Math.round(display.deepMs) }));
   return parts.join(' · ');
 }
 

@@ -19,13 +19,12 @@ const GENRES = Object.freeze({
   'Salsa music': 'サルサ', Flamenco: 'フラメンコ', 'Music of Africa': 'アフリカの音楽', Afrobeat: 'アフロビート', 'Music of Asia': 'アジアの音楽',
   'Carnatic music': 'カルナータカ音楽', 'Music of Bollywood': 'ボリウッド音楽', 'Vocal music': '声楽', 'A capella': 'アカペラ',
   'Christian music': 'キリスト教音楽', 'Gospel music': 'ゴスペル',
-  // Discogs top-level genres (MAEST)
-  Blues: 'ブルース', 'Brass & Military': 'ブラス & 軍楽', "Children's": '子ども向け',
-  'Folk, World, & Country': 'フォーク・ワールド・カントリー', 'Funk / Soul': 'ファンク / ソウル', 'Hip Hop': 'ヒップホップ',
-  Jazz: 'ジャズ', Latin: 'ラテン', 'Non-Music': '音楽以外', Reggae: 'レゲエ', 'J-pop': 'J-POP', 'J-Pop': 'J-POP', 'Stage & Screen': '舞台・映画音楽',
+  // Genre names as shops and song services write them
+  Blues: 'ブルース', 'Hip Hop': 'ヒップホップ',
+  Jazz: 'ジャズ', Latin: 'ラテン', Reggae: 'レゲエ', 'J-pop': 'J-POP', 'J-Pop': 'J-POP',
 });
 
-/** Genre-family or Discogs genre name. Detailed style names (e.g. "City Pop") stay as they are. */
+/** Genre-family or genre name. Names without a translation (e.g. "City Pop") stay as they are. */
 export const genreName = (name) => translateWord(name, GENRES);
 
 const REFERENCES = Object.freeze({

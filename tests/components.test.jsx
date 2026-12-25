@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { Controls, DockStatus, LoadProgress } from '../src/components/Controls.jsx';
-import { DeepNote, GenreList } from '../src/components/Scores.jsx';
+import { GenreList } from '../src/components/Scores.jsx';
 import { Stage } from '../src/components/Stage.jsx';
 import { createLevelStore } from '../src/hooks/levelStore.js';
 import { summarize } from '../src/genre/scoring.js';
@@ -102,32 +102,19 @@ describe('scores', () => {
   test('GenreList shows a hint before results, then ranked rows', () => {
     const { rerender } = render(<GenreList rows={undefined} />);
     expect(screen.getByText(/A few seconds/)).toBeTruthy();
-    rerender(<GenreList rows={genreRows(summarize({ Music: 0.9, Techno: 0.6, Jazz: 0.2 }), null)} />);
+    rerender(<GenreList rows={genreRows(summarize({ Music: 0.9, Techno: 0.6, Jazz: 0.2 }))} />);
     const rows = screen.getAllByRole('listitem');
     expect(rows[0].textContent).toContain('Techno');
     expect(rows[0].textContent).toContain('60%');
   });
 });
 
-describe('GenreList with MAEST styles and DeepNote', () => {
-  test('shows the family of a detailed style on request', () => {
-    render(<GenreList rows={[{ label: 'Electronic---House', name: 'House', group: 'Electronic', color: '#00c8ff', score: 0.59 }]} isDetailed />);
+describe('GenreList in detail', () => {
+  test('shows the family of a genre on request', () => {
+    render(<GenreList rows={[{ label: 'House music', name: 'House', group: 'Electronic', color: '#00c8ff', score: 0.59 }]} />);
     expect(screen.getByRole('heading', { name: 'Styles' })).toBeTruthy();
     expect(screen.getByRole('listitem').textContent).toBe('House59%');
     fireEvent.click(screen.getByRole('button', { name: 'More styles' }));
     expect(screen.getByRole('listitem').textContent).toBe('HouseElectronic59%');
-  });
-
-  test('DeepNote explains loading, failure, and hides when ready', () => {
-    const { rerender, container } = render(<DeepNote status={{ status: 'waiting', loaded: 0, total: 0 }} />);
-    expect(container.textContent).toMatch(/on the way/);
-    rerender(<DeepNote status={{ status: 'loading', loaded: 40e6, total: 92e6 }} />);
-    expect(container.textContent).toMatch(/40 of 92 MB/);
-    rerender(<DeepNote status={{ status: 'loading', loaded: 0, total: 0 }} />);
-    expect(container.textContent).toBe('Loading more styles…');
-    rerender(<DeepNote status={{ status: 'error' }} />);
-    expect(container.textContent).toMatch(/could not be loaded/);
-    rerender(<DeepNote status={{ status: 'ready' }} />);
-    expect(container.textContent).toBe('');
   });
 });

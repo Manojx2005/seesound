@@ -43,6 +43,7 @@ Not done or not known:
 - On an Android phone World fell into blocks of 8 by 8 pixels: it seems to keep moving pixels that have left a shader loop. In the looks' shaders, running on after a `break` or `continue` must change nothing (`e2e/ar-vision-gpu.spec.js`). The fix was confirmed there. On a desktop GPU, per pixel, Bloom costs about 0.6 of the ribbons, Door 1.2 and World 1.5. Each look draws as sharply as the device keeps smooth (`src/ar/vision/sharpness.js`): the user found 512 pixels far too coarse. Slowing the processor in Chrome does not slow the GPU: time the GPU too.
 - Chord model v6 stays after two rounds of fine-tuning (`eval/reports/chord_finetune.md`). The second candidate is 0.3 to 0.7 points better live, also on real pop, but not on opened files, and it lost a held chord. The test songs have been used twice: judging another model needs new ones. The 27 held-out songs are no longer available.
 - Bass guitar in a full band is mostly missed.
+- Detailed styles (House, City Pop) are gone with MAEST, whose code is AGPL. The user wants to build our own: start from `docs/detailed-styles.md`, and never copy or translate the old `src/maest/features.js` out of git history.
 - Titles found online and Japanese-style detection are not measured on real Japanese songs.
 
 ## What the user wants
@@ -53,7 +54,7 @@ Not done or not known:
 - **AR.** Looks must be beautiful first, not a camera filter or loose shapes floating about, and give people a reason to come back. Never blur faces or the picture. It must suit daily life, not only concerts. Colours must be easy to see and tell apart. Ribbons go behind people.
 - **Cheap phone microphones.** Detection must work through one. Score every accuracy change under the "Cheap phone mic" condition in `src/sound/eval/degrade.js` as well as clean.
 - **Non-commercial.** Data under licences such as CC BY-NC is allowed, with credit in `data/progressions/SOURCES.md`.
-- **MIT for our own code.** The parts with other terms are listed under "Licence" in `docs/guide.md`; add to that list when something from outside comes in. `src/maest/features.js` is a port of AGPL code: do not count it as ours.
+- **MIT for our own code.** The parts with other terms are listed under "Licence" in `docs/guide.md`; add to that list when something from outside comes in.
 - **Private by default.** Sound stays on the device.
 
 ## Working rules

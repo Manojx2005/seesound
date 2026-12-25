@@ -67,7 +67,7 @@ export default function App() {
   }, [melodyStore, checkScore, showToLens]);
   const listener = useGenreListener(onChunk);
   const {
-    model, deepStatus, styleStatus, session, harmony, levelStore, player, inputs, inputId, chooseInput, startMicrophone, startDevice, startFile, stop,
+    model, styleStatus, session, harmony, levelStore, player, inputs, inputId, chooseInput, startMicrophone, startDevice, startFile, stop,
   } = listener;
   const isActive = ['starting', 'listening', 'silent'].includes(session.status);
   const isListening = LIVE.has(session.status);
@@ -91,9 +91,6 @@ export default function App() {
   const heard = useHeardSongs({
     session, sessionKey: listener.sessionKey, harmony, levelStore, music: display?.music, file: listener.currentFile, chart: chordChart.chart, match, ownSong,
   });
-  const { setSongKnown } = listener;
-
-  useEffect(() => { setSongKnown(Boolean(match)); }, [match, setSongKnown]);
   useEffect(() => {
     if (session.status === 'stopped' || session.status === 'idle') lens.finishLive();
   }, [session.status, lens.finishLive]);
@@ -203,7 +200,7 @@ export default function App() {
       {sheet?.id === 'settings' && <SettingsSheet model={model} display={display} inputs={inputs} inputId={inputId} onChooseInput={chooseInput}
         isFlashOn={isFlashOn} onFlash={setFlash} labHref={LAB_HREF} onClose={closeSheet} />}
       {sheet?.id === 'colours' && <ColoursSheet musicalKey={isListening ? harmony.key : null} chord={isListening ? harmony.changes.at(-1) ?? null : null} onClose={closeSheet} />}
-      {sheet?.id === 'heard' && <HeardSheet display={display} deepStatus={deepStatus} styleStatus={styleStatus} onClose={closeSheet} />}
+      {sheet?.id === 'heard' && <HeardSheet display={display} styleStatus={styleStatus} onClose={closeSheet} />}
       {sheet?.id === 'details' && <DetailsSheet group={sheet.group} lens={lens} stopLive={stop} changes={harmony.changes} music={isListening ? display?.music ?? null : null} instruments={display?.instruments ?? null}
         fileAnalysis={fileAnalysis} player={player} hasFile={Boolean(listener.currentFile)} onClose={closeSheet} />}
       {sheet?.id === 'phone' && <PhoneSheet onClose={closeSheet} />}

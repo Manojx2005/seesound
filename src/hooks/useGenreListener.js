@@ -9,11 +9,10 @@ import { resample, rms } from '../audio/resample.js';
 import { smoothScores, summarize, toMusicFrame } from '../genre/scoring.js';
 import { applyHarmonyEvents, initialHarmony, isSameHarmonyView } from '../harmony/state.js';
 import { createHarmonyTracker } from '../harmony/tracker.js';
-import { summarizeMaest } from '../maest/styles.js';
 import { initialInstruments, shownInstruments, updateInstruments } from '../sound/instruments.js';
 import styleEmbeddings from '../style/styleEmbeddings.json';
 import { japaneseSummary, loadStyleVectors, scoreStyles } from '../style/styles.js';
-import { auraFamilies, fuseJapanese, genreRows, headlineCandidate } from '../ui/display.js';
+import { genreRows, headlineCandidate } from '../ui/display.js';
 import { emaAlpha, hysteresis, meterLevel, stableOrder, stickyChoice } from '../ui/stabilize.js';
 import { createLevelStore } from './levelStore.js';
 import { useAudioInputs } from './useAudioInputs.js';
@@ -24,26 +23,23 @@ const MIC_SOURCES = new Set(['microphone', 'device']);
 
 const STYLE_VECTORS = loadStyleVectors(styleEmbeddings);
 
-const BUFFER_SECONDS = 30; // MAEST listens to the last 30 s
+const BUFFER_SECONDS = 30; // the longest stretch of sound anything may ask for
 const FAST_WINDOW_SECONDS = 6; // AST + CLAP use the last 6 s, so they react quickly to a new song
 const MIN_SECONDS = 2; // first fast analysis after this much audio
-const DEEP_MIN_SECONDS = 8; // first MAEST analysis after this much audio
-const DEEP_INTERVAL_MS = 5000; // MAEST at most this often…
-const DEEP_INTERVAL_KNOWN_MS = 15000; // …and less often once the song is identified (frees the CPU)
 const SONG_CLIP_RATE = 16000; // sample rate of clips sent for song identification
 const TICK_MS = 250;
 const SILENCE_DBFS = -68;
 const SILENT_TICKS = 4; // ~1 s of silence before the status says so (avoids flicker between notes)
-const TAU = Object.freeze({ fast: 2500, style: 3500, deep: 6000 }); // smoothing time constants (ms)
+const TAU = Object.freeze({ fast: 2500, style: 3500 }); // smoothing time constants (ms)
 const JAPANESE_SWITCH = Object.freeze({ on: 0.55, off: 0.4 });
 const BOOST_SWITCH = Object.freeze({ on: 9, off: 4 }); // dB of boost before the "quiet input" hint shows / hides
 const ORDER_MARGIN = 0.04; // list rows swap only when one beats the other by 4 points
 
 function newRunState() {
   return {
-    fast: null, fastAt: 0, style: null, styleAt: 0, deep: null, deepAt: 0,
-    summary: null, japan: null, deepSummary: null, instruments: initialInstruments, hasInstruments: false,
-    headline: null, rowOrder: [], isJapanese: false, isBoosted: false, silentTicks: 0, gainDb: 0, ms: null, deepMs: null,
+    fast: null, fastAt: 0, style: null, styleAt: 0,
+    summary: null, japan: null, instruments: initialInstruments, hasInstruments: false,
+    headline: null, rowOrder: [], isJapanese: false, isBoosted: false, silentTicks: 0, gainDb: 0, ms: null,
   };
 }
 
@@ -67,13 +63,12 @@ export function startErrorText(error, { isFile = false } = {}) {
 export const mayBeAudio = ({ type }) => !type || type.startsWith('audio/') || type.startsWith('video/');
 
 /**
- * Runs the audio engine and both model workers, and turns live audio into a
+ * Runs the audio engine and the model worker, and turns live audio into a
  * steady display (headline, genre rows, Japanese verdict, aura).
  * session.status: 'idle' | 'starting' | 'listening' | 'silent' | 'ended' | 'stopped' | 'error'
  */
 export function useGenreListener(onChunk) {
   const [model, setModel] = useState({ status: 'loading', loaded: 0, total: 0, error: null, runtime: null });
-  const [deepStatus, setDeepStatus] = useState({ status: 'waiting', loaded: 0, total: 0 });
   const [styleStatus, setStyleStatus] = useState('loading');
   const [session, setSession] = useState({ status: 'idle', source: null, error: null });
   const [display, setDisplay] = useState(null);
@@ -84,9 +79,9 @@ export function useGenreListener(onChunk) {
   const [currentFile, setCurrentFile] = useState(null); // the audio file being analysed (null for the mic)
   const { inputs, inputId, setInputId, refreshInputs } = useAudioInputs();
   const live = useRef({
-    fastWorker: null, deepWorker: null, engine: null, opening: null, turn: 0, needsModel: false, buffer: null, harmony: null, harmonyState: initialHarmony, active: false,
-    fastBusy: false, deepBusy: false, isModelReady: false, isDeepReady: false,
-    lastDeepAt: 0, levelFrame: 0, level: 0, shownLevel: 0, shownAt: 0, run: newRunState(), sessionRef: { status: 'idle', source: null }, deepIntervalMs: DEEP_INTERVAL_MS,
+    fastWorker: null, engine: null, opening: null, turn: 0, needsModel: false, buffer: null, harmony: null, harmonyState: initialHarmony, active: false,
+    fastBusy: false, isModelReady: false,
+    levelFrame: 0, level: 0, shownLevel: 0, shownAt: 0, run: newRunState(), sessionRef: { status: 'idle', source: null },
   });
   live.current.sessionRef = session;
 
@@ -97,13 +92,13 @@ export function useGenreListener(onChunk) {
     const { run } = state;
     if (!run.summary) return;
     const now = performance.now();
-    const japanese = fuseJapanese(run.japan, run.deepSummary);
+    const japanese = run.japan;
     run.isJapanese = hysteresis(run.isJapanese, japanese?.japanese ?? 0, JAPANESE_SWITCH);
     run.isBoosted = hysteresis(run.isBoosted, run.gainDb, BOOST_SWITCH);
-    const rows = stableOrder(run.rowOrder, genreRows(run.summary, run.deepSummary), ORDER_MARGIN);
+    const rows = stableOrder(run.rowOrder, genreRows(run.summary), ORDER_MARGIN);
     run.rowOrder = rows.map((r) => r.label);
     const candidate = headlineCandidate({
-      summary: run.summary, session: state.sessionRef, deep: run.deepSummary, japanese, isJapanese: run.isJapanese, order: run.rowOrder,
+      summary: run.summary, session: state.sessionRef, japanese, isJapanese: run.isJapanese, order: run.rowOrder,
     });
     run.headline = stickyChoice(run.headline, candidate.key, candidate, now);
     setDisplay({
@@ -111,14 +106,12 @@ export function useGenreListener(onChunk) {
       rows,
       japanese,
       isJapanese: run.isJapanese,
-      aura: auraFamilies(run.summary, run.deepSummary),
+      aura: run.summary.families,
       music: run.summary.music,
       frame: toMusicFrame(now, run.summary),
       gainDb: run.gainDb,
       isBoosted: run.isBoosted,
       ms: run.ms,
-      deepMs: run.deepMs,
-      hasDeep: Boolean(run.deepSummary),
       instruments: run.hasInstruments ? shownInstruments(run.instruments) : null,
     });
   }, []);
@@ -140,13 +133,11 @@ export function useGenreListener(onChunk) {
     state.fastWorker.postMessage({ type: 'load' });
   }, []);
 
-  // Fast worker (AST + CLAP) and deep worker (MAEST).
+  // The model worker (AST + CLAP).
   useEffect(() => {
     const state = live.current;
     const fast = new Worker(new URL('../model/classifier.worker.js', import.meta.url), { type: 'module' });
-    const deep = new Worker(new URL('../model/deep.worker.js', import.meta.url), { type: 'module' });
     state.fastWorker = fast;
-    state.deepWorker = deep;
 
     // A result still on its way when another song starts is about the old one.
     const isCurrentRun = () => state.active && state.lensJob?.run === state.run;
@@ -161,8 +152,6 @@ export function useGenreListener(onChunk) {
       else if (data.type === 'ready') {
         state.isModelReady = true;
         setModel((m) => ({ ...m, status: 'ready', runtime: data.runtime ?? null }));
-        setDeepStatus((d) => ({ ...d, status: 'loading' }));
-        deep.postMessage({ type: 'load' }); // start the big download only after the fast model works
       } else if (data.type === 'style-ready') {
         setStyleStatus('ready');
       } else if (data.type === 'style-error') setStyleStatus('error');
@@ -175,7 +164,6 @@ export function useGenreListener(onChunk) {
           state.run.lensModel = {
             heads: data.heads,
             genre: toMusicFrame(0, state.run.summary).genre,
-            detail: state.run.lensModel?.detail ?? null,
             embedding: state.run.lensModel?.embedding ?? null,
           };
         }
@@ -211,41 +199,12 @@ export function useGenreListener(onChunk) {
     };
     fast.onerror = (event) => setModel((m) => ({ ...m, status: 'error', error: t('error.workerCrashed', { message: event.message }) }));
 
-    deep.onmessage = ({ data }) => {
-      if (data.type === 'progress') setDeepStatus((d) => ({ ...d, loaded: data.loaded, total: data.total }));
-      else if (data.type === 'ready') {
-        state.isDeepReady = true;
-        setDeepStatus((d) => ({ ...d, status: 'ready' }));
-      } else if (data.type === 'result') {
-        state.deepBusy = false;
-        if (!state.active) return;
-        state.run.deepSummary = summarizeMaest(smoothInto('deep', data.scores, TAU.deep));
-        const topDetail = state.run.deepSummary?.top;
-        state.run.lensModel = {
-          ...(state.run.lensModel ?? {}),
-          detail: topDetail ? {
-            top: topDetail.style,
-            genre: topDetail.genre,
-            label: `${topDetail.genre} · ${topDetail.style}`,
-            score: topDetail.score,
-          } : null,
-        };
-        state.run.deepMs = data.ms;
-        publish();
-      } else if (data.type === 'error') {
-        state.deepBusy = false;
-        if (data.id === undefined) setDeepStatus((d) => ({ ...d, status: 'error' }));
-      }
-    };
-    deep.onerror = () => setDeepStatus((d) => ({ ...d, status: 'error' }));
-
     fast.postMessage({ type: 'load' });
     globalThis.addEventListener('online', retryModel);
     return () => {
       globalThis.removeEventListener('online', retryModel);
       state.turn += 1;
       fast.terminate();
-      deep.terminate();
       state.engine?.stop();
     };
   }, [publish, retryModel]);
@@ -271,14 +230,6 @@ export function useGenreListener(onChunk) {
         const id = Date.now();
         state.lensJob = { id, run };
         state.fastWorker.postMessage({ type: 'classify', id, audio: recent, sampleRate: rate }, [recent.buffer]);
-      }
-
-      const now = performance.now();
-      if (state.isDeepReady && !state.deepBusy && buffer.size >= rate * DEEP_MIN_SECONDS && now - state.lastDeepAt >= state.deepIntervalMs) {
-        const audio = buffer.latest(rate * BUFFER_SECONDS);
-        state.deepBusy = true;
-        state.lastDeepAt = now;
-        state.deepWorker.postMessage({ type: 'classify', id: Date.now(), audio, sampleRate: rate }, [audio.buffer]);
       }
     }, TICK_MS);
     return () => clearInterval(timer);
@@ -333,15 +284,9 @@ export function useGenreListener(onChunk) {
     state.harmonyState = initialHarmony;
     setHarmony(initialHarmony);
     state.run = newRunState();
-    state.lastDeepAt = 0;
     setDisplay(null);
     setSessionKey((k) => k + 1);
   };
-
-  /** Run MAEST less often once the song is identified, to keep the CPU free. */
-  const setSongKnown = useCallback((isKnown) => {
-    live.current.deepIntervalMs = isKnown ? DEEP_INTERVAL_KNOWN_MS : DEEP_INTERVAL_MS;
-  }, []);
 
   /** The last `seconds` of audio at `rate` Hz, level-normalised (for song identification), or null if not enough yet. */
   const getClip = useCallback((seconds, rate = SONG_CLIP_RATE) => {
@@ -467,7 +412,7 @@ export function useGenreListener(onChunk) {
   const setMuted = useCallback((isMuted) => live.current.engine?.setMuted(isMuted), []);
 
   return {
-    model, deepStatus, styleStatus, session, display, harmony, levelStore, player, sessionKey, getClip, setSongKnown, currentFile,
+    model, styleStatus, session, display, harmony, levelStore, player, sessionKey, getClip, currentFile,
     inputs, inputId, chooseInput, startMicrophone, startDevice, startFile, stop, reset, setMuted,
   };
 }

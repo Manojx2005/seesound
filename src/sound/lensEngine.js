@@ -248,7 +248,6 @@ export function createLensEngine({ sampleRate, profile = null, affectHead = null
       ...semanticValues(result?.heads),
       ...descriptors,
       'style.genre': reading(result?.genre ?? null, result?.genre?.scores[result.genre.top] ?? 0),
-      'style.detail': reading(result?.detail ?? null, result?.detail?.score ?? 0),
     }));
   }
 

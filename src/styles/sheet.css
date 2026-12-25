@@ -24,7 +24,6 @@
 .settings .lang-switch button[aria-pressed="true"] { background: var(--ink); color: var(--on-light); }
 
 .heard { display: grid; gap: 28px; }
-.deep-note { margin: 4px 0 0; color: var(--mute); font-size: 13px; }
 
 @media (max-width: 720px) {
   .sheet, .sheet.is-narrow, .sheet.is-wide { --sheet-x: 0; --sheet-y: 64px; inset: auto 0 0; width: 100%; height: fit-content; max-height: 86svh; border-radius: 28px 28px 0 0; display: none; }

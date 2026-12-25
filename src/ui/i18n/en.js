@@ -123,7 +123,6 @@ export const EN = Object.freeze({
   'lang.label': 'Language',
   'source.label': 'Audio source',
   'foot.quick': ({ runtime }) => `Quick genres: AST (AudioSet)${runtime ? ` on ${runtime}` : ''}`,
-  'foot.deep': 'detailed styles: MAEST (Discogs) {ms} ms',
   'foot.local': 'Your sound is analysed in this browser. Nothing is sent unless you ask for a song’s name or lyrics.',
   quote: '“{text}”',
 
@@ -162,12 +161,7 @@ export const EN = Object.freeze({
   'meter.input': 'Input level',
 
   'genres.title': 'Styles',
-  'genres.titleStyles': 'Styles',
   'genres.empty': 'A few seconds, please',
-  'deep.pending': 'More styles are on the way',
-  'deep.loadingMb': 'Loading more styles… {loaded} of {total} MB',
-  'deep.loading': 'Loading more styles…',
-  'deep.error': 'Detailed styles could not be loaded',
 
   'instruments.title': 'Instruments',
   'instruments.empty': 'A few seconds, please',

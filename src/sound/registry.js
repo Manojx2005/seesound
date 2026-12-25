@@ -51,10 +51,6 @@ export const PARAMETERS = Object.freeze([
     'AudioSet genre scores with the existing music and genre thresholds.', {
       source: 'ast', rate: 'model', kind: 'category', plot: 'confidence', research: ['Curwen 2018'], visual: ['hue'],
     }),
-  parameter('style.detail', 'style', 'Detailed style', 'The specific Discogs genre and style from the deep classifier.', '', null,
-    'Top smoothed MAEST Discogs style score over the last 30 seconds.', {
-      source: 'maest', rate: 'model', kind: 'category', plot: 'confidence', research: ['Curwen 2018'], visual: ['hue', 'texture'],
-    }),
   parameter('level.loudnessMomentary', 'level', 'Momentary loudness', 'Perceived loudness over the last 0.4 seconds, relative to the digital input.', 'LUFS', [-75, 0],
     'BS.1770-4 K-weighted mono power, updated every 100 ms.', loud),
   parameter('level.loudnessShortTerm', 'level', 'Short-term loudness', 'Perceived loudness over the last three seconds, relative to the digital input.', 'LUFS', [-75, 0],
