@@ -6,6 +6,7 @@ import { createAudioEngine } from '../audio/audioEngine.js';
 import { normalizeLoudness, toDbfs } from '../audio/loudness.js';
 import { createRingBuffer } from '../audio/ringBuffer.js';
 import { resample, rms } from '../audio/resample.js';
+import { likelyFamilies } from '../genre/blend.js';
 import { smoothScores, summarize, toMusicFrame } from '../genre/scoring.js';
 import { applyHarmonyEvents, initialHarmony, isSameHarmonyView } from '../harmony/state.js';
 import { createHarmonyTracker } from '../harmony/tracker.js';
@@ -39,7 +40,7 @@ function newRunState() {
   return {
     fast: null, fastAt: 0, style: null, styleAt: 0,
     summary: null, japan: null, instruments: initialInstruments, hasInstruments: false,
-    headline: null, rowOrder: [], isJapanese: false, isBoosted: false, silentTicks: 0, gainDb: 0, ms: null,
+    headline: null, glow: null, rowOrder: [], isJapanese: false, isBoosted: false, silentTicks: 0, gainDb: 0, ms: null,
   };
 }
 
@@ -64,7 +65,7 @@ export const mayBeAudio = ({ type }) => !type || type.startsWith('audio/') || ty
 
 /**
  * Runs the audio engine and the model worker, and turns live audio into a
- * steady display (headline, genre rows, Japanese verdict, aura).
+ * steady display (headline, genre rows, Japanese verdict, glow).
  * session.status: 'idle' | 'starting' | 'listening' | 'silent' | 'ended' | 'stopped' | 'error'
  */
 export function useGenreListener(onChunk) {
@@ -101,12 +102,14 @@ export function useGenreListener(onChunk) {
       summary: run.summary, session: state.sessionRef, japanese, isJapanese: run.isJapanese, order: run.rowOrder,
     });
     run.headline = stickyChoice(run.headline, candidate.key, candidate, now);
+    const likely = run.summary.state === 'no-music' ? [] : likelyFamilies(run.summary.families);
+    run.glow = stickyChoice(run.glow, likely.map(({ id, weight }) => id + weight).join(), likely, now);
     setDisplay({
       headline: run.headline.value,
       rows,
       japanese,
       isJapanese: run.isJapanese,
-      aura: run.summary.families,
+      glow: run.glow.value,
       music: run.summary.music,
       frame: toMusicFrame(now, run.summary),
       gainDb: run.gainDb,

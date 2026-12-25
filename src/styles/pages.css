@@ -59,7 +59,7 @@
 
 /* Full screen: only the chord and its ribbons. */
 .app:fullscreen { background: var(--bg); overflow: hidden; }
-.app:fullscreen :is(.top, .dock, .stage, .live-poster) { display: none; }
+.app:fullscreen :is(.top, .dock, .stage, .style-glow, .live-poster) { display: none; }
 .app:fullscreen > main { padding: 0; }
 .app:fullscreen .live-stage .big-chord { --chord-size: clamp(130px, min(28vw, 56svh), 620px); }
 .app:fullscreen .stage-lyric { bottom: 5svh; }

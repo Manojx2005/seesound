@@ -35,6 +35,7 @@ import { songScore } from './score/songScore.js';
 import { useScorePractice } from './score/useScorePractice.js';
 import { LiveStage } from './visual/LiveStage.jsx';
 import { PageRibbons } from './visual/PageRibbons.jsx';
+import { StyleGlow } from './visual/StyleGlow.jsx';
 import { createMelodyStore } from './visual/melodyStore.js';
 
 const LIVE = new Set(['listening', 'silent']);
@@ -143,6 +144,7 @@ export default function App() {
   return (
     <div className="app" data-show-mode>
       <PageRibbons harmony={harmony} levelStore={levelStore} melodyStore={melodyStore} isListening={isListening} view={isStarting ? 'start' : tab} />
+      {tab === 'listen' && !isStarting && <StyleGlow likely={isListening ? display?.glow : null} />}
       {isListening && isFlashOn && <BeatPulse beat={fileBeats?.length ? fileBeat : harmony.beats.at(-1) ?? null} />}
 
       <AppHeader arHref={AR_HREF} gameHref={GAME_HREF} onHome={goHome} onColours={() => setSheet({ id: 'colours' })} onSettings={() => setSheet({ id: 'settings' })}>

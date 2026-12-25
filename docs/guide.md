@@ -44,6 +44,7 @@ Every feature, command, setup step and known limit in detail. For a quick look, 
 - **Steady display.** The headline only changes when a new answer has held for 2.5 s. List rows swap only when one style clearly overtakes another. "Japanese" switches on at 55% and off below 40%. Scores are smoothed over time, not per update.
 - **Japanese music detection.** An "Is it Japanese?" score and the likely style: J-pop, anime song, idol pop, J-rock, city pop, Vocaloid, enka, traditional (hōgaku) or taiko. *Not yet measured on real Japanese songs.* See `data/README.md` §8.1.
 - **Quiet and external microphones.** Pick any input, such as a USB or interface mic. Quiet audio is boosted by up to +45 dB before analysis, and still works down to about −65 dBFS. Interfaces that put the mic on only one channel are handled. The level meter shows dB and how much boost was applied.
+- **The style as light.** The bottom of Listen glows in the colour of the music's family. When two or three families are likely, each shows in its own colour and they melt into each other.
 - **50 genres in 10 families.** Pop, Rock, Hip hop & R&B, Electronic, Ambient, Jazz & Blues, Classical, Country & Folk, World, and Vocal & Spiritual.
 - **A "music or not" check.** The app says so when it hears sound that isn't music, or when it hears silence.
 - **A colour wash** in the background, coloured by the family it hears. This is a placeholder until the real colour engine exists.

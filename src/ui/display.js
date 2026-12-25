@@ -56,6 +56,6 @@ export function applySong(display, match) {
   const japanese = isJapanese
     ? { japanese: 1, top: { id: 'song', label }, ranked: [], source: 'Song ID' }
     : display.japanese;
-  const aura = family ? [{ ...family, score: 1 }, ...(display.aura ?? []).filter((f) => f.id !== family.id)] : display.aura;
-  return { ...display, headline, japanese, isJapanese: isJapanese || display.isJapanese, aura };
+  const glow = family ? [{ id: family.id, color: family.color, weight: 1 }] : display.glow; // its style is known: one colour
+  return { ...display, headline, japanese, isJapanese: isJapanese || display.isJapanese, glow };
 }

@@ -32,7 +32,7 @@ html { -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%;
 /* As wide as the window with or without a scrollbar, so nothing moves sideways when one comes or goes; clipped, so a
    part still sliding into place never makes the page taller than the window. */
 .app { position: relative; display: flex; flex-direction: column; width: 100vw; min-height: 100svh; overflow: clip; font-size: 15px; }
-.app > :not(.page-ribbons, .beat-pulse, .dock, .sheet) { position: relative; }
+.app > :not(.page-ribbons, .style-glow, .beat-pulse, .dock, .sheet) { position: relative; }
 .app :focus-visible, .file:focus-within { outline: 3px solid var(--ink); outline-offset: 3px; }
 .app h1, .app h2 { font-family: var(--font-heading, var(--font-display)); font-weight: var(--display-weight, 700); letter-spacing: var(--display-spacing, -0.03em); text-wrap: balance; }
 /* Japanese: headings wholly in the Japanese face, open letters, and lines that break between phrases, never inside a word. */
@@ -51,6 +51,20 @@ html { -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%;
 [data-view="details"], [data-view="songs"] { --ribbon-height: 52svh; }
 [data-view="details"], [data-view="learn"], [data-view="songs"] { --ribbon-fade: linear-gradient(to bottom, rgba(7, 5, 11, 0.5) 0, rgba(7, 5, 11, 0.38) 30%, rgba(7, 5, 11, 0.8) 72%, #07050b); }
 [data-view="lab"] { --ribbon-height: 270px; --ribbon-fade: linear-gradient(to bottom, rgba(7, 5, 11, 0.65) 0, rgba(7, 5, 11, 0.35) 20%, rgba(7, 5, 11, 0.72) 42%, #07050b); }
+
+/* The style of the music as light along the bottom. Registered, so that one set of colours eases into the next. */
+@property --glow-1 { syntax: "<color>"; inherits: false; initial-value: transparent; }
+@property --glow-2 { syntax: "<color>"; inherits: false; initial-value: transparent; }
+@property --glow-3 { syntax: "<color>"; inherits: false; initial-value: transparent; }
+@property --at-1 { syntax: "<percentage>"; inherits: false; initial-value: 50%; }
+@property --at-2 { syntax: "<percentage>"; inherits: false; initial-value: 50%; }
+@property --at-3 { syntax: "<percentage>"; inherits: false; initial-value: 50%; }
+.style-glow {
+  position: absolute; inset: auto 0 0; height: 38svh; opacity: 0; pointer-events: none;
+  background: linear-gradient(to right in oklab, var(--glow-1) var(--at-1), var(--glow-2) var(--at-2), var(--glow-3) var(--at-3));
+  -webkit-mask-image: radial-gradient(ellipse 75% 100% at 50% 100%, #000, transparent); mask-image: radial-gradient(ellipse 75% 100% at 50% 100%, #000, transparent);
+}
+.style-glow.is-on { opacity: 0.42; }
 
 /* Header: the brand, the pages in the middle, the tools on the right. */
 .top { flex: none; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px; height: var(--top); padding: var(--notch) var(--page) 0; }

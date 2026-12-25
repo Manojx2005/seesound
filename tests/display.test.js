@@ -38,7 +38,7 @@ describe('"Hard to tell" only when nothing is known', () => {
   });
 
   test('an identified song replaces a plain state line with its title and artist', () => {
-    const plain = { headline: { key: 'state:unclear', title: 'Hard to tell', subtitle: 'It’s music, but no genre stands out yet.', color: null }, aura: [] };
+    const plain = { headline: { key: 'state:unclear', title: 'Hard to tell', subtitle: 'It’s music, but no genre stands out yet.', color: null }, glow: [] };
     const out = applySong(plain, { song: { title: 'Plastic Love', artist: 'Mariya Takeuchi' }, genre: { label: 'J-Pop', family: { id: 'pop', color: '#ff5fa2' }, isJapanese: true } });
     expect(out.headline).toMatchObject({ title: 'J-Pop', subtitle: 'Plastic Love · Mariya Takeuchi' });
   });
@@ -62,7 +62,7 @@ describe('genreRows', () => {
 describe('applySong', () => {
   const display = {
     headline: { key: 'k', title: 'Electronic', subtitle: 'House · Techno', color: '#00c8ff' },
-    japanese: null, isJapanese: false, aura: [{ id: 'electronic', color: '#00c8ff', score: 0.6 }],
+    japanese: null, isJapanese: false, glow: [{ id: 'electronic', color: '#00c8ff', weight: 4 }, { id: 'jazz', color: '#3b63ff', weight: 2 }],
   };
 
   test('leaves the display alone without an identified genre', () => {
@@ -71,18 +71,18 @@ describe('applySong', () => {
     expect(applySong(null, { genre: { label: 'J-Pop' } })).toBeNull();
   });
 
-  test('uses the song genre for the title, colour, aura and Japanese verdict', () => {
+  test('uses the song genre for the title, colour, glow and Japanese verdict', () => {
     const out = applySong(display, { genre: { label: 'J-Pop', family: { id: 'pop', color: '#ff5fa2' }, isJapanese: true } });
     expect(out.headline).toEqual({ key: 'k', title: 'J-Pop', subtitle: 'House · Techno', color: '#ff5fa2' });
     expect(out.japanese).toMatchObject({ japanese: 1, top: { label: 'J-Pop' }, source: 'Song ID' });
     expect(out.isJapanese).toBe(true);
-    expect(out.aura.map((f) => f.id)).toEqual(['pop', 'electronic']);
+    expect(out.glow).toEqual([{ id: 'pop', color: '#ff5fa2', weight: 1 }]);
   });
 
   test('keeps the models\' verdicts for non-Japanese songs without a family', () => {
     const out = applySong(display, { genre: { label: 'Spoken Word', family: null, isJapanese: false } });
     expect(out.headline.color).toBe('#00c8ff');
     expect(out.japanese).toBeNull();
-    expect(out.aura).toBe(display.aura);
+    expect(out.glow).toBe(display.glow);
   });
 });

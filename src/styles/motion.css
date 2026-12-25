@@ -3,6 +3,7 @@
 @media (prefers-reduced-motion: no-preference) {
   /* Changing page: the old page fades, the new one rises in, and the header, ribbons and dock glide to their new place. */
   .page-ribbons { view-transition-name: ribbons; }
+  .style-glow { transition: opacity 1.6s, --glow-1 1.6s, --glow-2 1.6s, --glow-3 1.6s, --at-1 1.6s, --at-2 1.6s, --at-3 1.6s; }
   /* On a phone the tab bar inside the header is fixed over the page: naming the header there would put it underneath. */
   @media (min-width: 721px) { .top { view-transition-name: top; } }
   @media (max-width: 720px) { .tabs { view-transition-name: tabs; } }
