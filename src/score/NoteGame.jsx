@@ -8,7 +8,8 @@ import { createFollower } from './follower.js';
 import { KEYS, makeGame, neckFrets, starsFor, streakOf } from './noteGame.js';
 import { colourOf, heardNames, letterOf, syllableOf } from './noteNames.js';
 import { placeWords } from './placeWords.js';
-import { CLEFS, SPACE, clefHeight, layoutStaff, stemsOf } from './staffLayout.js';
+import { Clef, Stem } from './noteShapes.jsx';
+import { SPACE, layoutStaff, stemsOf } from './staffLayout.js';
 
 const SHOWN_MS = 850; // the answer stays this long before the next question
 const HINT_AFTER = 2; // wrong tries, then its place is shown
@@ -30,14 +31,11 @@ function Question({ layout, index, isFound }) {
       {staves.map((staff) => (
         <g key={staff.index}>
           {[0, 1, 2, 3, 4].map((line) => <path key={line} className="staff-line" d={`M0 ${staff.y - line * SPACE}H${WIDTH}`} />)}
-          <g className="staff-clef" transform={`translate(20 ${staff.y + clefHeight(staff)})`}>
-            <path d={CLEFS[staff.sign].d} />
-            {CLEFS[staff.sign].dots.map(([cx, cy]) => <circle key={`${cx}:${cy}`} cx={cx} cy={cy} r="2.2" />)}
-          </g>
+          <Clef staff={staff} />
         </g>
       ))}
       <g transform={move} data-staff={y}>
-        {stemsOf(column, staves).map(({ x, from, to }) => <path key={x} className="staff-stem" d={`M${x} ${from}V${to}`} />)}
+        {stemsOf(column, staves).map((stem) => <Stem key={stem.x + ':' + stem.from} stem={stem} />)}
         {column.notes.map((note) => (
           <g key={note.midi}>
             {note.ledgers.map((line) => <path key={line} className="staff-ledger" d={`M${column.x - 12} ${line}h24`} />)}

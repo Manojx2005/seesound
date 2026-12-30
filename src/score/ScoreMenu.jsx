@@ -46,7 +46,7 @@ function CapoRow({ practice }) {
 }
 
 /** Everything about practice that is not needed at every note. */
-export function ScoreMenu({ practice, example, isEasy, onEasy, onGame, onOther, onClose }) {
+export function ScoreMenu({ practice, example, isEasy, onEasy, onGame, onChange, onOther, onClose }) {
   const { score, choices, choice, sound, instrument, isThrough } = practice;
   const leave = (action) => () => { onClose(); action(); };
   return (
@@ -82,7 +82,7 @@ export function ScoreMenu({ practice, example, isEasy, onEasy, onGame, onOther, 
         </div>
       )}
       {(score.isSong ? [['score.again', practice.follower.restart], ['score.song.back', onOther]]
-        : [['score.game', onGame], ['score.again', practice.follower.restart], ['score.other', onOther], ['score.close', practice.close]]).map(([label, action]) => (
+        : [['score.game', onGame], ...(score.own ? [['write.changeThis', () => onChange(score.own)]] : []), ['score.again', practice.follower.restart], ['score.other', onOther], ['score.close', practice.close]]).map(([label, action]) => (
         <button key={label} type="button" className="row" onClick={leave(action)}><span>{t(label)}</span><Icon name="chevron" /></button>
       ))}
     </Sheet>

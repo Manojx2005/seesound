@@ -8,10 +8,10 @@ const MARGIN = 26; // above and below the outermost note or line, for stems
 const STAFF_GAP = 34;
 const CHORD_ROOM = 20; // a line of chord names above everything
 
-const heightOf = (note, base) => -(note.diatonic - base) * SPACE / 2;
+export const heightOf = (note, base) => -(note.diatonic - base) * SPACE / 2;
 
 /** Ledger lines from the staff out to a note, as heights within its staff. */
-function ledgers(y) {
+export function ledgers(y) {
   const lines = [];
   for (let line = SPACE; line <= y; line += SPACE) lines.push(line);
   for (let line = -STAFF_HEIGHT - SPACE; line >= y; line -= SPACE) lines.push(line);
@@ -51,6 +51,17 @@ export function layoutStaff(part, steps, staff = null) {
   return { staves, columns, top, height: floor + MARGIN - top, bottom: staves.at(-1).y };
 }
 
+const QUARTER_TRIPLET = 2 / 3;
+const NEAR = 0.02;
+const isNear = (a, b) => Math.abs(a - b) < NEAR;
+
+/** How many flags a note's stem has: none from a quarter note on, or when its length is not known. */
+export function flagsOf(beats) {
+  if (!(beats > 0) || beats >= 1 - NEAR || isNear(beats, QUARTER_TRIPLET)) return 0;
+  if (isNear(beats, 0.375)) return 2; // a dotted sixteenth
+  return beats > 0.3 ? 1 : beats > 0.15 ? 2 : 3;
+}
+
 /** One stem per staff for a column: up when its notes sit low on the staff. */
 export function stemsOf(column, staves) {
   return staves.flatMap(({ index, y }) => {
@@ -59,7 +70,8 @@ export function stemsOf(column, staves) {
     const ys = notes.map((note) => note.y);
     const isUp = (Math.max(...ys) + Math.min(...ys)) / 2 > y - STAFF_HEIGHT / 2;
     const x = column.x + (isUp ? 6 : -6);
-    return [{ x, from: isUp ? Math.max(...ys) : Math.min(...ys), to: isUp ? Math.min(...ys) - 32 : Math.max(...ys) + 32 }];
+    const flags = Math.max(...notes.map(({ beats }) => flagsOf(beats)));
+    return [{ x, from: isUp ? Math.max(...ys) : Math.min(...ys), to: isUp ? Math.min(...ys) - 32 : Math.max(...ys) + 32, flags }];
   });
 }
 

@@ -37,6 +37,11 @@ function readStored() {
 
 let current = readStored();
 
+function keep(palette) {
+  try { globalThis.window?.localStorage?.setItem(STORAGE_KEY, JSON.stringify(palette)); } catch { /* storage may be blocked */ }
+  show(palette);
+}
+
 function show(palette) {
   current = palette;
   for (const listener of listeners) listener();
@@ -56,8 +61,12 @@ export function setChordColor(root, quality, color) {
   if (!(root in SEESOUND) || !isColor(color) || color === current[at]) return;
   const length = Math.max(current.length, at < NOTES ? NOTES : NOTES * 2);
   const next = Object.freeze(Array.from({ length }, (_, i) => (i === at ? color : current[i] ?? null)));
-  try { globalThis.window?.localStorage?.setItem(STORAGE_KEY, JSON.stringify(next)); } catch { /* storage may be blocked */ }
-  show(next);
+  keep(next);
+}
+
+/** All twelve notes at once. The minor chords become shades of them again. */
+export function setPalette(colors) {
+  if (colors.length === NOTES && colors.every(isColor)) keep(Object.freeze([...colors]));
 }
 
 export const setNoteColor = (pc, color) => setChordColor(pc, 'major', color);

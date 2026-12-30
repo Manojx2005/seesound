@@ -562,7 +562,7 @@ describe('the screens', () => {
       press('Back to the score');
       expect(letter(container)).toBe('C');
     } finally { vi.useRealTimers(); }
-  });
+  }, 20_000); // hundreds of presses: slow beside other tests
 
   test('sound reaches the score only while its page is shown', () => {
     const { unmount } = render(<Page />);

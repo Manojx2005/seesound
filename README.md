@@ -24,7 +24,7 @@ Play a song near the microphone, or open a file. One ribbon for each note of the
 
 <p align="center"><img src="docs/readme/notes.svg" alt="One octave of a piano, each key in the colour of its note: C pink-red, D peach, E yellow, F green, G light blue, A lavender, B pink" width="760"></p>
 
-The same note always has the same colour, so after a while you can start to *read* a song by looking at it. Chromesthesia differs from person to person: these colours are SeeSound's own, chosen to be easy to tell apart. Yours are different? Press the colour wheel and choose your own.
+The same note always has the same colour, so after a while you can start to *read* a song by looking at it. Chromesthesia differs from person to person: these colours are SeeSound's own, chosen to be easy to tell apart. Yours are different? Press the colour wheel and choose your own, or find them in a short game: seven sounds, one tap each.
 
 ## Point your camera at the music
 
@@ -51,6 +51,7 @@ Open your sheet music as a PDF, photo, MuseScore, MusicXML or MIDI file. SeeSoun
 - **Eight instruments:** guitar, bass guitar, ukulele, violin, viola, cello, double bass and piano
 - **Made easier:** simpler chords, the easiest capo, an example to listen to, one bar on repeat, and a small game, **Find the note**
 - **A band's sheet?** Get the tune and everybody's chords as one part for you
+- **Your own tune?** Write it on a piano in the app and practise it
 - **No sheet?** Start with ten free guitar pieces, or practise the chords of a recording
 
 ## And there is more
@@ -97,7 +98,7 @@ Built with React, WebGL and small models that run inside the browser. The chord,
 
 ## Good to know
 
-SeeSound is a student project and still a prototype. Chords are estimates, and loud or crowded mixes are harder. It is tested in Chrome on a computer. The AR camera, recording and sharing also work on an Android phone; Safari has not been tried. Sheet music practice has been tested on generated sound only, **not yet on real instruments**, and a photographed page should be checked against the paper. [All known limits](docs/guide.md#known-limits).
+SeeSound is a student project and still a prototype. Chords are estimates, and loud or crowded mixes are harder. It is tested in Chrome on a computer. The AR camera, recording and sharing also work on an Android phone; Safari on an iPhone has not been tried. Sheet music practice has been tested on generated sound and on recordings of real guitars, **not yet on other real instruments**, and a photographed page should be checked against the paper. [All known limits](docs/guide.md#known-limits).
 
 ## Learn more
 
