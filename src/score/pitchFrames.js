@@ -18,6 +18,10 @@ const ATTACK_TOP_HZ = 4700;
 const FULL_LEVEL = 30; // the strongest bin counts as this much, however quiet the microphone
 const LEVEL_FALL = 0.998; // per attack frame: the loudness it is compared with fades over some seconds
 
+const THUMPS = Object.freeze([[42, 48], [53.5, 58.5]]); // where a guitar's body sounds by itself, as MIDI numbers
+const THUMP_OVERTONE = 0.06; // of the peak's own strength
+const THUMP_STEPS = [2, 3].map((harmonic) => 12 * Math.log2(harmonic));
+
 const powerOfTwo = (n) => 2 ** Math.round(Math.log2(n));
 
 function findPeaks(spectrum, binHz) {
@@ -37,6 +41,18 @@ function findPeaks(spectrum, binHz) {
     peaks.push({ pitch: 69 + 12 * Math.log2((i + shift) * binHz / 440), level: value / max, amplitude: value });
   }
   return peaks;
+}
+
+/**
+ * A guitar's wooden body thumps when a string is struck or damped, at about 100 and 200 Hz: that looks like an A or a G that
+ * nobody played. A string has overtones, a thump has none.
+ */
+function withoutThumps(peaks) {
+  const hasOvertone = (low) => peaks.some(({ pitch, amplitude }) => amplitude >= THUMP_OVERTONE * low.amplitude && THUMP_STEPS.some((step) => Math.abs(pitch - low.pitch - step) < 0.4));
+  const strings = peaks.filter((peak) => !THUMPS.some(([from, to]) => peak.pitch >= from && peak.pitch <= to) || hasOvertone(peak));
+  if (strings.length === peaks.length) return peaks;
+  const top = strings.reduce((max, { amplitude }) => Math.max(max, amplitude), 0);
+  return strings.map((peak) => ({ ...peak, level: peak.amplitude / top }));
 }
 
 /**
@@ -80,7 +96,7 @@ export function createPitchFrames(sampleRate, options = {}) {
     const samples = ring.latest(size);
     const isSound = Math.sqrt(samples.reduce((sum, x) => sum + x * x, 0) / size) > MIN_RMS;
     const peaks = isSound ? findPeaks(magnitudeSpectrum(samples, window, rotations), sampleRate / size) : [];
-    return { time: heard / sampleRate, peaks: options.isLine ? clearLow(peaks) : peaks, attackAt };
+    return { time: heard / sampleRate, peaks: options.isLine ? clearLow(peaks) : withoutThumps(peaks), attackAt };
   }
 
   /** The frame, with the strum that became known by then. */

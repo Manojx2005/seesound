@@ -57,6 +57,7 @@ export function createFollower(steps) {
   let absent = new Map(); // notes of this step that were silent at some moment since it began, and how strong they still were
   let lastHeard = new Map();
   let counts = new Map();
+  let clearly = new Set(); // notes of this step that stood out for some frames, whatever else sounded
   let strange = { midi: null, frames: 0 };
   let faded = new Map(); // the least strength each earlier note has had during this step
   let movedFrames = 0;
@@ -75,6 +76,7 @@ export function createFollower(steps) {
     absent = new Map();
     lastHeard = new Map();
     counts = new Map();
+    clearly = new Set();
     strange = { midi: null, frames: 0 };
     faded = new Map();
     movedFrames = 0;
@@ -124,7 +126,7 @@ export function createFollower(steps) {
   /** The next step has come after this one's notes sounded: they were played too smoothly to hear them begin, not left out. */
   function hasMovedOn(peaks) {
     const next = wanted[nextOf(view.index)];
-    if (!next || isRepeatOf(nextOf(view.index), view.index) || !(isRepeat() || wanted[view.index].every((midi) => lastHeard.has(midi)))) return false;
+    if (!next || isRepeatOf(nextOf(view.index), view.index) || !(isRepeat() || wanted[view.index].every((midi) => clearly.has(midi)))) return false;
     const fresh = next.filter((midi) => !wanted[view.index].includes(midi));
     return next.every((midi) => isPresent(peaks, midi)) && fresh.length > 0 && strangeNote(peaks, [...next, ...wanted[view.index]]) === null
       && fresh.some((midi) => strangeNote(peaks.filter((peak) => isPartOf(peak, midi)), wanted[view.index]) !== null);
@@ -222,6 +224,7 @@ export function createFollower(steps) {
       if (!isHere) absent.set(midi, Math.min(absent.get(midi) ?? Infinity, strengthOf(peaks, midi)));
       counts.set(midi, isHere ? (counts.get(midi) ?? 0) + 1 : 0);
       if (counts.get(midi) >= RIGHT_FRAMES) lastHeard.set(midi, time);
+      if (counts.get(midi) >= RIGHT_FRAMES && (isChord || isClear(peaks, midi))) clearly.add(midi);
     });
     const isSwollen = isSwelling(peaks, notes, time);
     // Struck again, louder, and nothing right in it: then the note before is not ringing on, it was played again.

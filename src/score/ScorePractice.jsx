@@ -135,7 +135,7 @@ function useListening(attach, follower, isDeaf) {
 }
 
 /** Playing from one's own score: the note or chord to play now, the staff, and whether what is heard is right. */
-export function ScorePractice({ practice, isListening, onOther }) {
+export function ScorePractice({ practice, isListening, onChange, onOther }) {
   useLang();
   usePalette();
   const { score, choice, steps, follower, attach, isThrough, chooseThrough, chords, musicalKey } = practice;
@@ -206,7 +206,7 @@ export function ScorePractice({ practice, isListening, onOther }) {
         <TwoWay label={t('score.mode')} value={isThrough} onChange={chooseThrough} options={[[false, t('score.mode.wait')], [true, t('score.mode.through')]]} />
       </div>
       {practice.isAsking && <WhoPlays practice={practice} />}
-      {open === 'menu' && <ScoreMenu practice={practice} example={example} isEasy={isEasy} onEasy={setEasy} onGame={() => { example.stop(); setOpen('game'); }} onOther={onOther} onClose={() => setOpen((last) => (last === 'menu' ? null : last))} />}
+      {open === 'menu' && <ScoreMenu practice={practice} example={example} isEasy={isEasy} onEasy={setEasy} onGame={() => { example.stop(); setOpen('game'); }} onChange={onChange} onOther={onOther} onClose={() => setOpen((last) => (last === 'menu' ? null : last))} />}
     </main>
   );
 }

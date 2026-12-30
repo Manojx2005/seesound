@@ -3,7 +3,6 @@
 import { buildIndex, fingerprint, matchQuery } from '../library/landmark.js';
 import { createLibraryStore } from '../library/store.js';
 import { loudnessCurve } from '../poster/posterSong.js';
-import { analyseChart } from '../learn/chart.js';
 
 const store = createLibraryStore();
 let songs = []; // full records (with fingerprints)
@@ -28,6 +27,8 @@ async function init() {
 
 async function add({ id, title, artist, samples, sampleRate }) {
   try {
+    // Brings the chord model, which only a song being added needs. Without a connection the song is not added, rather than kept without chords.
+    const { analyseChart } = await import('../learn/chart.js');
     const { times, hashes } = fingerprint(samples);
     if (hashes.length === 0) throw new Error('no fingerprints (is the file silent?)');
     const durationS = samples.length / sampleRate;

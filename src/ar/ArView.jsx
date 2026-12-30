@@ -17,7 +17,7 @@ import { FACING } from './camera.js';
 import { ChordCards } from './ChordCards.jsx';
 import { CrowdLine } from './CrowdLine.jsx';
 import { DebugOverlay } from './DebugOverlay.jsx';
-import { median } from './harmonyRun.js';
+import { median } from '../audio/loudness.js';
 import { isDebug } from './phone.js';
 import { isTouchDevice } from './phoneAddress.js';
 import { PhoneQr } from './PhoneQr.jsx';

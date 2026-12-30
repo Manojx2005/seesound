@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createAudioEngine } from '../audio/audioEngine.js';
+import { loadListening } from '../harmony/listening.js';
 import { applyHarmonyEvents, initialHarmony, isSameHarmonyView } from '../harmony/state.js';
 import { t } from '../ui/i18n/index.js';
 import { renderDemo } from './demoSong.js';
-import { createHarmonyRun } from './harmonyRun.js';
 import { isAudioFile, shareComputerAudio, sourceError } from './musicSources.js';
 import { isMelodyOff } from './phone.js';
 
@@ -17,7 +17,7 @@ function demoSamplesFor(sampleRate) {
 }
 
 function audioErrorMessage(error) {
-  if (error?.name === 'SourceError') return t(error.key);
+  if (error?.key) return t(error.key); // a source that did not open, or a lost connection
   if (error?.name === 'NotAllowedError') return t('error.micBlocked');
   if (error?.name === 'NotSupportedError') return t('ar.audioUnsupported');
   return t('error.startAudio', { message: error?.message ?? String(error) });
@@ -50,12 +50,13 @@ async function waitForRunning(context) {
 async function ensureEngine(state, onChunk) {
   if (state.engine) return state.engine;
   if (!state.enginePromise) {
+    // The engine first: a phone lets sound start only inside the press.
     state.enginePromise = createAudioEngine({ onChunk, context: state.context }).catch((error) => {
       state.enginePromise = null;
       throw error;
     });
   }
-  const engine = await state.enginePromise;
+  const [engine, { createHarmonyRun }] = await Promise.all([state.enginePromise, loadListening()]); // without the code, the next press uses the same engine
   state.engine = engine;
   state.run ??= createHarmonyRun({ sampleRate: engine.sampleRate, enableMelody: !isMelodyOff() });
   return engine;

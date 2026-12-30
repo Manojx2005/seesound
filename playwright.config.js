@@ -35,9 +35,10 @@ export const baseConfig = {
     },
     {
       name: 'webkit',
-      testMatch: /ar-webkit\.spec\.js/,
+      testMatch: /(ar-webkit|write-and-colours)\.spec\.js/,
       use: {
         browserName: 'webkit',
+        permissions: [],
         viewport: { width: 390, height: 844 },
         deviceScaleFactor: 2,
         hasTouch: true,

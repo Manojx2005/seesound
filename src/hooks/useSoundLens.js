@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { createAudioEngine } from '../audio/audioEngine.js';
+import { afterListening } from '../harmony/listening.js';
 
 const EMPTY = Object.freeze([]);
 const LIVE = 'live';
@@ -31,7 +32,10 @@ export function useSoundLens() {
       if (data.generation !== generation.current) return;
       publish([...latest.current.filter(({ frame }) => frame.t >= data.frame.t - 10000), data]);
     };
+    // After the page's own listening code: chords come first on a slow connection.
+    const callOff = afterListening(() => instance.postMessage({ type: 'warm' }));
     return () => {
+      callOff();
       instance.terminate();
       worker.current = null;
       const state = reference.current;

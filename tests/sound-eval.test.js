@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { pickScores } from '../src/genre/scoring.js';
 import { RELEVANT_LABELS } from '../src/genre/taxonomy.js';
 import { pickAstScores, AST_HEADS } from '../src/sound/extractors/semantic.js';
-import { createLensReceiver } from '../src/sound/lens.worker.js';
+import { createLensReceiver } from '../src/sound/lensReceiver.js';
 import { createLevelMeter } from '../src/sound/extractors/level.js';
 import { REFERENCES } from '../src/sound/references.js';
 import { syntheticCases, RATE } from '../src/sound/eval/cases.js';

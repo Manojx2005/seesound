@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import { createNoteWorkerClient } from '../src/sound/notes/noteWorkerClient.js';
-import { createLensReceiver } from '../src/sound/lens.worker.js';
+import { createLensReceiver } from '../src/sound/lensReceiver.js';
 import { noteCases } from '../src/sound/eval/noteCases.js';
 import { evaluateNoteClip, runNoteEvaluation, notesMarkdown, notesVerification, scoreNoteEvents } from '../src/sound/eval/runNotes.js';
 import { fallbackActivations } from '../src/sound/notes/fallback.js';
