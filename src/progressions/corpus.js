@@ -1,6 +1,9 @@
 import { chordRole } from '../harmony/theory.js';
 import { decodeChord, encodeChord, progressionKey, UNKNOWN } from './degrees.js';
-import data from './patterns.json' with { type: 'json' };
+
+/** The counted songs. corpusData.js puts them here; until then nothing is known of any song. */
+let data = { model: {}, loops: {} };
+export const setCorpus = (counted) => { data = counted; };
 
 export const MAX_CONTEXT = 4;
 const BACKOFF_PRIOR = 3; // Dirichlet smoothing weight from shorter context to damp tiny-sample 4-gram flukes

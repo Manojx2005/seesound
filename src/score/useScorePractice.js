@@ -10,7 +10,7 @@ import { fitSteps } from './fitInstrument.js';
 import { createFollower } from './follower.js';
 import { onePlayerPart } from './onePlayer.js';
 import { createPlayThrough } from './playThrough.js';
-import { createPitchFrames } from './pitchFrames.js';
+import { listeningParts } from '../harmony/listening.js';
 import { stepsOf } from './readScore.js';
 import { canHaveCapo, guessSound, shiftSteps, SOUNDS_AS } from './soundsAs.js';
 
@@ -110,7 +110,7 @@ export function useScorePractice() {
     if (run !== state.run || player !== state.player) {
       state.run = run;
       state.player = player;
-      state.frames = createPitchFrames(sampleRate, player ? { [player]: true } : {});
+      state.frames = listeningParts().createPitchFrames(sampleRate, player ? { [player]: true } : {});
       state.follower.resume();
     }
     for (const frame of state.frames.push(chunk)) state.follower.hear(frame);

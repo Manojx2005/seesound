@@ -9,9 +9,8 @@ import { resample, rms } from '../audio/resample.js';
 import { likelyFamilies } from '../genre/blend.js';
 import { smoothScores, summarize, toMusicFrame } from '../genre/scoring.js';
 import { applyHarmonyEvents, initialHarmony, isSameHarmonyView } from '../harmony/state.js';
-import { createHarmonyTracker } from '../harmony/tracker.js';
+import { afterListening, listeningParts, loadListening } from '../harmony/listening.js';
 import { initialInstruments, shownInstruments, updateInstruments } from '../sound/instruments.js';
-import styleEmbeddings from '../style/styleEmbeddings.json';
 import { japaneseSummary, loadStyleVectors, scoreStyles } from '../style/styles.js';
 import { genreRows, headlineCandidate } from '../ui/display.js';
 import { emaAlpha, hysteresis, meterLevel, stableOrder, stickyChoice } from '../ui/stabilize.js';
@@ -22,7 +21,8 @@ import { useAudioInputs } from './useAudioInputs.js';
 const LIVE_SOURCES = new Set(['microphone', 'device', 'computer']);
 const MIC_SOURCES = new Set(['microphone', 'device']);
 
-const STYLE_VECTORS = loadStyleVectors(styleEmbeddings);
+let styleVectors = null;
+const getStyleVectors = () => { styleVectors ??= loadStyleVectors(listeningParts().styleEmbeddings); return styleVectors; };
 
 const BUFFER_SECONDS = 30; // the longest stretch of sound anything may ask for
 const FAST_WINDOW_SECONDS = 6; // AST + CLAP use the last 6 s, so they react quickly to a new song
@@ -53,6 +53,7 @@ export function followPlayback(element, setSession) {
 
 /** Why a source did not open, in words. The browser's own message is only for causes nobody can act on. */
 export function startErrorText(error, { isFile = false } = {}) {
+  if (error.key) return t(error.key);
   if (error.name === 'NotAllowedError') return t('error.micBlocked');
   if (error.name === 'NotFoundError') return t('error.noMic');
   if (error.name === 'NotReadableError') return t('error.micBusy');
@@ -136,12 +137,9 @@ export function useGenreListener(onChunk) {
     state.fastWorker.postMessage({ type: 'load' });
   }, []);
 
-  // The model worker (AST + CLAP).
+  // The model worker (AST + CLAP). Chords and colours work without it, so on a slow connection it lets their code come first.
   useEffect(() => {
     const state = live.current;
-    const fast = new Worker(new URL('../model/classifier.worker.js', import.meta.url), { type: 'module' });
-    state.fastWorker = fast;
-
     // A result still on its way when another song starts is about the old one.
     const isCurrentRun = () => state.active && state.lensJob?.run === state.run;
     const hearInstruments = (scores) => {
@@ -150,7 +148,7 @@ export function useGenreListener(onChunk) {
       state.run.hasInstruments = true;
     };
 
-    fast.onmessage = ({ data }) => {
+    const hear = ({ data }) => {
       if (data.type === 'progress') setModel((m) => ({ ...m, loaded: data.loaded, total: data.total }));
       else if (data.type === 'ready') {
         state.isModelReady = true;
@@ -177,14 +175,15 @@ export function useGenreListener(onChunk) {
         state.fastBusy = false;
         if (!isCurrentRun()) return;
         hearInstruments(data.instruments);
-        if (STYLE_VECTORS.length === 0) { publish(); return; }
+        const vectors = getStyleVectors();
+        if (vectors.length === 0) { publish(); return; }
         if (state.lensJob?.id === data.id && state.lensJob.run === state.run) {
           state.run.lensModel = {
             ...(state.run.lensModel ?? {}),
             embedding: Array.from(data.embedding),
           };
         }
-        state.run.japan = japaneseSummary(smoothInto('style', scoreStyles(data.embedding, STYLE_VECTORS).probs, TAU.style), STYLE_VECTORS);
+        state.run.japan = japaneseSummary(smoothInto('style', scoreStyles(data.embedding, vectors).probs, TAU.style), vectors);
         publish();
       } else if (data.type === 'error') {
         state.fastBusy = false;
@@ -200,14 +199,22 @@ export function useGenreListener(onChunk) {
         }
       }
     };
-    fast.onerror = (event) => setModel((m) => ({ ...m, status: 'error', error: t('error.workerCrashed', { message: event.message }) }));
+    const crash = (event) => setModel((m) => ({ ...m, status: 'error', error: t('error.workerCrashed', { message: event.message }) }));
 
-    fast.postMessage({ type: 'load' });
+    let fast = null;
+    const callOff = afterListening(() => {
+      fast = new Worker(new URL('../model/classifier.worker.js', import.meta.url), { type: 'module' });
+      state.fastWorker = fast;
+      fast.onmessage = hear;
+      fast.onerror = crash;
+      fast.postMessage({ type: 'load' });
+    });
     globalThis.addEventListener('online', retryModel);
     return () => {
       globalThis.removeEventListener('online', retryModel);
       state.turn += 1;
-      fast.terminate();
+      callOff();
+      fast?.terminate();
       state.engine?.stop();
     };
   }, [publish, retryModel]);
@@ -241,7 +248,8 @@ export function useGenreListener(onChunk) {
   const ensureEngine = useCallback(async () => {
     const state = live.current;
     if (state.engine) return state.engine;
-    state.opening ??= createAudioEngine({
+    // The engine first: a phone lets sound start only inside the press.
+    const opening = state.opening ? null : createAudioEngine({
       onChunk: (chunk, quality) => {
         state.buffer.push(chunk);
         state.level = rms(chunk);
@@ -266,16 +274,21 @@ export function useGenreListener(onChunk) {
         });
       },
     });
+    state.opening ??= Promise.all([opening, loadListening()]).catch((error) => {
+      opening.then((opened) => opened.close()).catch(() => {}); // sound opened but the code did not come
+      throw error;
+    });
     let engine;
+    let parts;
     try {
-      engine = await state.opening;
+      [engine, parts] = await state.opening;
     } finally {
       state.opening = null; // after a failure the next press tries again
     }
     if (state.engine) return state.engine; // opened by an earlier press meanwhile
     state.engine = engine;
     state.buffer = createRingBuffer(Math.ceil(state.engine.sampleRate * BUFFER_SECONDS));
-    state.harmony = createHarmonyTracker({ sampleRate: state.engine.sampleRate });
+    state.harmony = parts.createHarmonyTracker({ sampleRate: state.engine.sampleRate });
     return state.engine;
   }, [onChunk, levelStore]);
 

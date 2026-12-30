@@ -1,6 +1,6 @@
 // Lightweight harmony and melody runner for the AR view: feeds chunks into the harmony tracker
 // and periodic spectral melody estimator without ML workers.
-import { toDbfs } from '../audio/loudness.js';
+import { median, toDbfs } from '../audio/loudness.js';
 import { rms } from '../audio/resample.js';
 import { createRingBuffer } from '../audio/ringBuffer.js';
 import { createHarmonyTracker } from '../harmony/tracker.js';
@@ -11,15 +11,6 @@ const SILENCE_DBFS = -68;
 const SILENT_SECONDS = 1;
 const LEAD_HISTORY = 16;
 const EMA_ALPHA = 0.2;
-
-/** Median of a finite numeric array, or null when empty. */
-export function median(values) {
-  const finite = values.filter(Number.isFinite);
-  if (finite.length === 0) return null;
-  const sorted = [...finite].sort((a, b) => a - b);
-  const mid = Math.floor(sorted.length / 2);
-  return sorted.length % 2 === 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
-}
 
 export function createHarmonyRun({
   sampleRate,

@@ -6,11 +6,12 @@ import { usePalette } from '../hooks/usePalette.js';
 import { Icon } from '../ui/icons.jsx';
 import { Sheet } from '../ui/Sheet.jsx';
 import { BeatDots } from '../visual/LiveStage.jsx';
+import { useListeningParts } from '../harmony/listening.js';
 import { findProgression } from '../progressions/corpus.js';
 import { t, useLang } from '../ui/i18n/index.js';
 import { transposeChord, transposeKey, useCapoSetting } from './capo.js';
 import { CapoStepper } from './CapoStepper.jsx';
-import { beatsUntil, segmentIndexAt } from './chart.js';
+import { beatsUntil, segmentIndexAt } from './chartTime.js';
 import { ChordCard } from './ChordCard.jsx';
 import { FileLane, LiveLane, usePlayhead } from './ChordLane.jsx';
 import { ChordNotes } from './ChordNotes.jsx';
@@ -123,6 +124,7 @@ export function PlayAlong({ harmony, isListening, chart, player, libraryMatch, m
   const nextReason = predicted && t(predicted.fromCover ? 'progressions.cover' : HINT_KEYS[predicted.basis]);
   const recent = timed && moment.index >= 0 ? timed.segments.slice(Math.max(0, moment.index - 3), moment.index + 1)
     : live ? harmony.changes : [];
+  useListeningParts(); // a saved song's progression is known once the counted songs are here
   const progression = progressionText(findProgression(recent, rawKey), progressionError);
   const shownSegments = useMemo(
     () => (timed ? timed.segments.map((s) => transposeChord(s, capo, musicalKey)) : null),

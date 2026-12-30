@@ -59,3 +59,12 @@ export function normalizeLoudness(samples, options = DEFAULT_LOUDNESS) {
   for (let i = 0; i < samples.length; i += 1) out[i] = Math.max(-1, Math.min(1, samples[i] * gain));
   return { samples: out, gainDb };
 }
+
+/** Median of a finite numeric array, or null when empty. */
+export function median(values) {
+  const finite = values.filter(Number.isFinite);
+  if (finite.length === 0) return null;
+  const sorted = [...finite].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+}

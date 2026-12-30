@@ -61,7 +61,10 @@ export default defineConfig(({ mode }) => {
     },
     preview: { headers: ISOLATION_HEADERS },
     // Pages: the app, the sound review lab, the AR camera, the Voice glider game and the vision test lab.
-    build: { rollupOptions: { input: PAGES } },
+    build: { rollupOptions: { input: PAGES, output: { codeSplitting: { groups: [
+      // What the listening code (src/harmony/listeningParts.js) shares with the pages, in one file that every page with sound loads at once.
+      { name: 'sound', test: /src[\\/](audio[\\/](loudness|resample|ringBuffer|fft)|harmony[\\/](state|chords|key|chordKey|theory)|score[\\/]noteCheck)\.js$/ },
+    ] } } } },
     worker: { format: 'es', plugins: () => [visionRuntimePlugin()] },
     optimizeDeps: {
       entries: PAGES,

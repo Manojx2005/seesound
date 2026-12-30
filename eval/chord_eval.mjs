@@ -5,6 +5,7 @@
 //              (what the tab shows while listening to the microphone).
 // Compares both against hand-written chord charts. Needs ffmpeg on PATH.
 // Usage: node eval/chord_eval.mjs <charts.json> <audio dir> [<audio dir> …] [--json out.json]
+import '../src/progressions/corpusData.js';
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';

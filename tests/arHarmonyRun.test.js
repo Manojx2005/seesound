@@ -1,7 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { createHarmonyRun, median } from '../src/ar/harmonyRun.js';
+import { createHarmonyRun } from '../src/ar/harmonyRun.js';
+import { median } from '../src/audio/loudness.js';
 import { arStatusLine } from '../src/ar/arStatus.js';
 
 function makeBeatAudio(sampleRate, seconds = 6) {
