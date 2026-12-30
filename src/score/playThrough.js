@@ -15,6 +15,8 @@ const OCTAVE_STEPS = 4; // it has to be known by here; the room's noise can move
 const CLEAR_SHARE = 0.7; // of a frame, explained by the first note: less is the room or another note
 const START_FRAMES = 4;
 const QUIET = 0.4; // of the playing so far: weaker sound without a steady pitch is the room, which a phone turns up in a pause
+const QUIET_WANTED = 0.1; // but a player's soft notes are weak too: sound with a note that is wanted here may be this weak
+const SOFT_SECONDS = 1; // after an attack: in a long pause it is the room again
 const LOUDEST_FALL = 0.995; // per frame
 const STEADY = 0.3; // semitones
 const DIP_FRAMES = 6;
@@ -258,7 +260,8 @@ export function createPlayThrough(steps) {
   function withoutRoom(frame) {
     const top = frame.peaks.reduce((most, peak) => (peak.amplitude > (most?.amplitude ?? 0) ? peak : most), null);
     const isSteady = Boolean(top) && recent.length === START_FRAMES && recent.every(({ peaks }) => peaks.some(({ pitch }) => Math.abs(pitch - top.pitch) < STEADY));
-    if (!isSteady && (top?.amplitude ?? 0) < QUIET * loudest) return { ...frame, peaks: [] };
+    const isWanted = frame.time - frame.attackAt < SOFT_SECONDS && wanted.slice(Math.max(0, place - 1), place + 3).flat().some((midi) => isPresent(frame.peaks, midi));
+    if (!isSteady && (top?.amplitude ?? 0) < (isWanted ? QUIET_WANTED : QUIET) * loudest) return { ...frame, peaks: [] };
     loudest = Math.max(loudest * LOUDEST_FALL, top?.amplitude ?? 0);
     return frame;
   }
