@@ -30,6 +30,7 @@ import { PlayAlong, fileMoment } from './learn/PlayAlong.jsx';
 import { SavedSongBar } from './learn/SavedSongBar.jsx';
 import { predictNext } from './learn/predict.js';
 import { useChordChart } from './learn/useChordChart.js';
+import { createExample } from './score/example.js';
 import { ScorePractice } from './score/ScorePractice.jsx';
 import { readInstrument } from './learn/ChordDiagram.jsx';
 import { STRINGED } from './learn/instruments.js';
@@ -93,7 +94,9 @@ export default function App() {
   const closeSheet = () => setSheet(null);
   const playColours = () => {
     if (isActive) stop(); // the game's notes would be heard as music
-    setSheet({ id: 'colourGame' });
+    const sound = createExample();
+    sound.wake();
+    setSheet({ id: 'colourGame', sound });
   };
   const [writing, setWriting] = useState(null); // the sheet being written: { id, draft }
   const page = useRef(null); // as it is now, for coming back to it from another tab
@@ -136,6 +139,15 @@ export default function App() {
     setWriting(own ?? { id: newOwnId(), draft: emptyDraft('', STRINGED[readInstrument()]?.clef === 'F' ? 'F' : 'G') });
   };
   const keepPage = useCallback((draft) => { page.current = draft; }, []);
+  /** Back to where writing began. Practice behind it goes on with the sheet as it is now, never with an older one. */
+  const stopWriting = () => {
+    const draft = page.current;
+    if (practice.score?.own?.id === writing.id && draft) {
+      if (draft.items.some(({ notes }) => notes.length)) practice.open(ownScore(writing.id, draft));
+      else practice.close();
+    }
+    setWriting(null);
+  };
   const openRecording = (file) => { setWriting(null); practice.close(); setSheet(null); openFile(file); };
   /** The chords of a song, practised without a sheet. The song stays open behind it. */
   const practiseSong = (chart) => {
@@ -149,9 +161,9 @@ export default function App() {
   const goHome = () => { closeSaved(); lens.stopReference(); listener.reset(); setTab('listen'); };
   const learnSong = async (song) => {
     practice.close();
+    setWriting(null);
     if (isListening && match?.libraryId === song.id) { setTab('learn'); return; } // already playing: follow it live
     if (!(await openSaved(song))) return;
-    setWriting(null);
     if (isActive) stop();
     setTab('learn');
   };
@@ -196,7 +208,7 @@ export default function App() {
       )}
 
       {isWriting && (
-        <SheetWriter key={writing.id} start={page.current ? { ...writing, draft: page.current } : writing} onChange={keepPage} onClose={() => setWriting(null)}
+        <SheetWriter key={writing.id} start={page.current ? { ...writing, draft: page.current } : writing} onChange={keepPage} onClose={stopWriting}
           onPractise={(draft) => openScore(ownScore(writing.id, draft))} />
       )}
       {tab === 'learn' && !writing && practice.score && (
@@ -229,7 +241,7 @@ export default function App() {
       {sheet?.id === 'settings' && <SettingsSheet model={model} display={display} inputs={inputs} inputId={inputId} onChooseInput={chooseInput}
         isFlashOn={isFlashOn} onFlash={setFlash} labHref={LAB_HREF} onClose={closeSheet} />}
       {sheet?.id === 'colours' && <ColoursSheet musicalKey={isListening ? harmony.key : null} chord={isListening ? harmony.changes.at(-1) ?? null : null} onGame={playColours} onClose={closeSheet} />}
-      {sheet?.id === 'colourGame' && <ColourGame onClose={closeSheet} />}
+      {sheet?.id === 'colourGame' && <ColourGame sound={sheet.sound} onClose={closeSheet} />}
       {sheet?.id === 'heard' && <HeardSheet display={display} styleStatus={styleStatus} onClose={closeSheet} />}
       {sheet?.id === 'details' && <DetailsSheet group={sheet.group} lens={lens} stopLive={stop} changes={harmony.changes} music={isListening ? display?.music ?? null : null} instruments={display?.instruments ?? null}
         fileAnalysis={fileAnalysis} player={player} hasFile={Boolean(listener.currentFile)} onClose={closeSheet} />}

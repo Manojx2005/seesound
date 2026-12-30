@@ -21,6 +21,22 @@ test('a sheet is written, practised, and still there after a reload', async ({ p
   await expect(page.locator('.write-line ellipse')).toHaveCount(3);
 });
 
+test('a sheet changed from practice is practised as changed, and changed again from there', async ({ page }) => {
+  await page.goto('/#learn');
+  await page.getByRole('button', { name: /sheet music/i }).first().click();
+  await page.getByRole('button', { name: /Write your own sheet/ }).click();
+  const press = (name) => page.getByRole('button', { name, exact: true }).first().click();
+  const change = async () => { await press('More'); await press('Change this sheet'); };
+  for (const name of ['C Do', 'E Mi', 'G Sol', 'Practise']) await press(name);
+  await expect(page.getByText('1/3')).toBeVisible();
+  await change();
+  await press('A La');
+  await press('Close the sheet');
+  await expect(page.getByText('1/4')).toBeVisible();
+  await change();
+  await expect(page.locator('.write-line ellipse')).toHaveCount(4);
+});
+
 test('seven taps give the app its listener’s colours', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: /note colours/i }).first().click();

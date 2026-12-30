@@ -1,7 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { inkOn } from '../harmony/ink.js';
 import { setPalette } from '../harmony/palette.js';
-import { createExample } from '../score/example.js';
 import { t, useLang } from '../ui/i18n/index.js';
 import { Icon } from '../ui/icons.jsx';
 import { canShareFile, saveFile, shareFile } from '../ui/shareFile.js';
@@ -13,12 +12,6 @@ const FIRST_MS = 350; // the page is seen before the first note is heard
 const NEXT_MS = 420; // the tapped colour is seen before the next note
 const TEMPO = 116;
 const SOUND = 'piano';
-
-function useSound() {
-  const [example] = useState(createExample);
-  useEffect(() => () => example.close(), [example]);
-  return example;
-}
 
 /** One note, twelve colours. Tapping one answers and goes on. */
 function Question({ order, picked, onPick, onBack, sound }) {
@@ -39,7 +32,7 @@ function Question({ order, picked, onPick, onBack, sound }) {
       <p className="colour-how">{t('colourGame.how')}</p>
       <div className="colour-swatches" data-answered={tapped !== null}>
         {SWATCHES.map(({ name, color }) => (
-          <button key={name} type="button" aria-label={t(`colourGame.${name}`)} aria-pressed={tapped === color} style={{ '--c': color }} onClick={() => { if (tapped === null) setTapped(color); }} />
+          <button key={name} type="button" aria-label={t(`colourGame.${name}`)} aria-pressed={tapped === color} style={{ '--c': color }} onClick={() => { sound.wake(); if (tapped === null) setTapped(color); }} />
         ))}
       </div>
       <div className="colour-actions">
@@ -90,12 +83,12 @@ function Result({ colors, sound, onUse, onReplay }) {
   );
 }
 
-/** Seven notes, a colour for each, and the app in those colours. Nothing changes until "Use my colours". */
-export function ColourGame({ onClose }) {
+/** Seven notes, a colour for each, and the app in those colours. Nothing changes until "Use my colours". sound: from createExample(), woken by the tap that opened the game. */
+export function ColourGame({ sound, onClose }) {
   useLang();
   const id = useId();
   const dialog = useRef(null);
-  const sound = useSound();
+  useEffect(() => () => sound.close(), [sound]);
   const [order, setOrder] = useState(() => askingOrder());
   const [picked, setPicked] = useState([]); // colours, in the order the notes were asked
   const isDone = picked.length === NOTES.length;

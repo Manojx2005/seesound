@@ -7,8 +7,7 @@ import { contrast } from '../src/harmony/ink.js';
 import { getPalette, resetPalette, SEESOUND } from '../src/harmony/palette.js';
 import { setLang } from '../src/ui/i18n/index.js';
 
-const sound = vi.hoisted(() => ({ sound: vi.fn(), play: vi.fn(), stop: vi.fn(), close: vi.fn() }));
-vi.mock('../src/score/example.js', () => ({ createExample: () => sound }));
+const sound = { wake: vi.fn(), sound: vi.fn(), play: vi.fn(), stop: vi.fn(), close: vi.fn() };
 
 beforeEach(() => { vi.useFakeTimers(); vi.clearAllMocks(); localStorage.clear(); resetPalette(); setLang('en'); });
 afterEach(() => { cleanup(); vi.useRealTimers(); resetPalette(); });
@@ -36,10 +35,11 @@ test('every colour stands out from the dark page', () => {
 
 test('seven taps, one note each, and nothing changes before "Use my colours"', () => {
   const onClose = vi.fn();
-  render(<ColourGame onClose={onClose} />);
+  render(<ColourGame sound={sound} onClose={onClose} />);
   wait(400);
   expect(sound.sound).toHaveBeenCalledTimes(1);
   for (const { name } of SWATCHES.slice(0, 7)) tap(new RegExp(`^${name}$`, 'i'));
+  expect(sound.wake).toHaveBeenCalledTimes(7); // in the tap itself, as iPhones need
   expect(new Set(sound.sound.mock.calls.map(([, midi]) => midi)).size).toBe(7);
   expect(screen.getByRole('heading', { name: 'Your colours' })).toBeTruthy();
   expect(getPalette()).toEqual(SEESOUND);
@@ -51,7 +51,7 @@ test('seven taps, one note each, and nothing changes before "Use my colours"', (
 });
 
 test('a double tap answers once, and Back asks the note again', () => {
-  render(<ColourGame onClose={vi.fn()} />);
+  render(<ColourGame sound={sound} onClose={vi.fn()} />);
   wait(400);
   expect(screen.getByRole('button', { name: 'Back' }).disabled).toBe(true);
   fireEvent.click(screen.getByRole('button', { name: 'Red' }));
@@ -66,7 +66,7 @@ test('a double tap answers once, and Back asks the note again', () => {
 });
 
 test('the tune plays, stops, and can be started again', () => {
-  render(<ColourGame onClose={vi.fn()} />);
+  render(<ColourGame sound={sound} onClose={vi.fn()} />);
   wait(400);
   for (let i = 0; i < NOTES.length; i += 1) tap('Pink');
   fireEvent.click(screen.getByRole('button', { name: 'Hear a tune' }));

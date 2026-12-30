@@ -92,6 +92,13 @@ export function createExample(makeContext = () => new AudioContext()) {
       timer = setInterval(tick, TICK_MS);
       tick();
     },
+    /** Called straight from a tap: an iPhone lets a page sound only then, and notes come later. */
+    wake() {
+      try {
+        ctx ??= makeContext();
+        if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+      } catch { /* no sound on this device: the page works without */ }
+    },
     /** One note by itself. */
     async sound(sound, midi) {
       ctx ??= makeContext();
