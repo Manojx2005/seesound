@@ -19,8 +19,13 @@ const readClip = (page) => page.evaluate(async () => {
   await new Promise((resolve) => { video.onseeked = resolve; video.currentTime = 2; });
   const canvas = Object.assign(document.createElement('canvas'), { width: video.videoWidth, height: video.videoHeight });
   const ctx = canvas.getContext('2d');
-  ctx.drawImage(video, 0, 0);
-  const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+  let pixels;
+  for (let tries = 0; tries < 20; tries += 1) { // "seeked" can come before the frame can be drawn: nothing is drawn then, not even black
+    ctx.drawImage(video, 0, 0);
+    pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    if (pixels[3]) break;
+    await new Promise((resolve) => { setTimeout(resolve, 50); });
+  }
   const light = pixels.reduce((sum, value, i) => (i % 4 === 3 ? sum : sum + value), 0) / (pixels.length * 0.75);
   const sound = await new AudioContext().decodeAudioData(bytes.slice(0));
   const wave = sound.getChannelData(0);

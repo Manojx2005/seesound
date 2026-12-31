@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 // What the screen says about listening is always what the microphone does.
-import { act, render, renderHook } from '@testing-library/react';
+import { act, cleanup, render, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createAudioEngine } from '../src/audio/audioEngine.js';
 import { mayBeAudio, startErrorText, useGenreListener } from '../src/hooks/useGenreListener.js';
+import { setMemorySaver } from '../src/hooks/memorySaver.js';
 import SoundLab from '../src/sound-lab/SoundLab.jsx';
 import App from '../src/App.jsx';
 import { statusLine } from '../src/ui/copy.js';
@@ -25,7 +26,7 @@ beforeEach(() => {
   vi.stubGlobal('Worker', class {
     constructor(url) { this.url = String(url); this.posted = []; workers.push(this); }
     postMessage(message) { this.posted.push(message); }
-    terminate() {}
+    terminate() { this.isClosed = true; }
   });
   vi.stubGlobal('AudioWorkletNode', function AudioWorkletNode() { return node(); });
   vi.stubGlobal('AudioContext', function AudioContext() {
@@ -95,8 +96,9 @@ describe('starting and stopping', () => {
     expect(result.current.session).toMatchObject({ status: 'listening', error: null });
   });
 
-  test('a failed model download is tried again when the connection returns, once per failure', () => {
+  test('a failed model download is tried again when the connection returns, once per failure', async () => {
     const { result } = renderHook(() => useGenreListener(vi.fn()));
+    await startMic(result);
     const [fast] = workers;
     expect(loads()).toBe(1);
     act(() => fast.onmessage({ data: { type: 'error', message: 'Could not load the model: Failed to fetch' } }));
@@ -116,6 +118,73 @@ describe('starting and stopping', () => {
     act(() => workers[0].onmessage({ data: { type: 'error', id: 3, message: 'failed' } }));
     expect(result.current.session.status).toBe('error');
     expect(stream.track.stop).toHaveBeenCalled();
+  });
+});
+
+describe('the style models', () => {
+  const listen = async (result) => { act(() => { result.current.startMicrophone(); }); await settle(); openings.at(-1).resolve(makeStream()); await settle(); };
+  const open = () => workers.filter((w) => !w.isClosed);
+  afterEach(() => { vi.useRealTimers(); cleanup(); setMemorySaver(false); });
+
+  test('are never loaded while memory is saved, and listening works', async () => {
+    setMemorySaver(true);
+    const { result } = renderHook(() => useGenreListener(vi.fn()));
+    await listen(result);
+    expect(result.current.session.status).toBe('listening');
+    expect(workers).toHaveLength(0);
+    expect(result.current.model.status).toBe('idle');
+  });
+
+  test('go at once when memory saving is switched on, with what they heard, and come back when it is switched off', async () => {
+    const { result } = renderHook(() => useGenreListener(vi.fn()));
+    await listen(result);
+    act(() => setMemorySaver(true));
+    expect(open()).toHaveLength(0);
+    expect(result.current.display).toBeNull();
+    expect(result.current.session.status).toBe('listening');
+    act(() => setMemorySaver(false));
+    expect(open()).toHaveLength(1);
+    expect(result.current.model.status).toBe('loading');
+  });
+
+  test('are not loaded before a sound, and their memory is given back a while after it', async () => {
+    const { result } = renderHook(() => useGenreListener(vi.fn()));
+    expect(workers).toHaveLength(0);
+    expect(result.current.model.status).toBe('idle');
+    await listen(result);
+    expect(open()).toHaveLength(1);
+    vi.useFakeTimers();
+    act(() => result.current.stop());
+    act(() => { vi.advanceTimersByTime(19000); });
+    expect(open()).toHaveLength(1);
+    act(() => { vi.advanceTimersByTime(2000); });
+    expect(open()).toHaveLength(0);
+    expect(result.current.model.status).toBe('idle');
+    vi.useRealTimers();
+    await listen(result);
+    expect(open()).toHaveLength(1);
+    expect(loads()).toBe(2);
+  });
+
+  test('stay for a press that follows soon', async () => {
+    const { result } = renderHook(() => useGenreListener(vi.fn()));
+    await listen(result);
+    act(() => result.current.stop());
+    await listen(result);
+    expect(workers).toHaveLength(1);
+    expect(loads()).toBe(1);
+  });
+
+  test('come back with the next sound after their worker was ended, as a memory limit does', async () => {
+    const { result } = renderHook(() => useGenreListener(vi.fn()));
+    await listen(result);
+    act(() => workers[0].onerror({ message: 'out of memory' }));
+    expect(result.current.session.status).toBe('listening');
+    expect(result.current.model.status).toBe('error');
+    act(() => result.current.stop());
+    await listen(result);
+    expect(open()).toHaveLength(1);
+    expect(result.current.model.status).toBe('loading');
   });
 });
 
@@ -184,7 +253,6 @@ describe('the pages', () => {
     const request = vi.fn(async () => ({ release, addEventListener() {} }));
     navigator.wakeLock = { request };
     const { container } = render(<App />);
-    act(() => workers.forEach((w) => w.url.includes('classifier') && w.onmessage({ data: { type: 'error', message: 'offline' } })));
     const hero = container.querySelector('.listen-hero');
     expect(hero.disabled).toBe(false);
     expect(container.querySelector('.start input[type=file]').disabled).toBe(false);
@@ -193,6 +261,8 @@ describe('the pages', () => {
     await settle();
     openings[0].resolve(makeStream());
     await settle();
+    act(() => workers.find((w) => w.url.includes('classifier')).onmessage({ data: { type: 'error', message: 'offline' } }));
+    expect(container.querySelector('.dock .status').textContent).toBe(t('status.listening'));
     expect(request).toHaveBeenCalledTimes(1);
     click(container.querySelector('.dock .listen-button'));
     await settle();

@@ -5,6 +5,7 @@ import { Bar } from '../../ui/BarList.jsx';
 import { Icon } from '../../ui/icons.jsx';
 import { t, useLang } from '../../ui/i18n/index.js';
 import { genreName } from '../../ui/i18n/terms.js';
+import { useNoInstruments } from '../Instruments.jsx';
 import { RecentChords } from '../RecentChords.jsx';
 import { useSteadySummary } from '../inspector/useSteadySummary.js';
 import { MoodMap } from './MoodMap.jsx';
@@ -28,7 +29,8 @@ function Tile({ id, group, onOpen, className = '', style, children }) {
 }
 
 function Instruments({ instruments }) {
-  if (!instruments?.length) return <p className="tile-note">{t(instruments ? 'instruments.none' : 'instruments.empty')}</p>;
+  const note = useNoInstruments(instruments);
+  if (!instruments?.length) return <p className="tile-note">{note}</p>;
   return (
     <ol className="tile-bars">
       {INSTRUMENT_SLOTS.map((i) => {

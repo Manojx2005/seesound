@@ -9,7 +9,7 @@ import { DemoSongButton } from './DemoSong.jsx';
 export function StartScreen({ model, session, isReady, arHref, onMicrophone, onDevice, onFile, onPhone }) {
   useLang();
   const status = statusLine(model, session);
-  const isQuiet = model.status === 'ready' && status.tone !== 'error'; // nothing to say
+  const isQuiet = (model.status === 'ready' || model.status === 'idle') && status.tone !== 'error'; // nothing to say
   return (
     <section className="start">
       <h1>{t('start.title')}</h1>

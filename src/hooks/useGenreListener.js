@@ -15,6 +15,7 @@ import { japaneseSummary, loadStyleVectors, scoreStyles } from '../style/styles.
 import { genreRows, headlineCandidate } from '../ui/display.js';
 import { emaAlpha, hysteresis, meterLevel, stableOrder, stickyChoice } from '../ui/stabilize.js';
 import { createLevelStore } from './levelStore.js';
+import { useMemorySaver } from './memorySaver.js';
 import { useAudioInputs } from './useAudioInputs.js';
 
 /** Sources that are not a file. 'device': music playing on this phone, heard through its microphone. */
@@ -29,6 +30,11 @@ const FAST_WINDOW_SECONDS = 6; // AST + CLAP use the last 6 s, so they react qui
 const MIN_SECONDS = 2; // first fast analysis after this much audio
 const SONG_CLIP_RATE = 16000; // sample rate of clips sent for song identification
 const TICK_MS = 250;
+// The style models hold about half a gigabyte and use every core they get, so they are there only while something is heard,
+// and rest between two runs. A browser that limits memory or processor time makes the whole page stutter otherwise.
+const MODEL_KEPT_MS = 20000; // after the sound ended, for the next press
+const EAGER_MS = 10000; // no rests while the first answers settle
+const MODEL_REST_MS = 1500; // or as long as the run took, on a slow device
 const SILENCE_DBFS = -68;
 const SILENT_TICKS = 4; // ~1 s of silence before the status says so (avoids flicker between notes)
 const TAU = Object.freeze({ fast: 2500, style: 3500 }); // smoothing time constants (ms)
@@ -36,11 +42,13 @@ const JAPANESE_SWITCH = Object.freeze({ on: 0.55, off: 0.4 });
 const BOOST_SWITCH = Object.freeze({ on: 9, off: 4 }); // dB of boost before the "quiet input" hint shows / hides
 const ORDER_MARGIN = 0.04; // list rows swap only when one beats the other by 4 points
 
+const NO_MODEL = Object.freeze({ status: 'idle', loaded: 0, total: 0, error: null, runtime: null });
+
 function newRunState() {
   return {
     fast: null, fastAt: 0, style: null, styleAt: 0,
     summary: null, japan: null, instruments: initialInstruments, hasInstruments: false,
-    headline: null, glow: null, rowOrder: [], isJapanese: false, isBoosted: false, silentTicks: 0, gainDb: 0, ms: null,
+    startedAt: performance.now(), headline: null, glow: null, rowOrder: [], isJapanese: false, isBoosted: false, silentTicks: 0, gainDb: 0, ms: null,
   };
 }
 
@@ -67,10 +75,11 @@ export const mayBeAudio = ({ type }) => !type || type.startsWith('audio/') || ty
 /**
  * Runs the audio engine and the model worker, and turns live audio into a
  * steady display (headline, genre rows, Japanese verdict, glow).
+ * model.status: 'idle' (nothing is heard, or memory is saved, so no model is held) | 'loading' | 'ready' | 'error'
  * session.status: 'idle' | 'starting' | 'listening' | 'silent' | 'ended' | 'stopped' | 'error'
  */
 export function useGenreListener(onChunk) {
-  const [model, setModel] = useState({ status: 'loading', loaded: 0, total: 0, error: null, runtime: null });
+  const [model, setModel] = useState(NO_MODEL);
   const [styleStatus, setStyleStatus] = useState('loading');
   const [session, setSession] = useState({ status: 'idle', source: null, error: null });
   const [display, setDisplay] = useState(null);
@@ -81,7 +90,7 @@ export function useGenreListener(onChunk) {
   const [currentFile, setCurrentFile] = useState(null); // the audio file being analysed (null for the mic)
   const { inputs, inputId, setInputId, refreshInputs } = useAudioInputs();
   const live = useRef({
-    fastWorker: null, engine: null, opening: null, turn: 0, needsModel: false, buffer: null, harmony: null, harmonyState: initialHarmony, active: false,
+    fastWorker: null, callOffModel: null, restUntil: 0, engine: null, opening: null, turn: 0, needsModel: false, buffer: null, harmony: null, harmonyState: initialHarmony, active: false,
     fastBusy: false, isModelReady: false,
     levelFrame: 0, level: 0, shownLevel: 0, shownAt: 0, run: newRunState(), sessionRef: { status: 'idle', source: null },
   });
@@ -137,15 +146,32 @@ export function useGenreListener(onChunk) {
     state.fastWorker.postMessage({ type: 'load' });
   }, []);
 
-  // The model worker (AST + CLAP). Chords and colours work without it, so on a slow connection it lets their code come first.
-  useEffect(() => {
+  /** Gives the models' memory back: only ending their worker does. */
+  const closeModel = useCallback(() => {
     const state = live.current;
+    state.callOffModel?.();
+    state.fastWorker?.terminate();
+    Object.assign(state, { callOffModel: null, fastWorker: null, isModelReady: false, needsModel: false, fastBusy: false, restUntil: 0 });
+    setModel(NO_MODEL);
+    setStyleStatus('loading');
+  }, []);
+
+  // The model worker (AST + CLAP). Chords and colours work without it, so on a slow connection it lets their code come first.
+  const openModel = useCallback(() => {
+    const state = live.current;
+    if (state.callOffModel) return;
     // A result still on its way when another song starts is about the old one.
     const isCurrentRun = () => state.active && state.lensJob?.run === state.run;
     const hearInstruments = (scores) => {
       if (!scores) return;
       state.run.instruments = updateInstruments(state.run.instruments, scores, performance.now());
       state.run.hasInstruments = true;
+    };
+
+    const finishRun = () => {
+      const now = performance.now();
+      state.fastBusy = false;
+      state.restUntil = now - state.run.startedAt < EAGER_MS ? 0 : now + Math.max(MODEL_REST_MS, now - (state.lensJob?.at ?? now));
     };
 
     const hear = ({ data }) => {
@@ -157,7 +183,7 @@ export function useGenreListener(onChunk) {
         setStyleStatus('ready');
       } else if (data.type === 'style-error') setStyleStatus('error');
       else if (data.type === 'result') {
-        state.fastBusy = Boolean(data.hasStyle);
+        if (!data.hasStyle) finishRun(); // otherwise the style is still to come
         if (!isCurrentRun()) return;
         state.run.summary = summarize(smoothInto('fast', data.scores, TAU.fast));
         hearInstruments(data.instruments);
@@ -172,7 +198,7 @@ export function useGenreListener(onChunk) {
         state.run.ms = data.ms;
         publish();
       } else if (data.type === 'style') {
-        state.fastBusy = false;
+        finishRun();
         if (!isCurrentRun()) return;
         hearInstruments(data.instruments);
         const vectors = getStyleVectors();
@@ -199,25 +225,47 @@ export function useGenreListener(onChunk) {
         }
       }
     };
-    const crash = (event) => setModel((m) => ({ ...m, status: 'error', error: t('error.workerCrashed', { message: event.message }) }));
+    const crash = (event) => {
+      closeModel(); // a dead worker answers nothing: the next sound gets a new one
+      setModel({ ...NO_MODEL, status: 'error', error: t('error.workerCrashed', { message: event.message }) });
+    };
 
-    let fast = null;
-    const callOff = afterListening(() => {
-      fast = new Worker(new URL('../model/classifier.worker.js', import.meta.url), { type: 'module' });
+    setModel({ ...NO_MODEL, status: 'loading' });
+    state.callOffModel = afterListening(() => {
+      const fast = new Worker(new URL('../model/classifier.worker.js', import.meta.url), { type: 'module' });
       state.fastWorker = fast;
       fast.onmessage = hear;
       fast.onerror = crash;
       fast.postMessage({ type: 'load' });
     });
+  }, [publish, closeModel]);
+
+  useEffect(() => {
+    const state = live.current;
     globalThis.addEventListener('online', retryModel);
     return () => {
       globalThis.removeEventListener('online', retryModel);
       state.turn += 1;
-      callOff();
-      fast?.terminate();
+      closeModel();
       state.engine?.stop();
     };
-  }, [publish, retryModel]);
+  }, [closeModel, retryModel]);
+
+  const isSaving = useMemorySaver();
+  const isModelWanted = ['starting', 'listening', 'silent'].includes(session.status);
+  useEffect(() => {
+    if (isSaving) { // at once, and what was heard with the models goes with them: it would stay on the screen unchanged
+      closeModel();
+      const { run } = live.current;
+      live.current.run = Object.assign(run, { ...newRunState(), startedAt: run.startedAt, silentTicks: run.silentTicks, lensModel: null });
+      setDisplay(null);
+      return undefined;
+    }
+    if (isModelWanted) { openModel(); return undefined; }
+    if (!live.current.callOffModel) return undefined;
+    const timer = setTimeout(closeModel, MODEL_KEPT_MS);
+    return () => clearTimeout(timer);
+  }, [isSaving, isModelWanted, openModel, closeModel]);
 
   // Analysis loop: runs only while a source is active.
   const isActive = session.status === 'listening' || session.status === 'silent';
@@ -227,7 +275,7 @@ export function useGenreListener(onChunk) {
       const state = live.current;
       const { buffer, engine, run } = state;
       const rate = engine.sampleRate;
-      if (!state.isModelReady || buffer.size < rate * MIN_SECONDS) return;
+      if (buffer.size < rate * MIN_SECONDS) return;
       const recent = buffer.latest(rate * FAST_WINDOW_SECONDS);
       const isSilent = toDbfs(rms(recent)) < SILENCE_DBFS;
       run.silentTicks = isSilent ? run.silentTicks + 1 : 0;
@@ -235,10 +283,10 @@ export function useGenreListener(onChunk) {
       setSession((s) => (s.status === status ? s : { ...s, status }));
       if (isSilent) return;
 
-      if (!state.fastBusy) {
+      if (state.isModelReady && !state.fastBusy && performance.now() >= state.restUntil) {
         state.fastBusy = true;
         const id = Date.now();
-        state.lensJob = { id, run };
+        state.lensJob = { id, run, at: performance.now() };
         state.fastWorker.postMessage({ type: 'classify', id, audio: recent, sampleRate: rate }, [recent.buffer]);
       }
     }, TICK_MS);

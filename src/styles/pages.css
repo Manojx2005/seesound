@@ -207,4 +207,4 @@ span.cover-poster { pointer-events: none; }
 
 /* A short phone: the words keep clear of the poster beside them. */
 @media (max-width: 720px) and (max-height: 780px) { .stage { align-self: flex-start; max-width: calc(100% - 78px); text-align: left; } .stage-more { justify-content: flex-start; } }
-@media (max-width: 720px) and (min-height: 781px) { .stage p { max-width: calc(100% - 156px); margin-inline: auto; } } /* a long artist name ends before the poster */
+@media (max-width: 720px) and (min-height: 781px) { .stage p { max-width: calc(100vw - 2 * var(--page) - 156px); margin-inline: auto; } } /* a long artist name ends before the poster */

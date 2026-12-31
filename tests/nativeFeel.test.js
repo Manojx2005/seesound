@@ -66,5 +66,5 @@ test('the listening errors are said in both languages', () => {
 });
 
 test('a long artist name ends before the poster on a phone', () => {
-  expect(pages).toMatch(/min-height: 781px\) \{ \.stage p \{ max-width: calc\(100% - 156px\)/);
+  expect(pages).toMatch(/min-height: 781px\) \{ \.stage p \{ max-width: calc\(100vw - 2 \* var\(--page\) - 156px\)/);
 });
