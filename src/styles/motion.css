@@ -1,7 +1,7 @@
 /* How the app moves. Only opacity, transforms and small controls animate, and never anything that carries a live value
    from one frame to the next. Everything here is off for people who ask for less motion. */
 @media (prefers-reduced-motion: no-preference) {
-  /* Changing page: the old page fades, the new one rises in, and the header, ribbons and dock glide to their new place. */
+  /* Changing page: the old page fades, the new one slides in a little from the side of its tab, and the header, ribbons and dock glide to their new place. */
   .page-ribbons { view-transition-name: ribbons; }
   .style-glow { transition: opacity 1.6s, --glow-1 1.6s, --glow-2 1.6s, --glow-3 1.6s, --at-1 1.6s, --at-2 1.6s, --at-3 1.6s; }
   /* On a phone the tab bar inside the header is fixed over the page: naming the header there would put it underneath. */
@@ -14,8 +14,14 @@
   .app > main { view-transition-name: page; }
   ::view-transition { pointer-events: none; } /* a quick second press still counts */
   ::view-transition-group(*) { animation-duration: 320ms; animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1); }
-  ::view-transition-old(root), ::view-transition-old(page) { animation-duration: 120ms; }
-  ::view-transition-new(root), ::view-transition-new(page) { animation-duration: 240ms; }
+  /* The page starts in its new place: gliding there from a scrolled one, it would fly past. The old one fades where it was. */
+  ::view-transition-group(page) { animation-name: none; }
+  ::view-transition-old(page) { animation-duration: 120ms; transform: translateY(var(--old-page-at, 0px)); }
+  ::view-transition-new(page) { animation-duration: 300ms; }
+  @keyframes page-from-right { from { opacity: 0; transform: translateX(16px); } }
+  @keyframes page-from-left { from { opacity: 0; transform: translateX(-16px); } }
+  :root[data-way="next"]::view-transition-new(page) { animation-name: page-from-right; }
+  :root[data-way="back"]::view-transition-new(page) { animation-name: page-from-left; }
 
   @keyframes rise-in { from { opacity: 0; transform: translateY(14px); } }
   @keyframes fade-in { from { opacity: 0; } }
@@ -29,6 +35,8 @@
 
   /* Only fades: while it moved, its corner buttons would be placed inside it instead of the window, and jump. */
   .app main > .live-stage { animation-name: fade-in; }
+  /* What came with a change of page has moved already (viewTransition.js). */
+  .app main [data-arrived] { animation: none; }
 
   /* A new chord lands; a new block slides in from the right. */
   .big-chord { transform-origin: left bottom; }

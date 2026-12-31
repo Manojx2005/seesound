@@ -48,6 +48,7 @@ function frameFor(view, s, now, { amount, tint, notes, blooms, maxSide }) {
   return {
     view,
     dpr: Math.min(globalThis.devicePixelRatio || 1, maxSide / Math.max(...view)),
+    buffer: s.bufferFor?.(view[0], maxSide), // only still pages set their own
     mirror: s.mirror,
     time: s.isReduced ? FROZEN_TIME : now / 1000,
     pulse: s.isReduced ? 0 : beatPulse(now, s.beatAt),

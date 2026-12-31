@@ -1,8 +1,8 @@
 // The melody on the page: heard outside React, shown as its own strand.
-import { describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { MAX_NOTES } from '../src/ar/fxShader.js';
 import { createMelodyStore } from '../src/visual/melodyStore.js';
-import { liveStrands } from '../src/visual/PageRibbons.jsx';
+import { createSteadyBuffer, liveStrands } from '../src/visual/PageRibbons.jsx';
 
 const RATE = 48000;
 const CHUNK = 4800;
@@ -59,5 +59,32 @@ describe('the strands', () => {
 
   test('a page without a melody store still has its chord', () => {
     expect(liveStrands(chord, null, null)().notes[3]).toBeGreaterThan(0);
+  });
+});
+
+describe('the ribbons’ buffer', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const onScreen = (innerHeight, devicePixelRatio) => { vi.stubGlobal('innerHeight', innerHeight); vi.stubGlobal('devicePixelRatio', devicePixelRatio); };
+
+  test('stays the same while only the page or a phone’s address bar changes', () => {
+    onScreen(844, 2);
+    const bufferFor = createSteadyBuffer();
+    const size = bufferFor(390, 720);
+    expect(size).toEqual([462, 720]);
+    vi.stubGlobal('innerHeight', 780);
+    expect(bufferFor(390, 720)).toBe(size);
+  });
+
+  test('is made again for another window or another limit, never finer than the screen', () => {
+    onScreen(844, 2);
+    const bufferFor = createSteadyBuffer();
+    const size = bufferFor(390, 720);
+    vi.stubGlobal('innerHeight', 390);
+    expect(bufferFor(844, 720)).not.toEqual(size);
+    onScreen(900, 1);
+    expect(bufferFor(1400, 800)).toEqual([800, 514]);
+    expect(bufferFor(1400, 960)).toEqual([960, 617]);
+    onScreen(500, 1);
+    expect(bufferFor(400, 800)).toEqual([400, 500]);
   });
 });

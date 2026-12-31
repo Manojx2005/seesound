@@ -148,6 +148,7 @@ export function createFxRenderer(canvas, { onError = null } = {}) {
   /**
    * Draw one frame. Returns false when the GPU dropped the context.
    * @param {object} u settings: see the uniforms in fxShader.js (time in s, view in CSS px, video as { width, height },
+   *   buffer as [width, height] to draw at another size than the view asks for,
    *   boxes as 0–1 [x, y, w, h] in the video, people as { mask, version } from usePersonMask)
    */
   function draw(u) {
@@ -157,7 +158,7 @@ export function createFxRenderer(canvas, { onError = null } = {}) {
       finish();
       if (isBroken) return false;
     }
-    const [width, height] = bufferSize(u.view[0], u.view[1], u.dpr);
+    const [width, height] = u.buffer ?? bufferSize(u.view[0], u.view[1], u.dpr);
     if (canvas.width !== width || canvas.height !== height) {
       canvas.width = width;
       canvas.height = height;

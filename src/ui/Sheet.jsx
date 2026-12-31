@@ -4,7 +4,8 @@ import { t } from './i18n/index.js';
 import { Icon } from './icons.jsx';
 
 const LEAVE_MS = 180;
-const LEAVE = [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translate(var(--sheet-x), var(--sheet-y))' }];
+// Only where it ends: a sheet closed while still opening leaves from where it is.
+const LEAVE = [{ opacity: 0, transform: 'translate(var(--sheet-x), var(--sheet-y))' }];
 
 function openDialog(dialog, isModal) {
   if (dialog.open) return;
@@ -19,6 +20,7 @@ function openDialog(dialog, isModal) {
  */
 export function Sheet({ title, isModal = true, className = '', onClose, children }) {
   const ref = useRef(null);
+  const isLeaving = useRef(false);
   const id = useId();
   const isReduced = useReducedMotion();
   // Closing before the node leaves the page gives the focus back to the control that opened it.
@@ -31,6 +33,9 @@ export function Sheet({ title, isModal = true, className = '', onClose, children
   const leave = () => {
     const dialog = ref.current;
     if (isReduced || !dialog.animate) { onClose(); return; }
+    if (isLeaving.current) return; // a second press would close whatever opens next
+    isLeaving.current = true;
+    dialog.dataset.leaving = ''; // the page behind it brightens again (sheet.css)
     dialog.animate(LEAVE, { duration: LEAVE_MS, easing: 'ease-in', fill: 'forwards' }).finished.then(onClose, onClose);
   };
   const onCancel = (event) => { event.preventDefault(); leave(); };

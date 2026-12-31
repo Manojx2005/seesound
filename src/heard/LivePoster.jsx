@@ -1,8 +1,6 @@
-import { useDeferredValue, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { usePalette } from '../hooks/usePalette.js';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { POSTER, drawArt } from '../poster/drawArt.js';
-import { PosterSheet } from '../poster/PosterSheet.jsx';
-import { posterSong } from '../poster/posterSong.js';
+import { PosterSheet, useArtSong } from '../poster/PosterSheet.jsx';
 import { usePosterStyles } from '../poster/usePosterStyles.js';
 import { Icon } from '../ui/icons.jsx';
 import { t, useLang } from '../ui/i18n/index.js';
@@ -13,13 +11,13 @@ const DETAIL = 0.3; // small enough to redraw on every chord
 
 function SmallPoster({ song, style, version }) {
   const ref = useRef(null);
-  const palette = useDeferredValue(usePalette());
+  const data = useArtSong(song, version); // the same until a chord arrives: Listen renders far more often
   useLayoutEffect(() => {
     const ctx = ref.current.getContext('2d');
     if (!ctx) return;
     ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
-    drawArt(ctx, style, posterSong(song, version), DETAIL);
-  }, [song, style, version, palette]);
+    drawArt(ctx, style, data, DETAIL);
+  }, [data, style]);
   return <canvas ref={ref} className="live-poster-art" width={POSTER.width * SCALE} height={POSTER.height * SCALE} aria-hidden="true" />;
 }
 

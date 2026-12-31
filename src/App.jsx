@@ -1,21 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useWakeLock } from './ar/useWakeLock.js';
-import { ColourGame } from './colourGame/ColourGame.jsx';
 import { ColoursSheet } from './components/ColoursSheet.jsx';
 import { Controls, DockStatus, LoadProgress } from './components/Controls.jsx';
 import { BeatPulse, useBeatFlashSetting } from './components/Harmony.jsx';
-import { HeardSheet } from './components/HeardSheet.jsx';
-import { LibraryPanel, coverOf } from './components/LibraryPanel.jsx';
-import { PhoneSheet } from './components/PhoneSheet.jsx';
 import { SettingsSheet } from './components/SettingsSheet.jsx';
 import { LyricLine, NowPlaying, SongNameSheet } from './components/SongCard.jsx';
 import { Stage } from './components/Stage.jsx';
 import { StartScreen } from './components/StartScreen.jsx';
-import { DetailsSheet } from './components/explore/DetailsSheet.jsx';
-import { Explore } from './components/explore/Explore.jsx';
 import { AppHeader, TABS, TabBar } from './components/nav/AppHeader.jsx';
 import { useHashTab } from './components/nav/useHashTab.js';
-import { LivePoster } from './heard/LivePoster.jsx';
 import { useHeardSongs } from './heard/useHeardSongs.js';
 import { useGenreListener } from './hooks/useGenreListener.js';
 import { useSoundLens } from './hooks/useSoundLens.js';
@@ -24,22 +17,22 @@ import { useLibrary } from './hooks/useLibrary.js';
 import { usePalette } from './hooks/usePalette.js';
 import { useSavedSong } from './hooks/useSavedSong.js';
 import { useSongId } from './hooks/useSongId.js';
+import { coverOf } from './poster/coverStripe.js';
+import { LatePage, LatePart, LateSheet } from './ui/LatePart.jsx';
 import { applySong } from './ui/display.js';
+import { Icon } from './ui/icons.jsx';
 import { t, useLang } from './ui/i18n/index.js';
-import { PlayAlong, fileMoment } from './learn/PlayAlong.jsx';
-import { SavedSongBar } from './learn/SavedSongBar.jsx';
+import { explorePart, loadAhead, phonePart, playPart, songsPart } from './ui/parts.js';
+import { segmentIndexAt } from './learn/chartTime.js';
 import { predictNext } from './learn/predict.js';
 import { useChordChart } from './learn/useChordChart.js';
 import { createExample } from './score/example.js';
-import { ScorePractice } from './score/ScorePractice.jsx';
 import { readInstrument } from './learn/ChordDiagram.jsx';
 import { STRINGED } from './learn/instruments.js';
-import { ScoreSheet } from './score/ScoreSheet.jsx';
 import { songScore } from './score/songScore.js';
 import { useScorePractice } from './score/useScorePractice.js';
 import { newOwnId, ownScore } from './score/keptScores.js';
 import { emptyDraft } from './score/write/draft.js';
-import { SheetWriter } from './score/write/SheetWriter.jsx';
 import { LiveStage } from './visual/LiveStage.jsx';
 import { PageRibbons } from './visual/PageRibbons.jsx';
 import { StyleGlow } from './visual/StyleGlow.jsx';
@@ -55,9 +48,21 @@ const savedFileName = ({ artist, title }) => (artist ? `${artist} - ${title}` : 
 
 /** The chord coming next: read from the file's chart when there is one, otherwise predicted from what repeated. */
 function nextChord({ harmony, chart, player, songSequence }) {
-  if (player && chart.status === 'ready' && chart.chart.segments.length) return fileMoment(chart.chart, player.currentTime).next;
+  if (player && chart.status === 'ready' && chart.chart.segments.length) {
+    const { segments } = chart.chart;
+    const time = player.currentTime;
+    const index = segmentIndexAt(segments, time);
+    return (index >= 0 ? segments[index + 1] : segments.find(({ start }) => start > time)) ?? null;
+  }
   return harmony.changes.length ? predictNext(harmony.changes, harmony.key, { songSequence }) : null;
 }
+
+/** The poster's place in the corner of Listen until its code is here, so nothing moves. After a failure a press tries again. */
+const waitingPoster = ({ isFailed, retry }) => (
+  <button type="button" className="live-poster" disabled={!isFailed} onClick={retry}>
+    <span className="live-poster-art is-empty"><Icon name="poster" /></span>{t('poster.title')}
+  </button>
+);
 
 export default function App() {
   useLang();
@@ -92,6 +97,7 @@ export default function App() {
   });
   const [sheet, setSheet] = useState(null); // { id: 'settings' | 'colours' | 'heard' | 'details' | 'name', group? }
   const closeSheet = () => setSheet(null);
+  /** The game closes its sound itself, except when it is given up before its code came. */
   const playColours = () => {
     if (isActive) stop(); // the game's notes would be heard as music
     const sound = createExample();
@@ -177,7 +183,7 @@ export default function App() {
   const isSavedShown = tab === 'learn' && Boolean(saved) && !practice.score && !writing;
 
   return (
-    <div className="app" data-show-mode>
+    <div className="app" data-show-mode onPointerDownCapture={loadAhead} onFocusCapture={loadAhead}>
       <PageRibbons harmony={harmony} levelStore={levelStore} melodyStore={melodyStore} isListening={isListening} view={isStarting ? 'start' : tab} />
       {tab === 'listen' && !isStarting && <StyleGlow likely={isListening ? display?.glow : null} />}
       {isListening && isFlashOn && <BeatPulse beat={fileBeats?.length ? fileBeat : harmony.beats.at(-1) ?? null} />}
@@ -194,7 +200,7 @@ export default function App() {
 
       {tab === 'listen' && !isStarting && (
         <main id="view-listen" role="tabpanel" aria-labelledby="tab-listen">
-          <LiveStage harmony={harmony} next={next} isListening={isListening} poster={<LivePoster heard={heard} />}>
+          <LiveStage harmony={harmony} next={next} isListening={isListening} poster={<LatePart part={songsPart} waiting={waitingPoster}>{({ LivePoster }) => <LivePoster heard={heard} />}</LatePart>}>
             {match && <LyricLine match={match} lyrics={songId.lyrics} />}
             <Stage session={session} shown={display?.headline ?? null} store={lens.store} match={match} onMore={() => setSheet({ id: 'heard' })} />
           </LiveStage>
@@ -202,34 +208,40 @@ export default function App() {
       )}
 
       {tab === 'details' && (
-        <main id="view-details" role="tabpanel" aria-labelledby="tab-details">
-          <Explore store={lens.store} instruments={display?.instruments ?? null} harmony={harmony} onOpen={(group) => setSheet({ id: 'details', group })} />
-        </main>
+        <LatePage part={explorePart} tab="details">{({ Explore }) => (
+          <main id="view-details" role="tabpanel" aria-labelledby="tab-details">
+            <Explore store={lens.store} instruments={display?.instruments ?? null} harmony={harmony} onOpen={(group) => setSheet({ id: 'details', group })} />
+          </main>
+        )}</LatePage>
       )}
 
-      {isWriting && (
-        <SheetWriter key={writing.id} start={page.current ? { ...writing, draft: page.current } : writing} onChange={keepPage} onClose={stopWriting}
-          onPractise={(draft) => openScore(ownScore(writing.id, draft))} />
-      )}
-      {tab === 'learn' && !writing && practice.score && (
-        <ScorePractice key={practice.id} practice={practice} isListening={isListening} onChange={writeSheet} onOther={isSongPractised ? practice.close : () => setSheet({ id: 'score' })} />
-      )}
-      {tab === 'learn' && !writing && !practice.score && (
-        <PlayAlong key={saved?.song.id ?? 'live'} harmony={harmony} isListening={isListening && !saved} chart={saved?.chart ?? chordChart} player={saved?.player ?? player}
-          match={saved ? null : match} lyrics={saved ? null : songId.lyrics} fileName={saved ? savedFileName(saved.song) : listener.currentFile?.name}
-          isSaved={Boolean(saved)} libraryMatch={saved ? null : songId.libraryMatch} songSequence={songId.songSequence} progressionError={songId.progressionError}
-          onScore={() => setSheet({ id: 'score' })} onPractise={practiseSong} />
+      {tab === 'learn' && (
+        <LatePage part={playPart} tab="learn">{({ PlayAlong, ScorePractice, SheetWriter }) => {
+          if (writing) {
+            return <SheetWriter key={writing.id} start={page.current ? { ...writing, draft: page.current } : writing} onChange={keepPage} onClose={stopWriting}
+              onPractise={(draft) => openScore(ownScore(writing.id, draft))} />;
+          }
+          if (practice.score) {
+            return <ScorePractice key={practice.id} practice={practice} isListening={isListening} onChange={writeSheet} onOther={isSongPractised ? practice.close : () => setSheet({ id: 'score' })} />;
+          }
+          return <PlayAlong key={saved?.song.id ?? 'live'} harmony={harmony} isListening={isListening && !saved} chart={saved?.chart ?? chordChart} player={saved?.player ?? player}
+            match={saved ? null : match} lyrics={saved ? null : songId.lyrics} fileName={saved ? savedFileName(saved.song) : listener.currentFile?.name}
+            isSaved={Boolean(saved)} libraryMatch={saved ? null : songId.libraryMatch} songSequence={songId.songSequence} progressionError={songId.progressionError}
+            onScore={() => setSheet({ id: 'score' })} onPractise={practiseSong} />;
+        }}</LatePage>
       )}
 
       {tab === 'songs' && (
-        <main id="view-songs" role="tabpanel" aria-labelledby="tab-songs">
-          <LibraryPanel library={library} heard={heard} onOpen={learnSong} onFindName={() => setSheet({ id: 'name' })}>
-            {match && <NowPlaying match={match} stripe={coverOf(ownSong)} onLearn={() => { closeSaved(); setTab('learn'); }} />}
-          </LibraryPanel>
-        </main>
+        <LatePage part={songsPart} tab="songs">{({ LibraryPanel }) => (
+          <main id="view-songs" role="tabpanel" aria-labelledby="tab-songs">
+            <LibraryPanel library={library} heard={heard} onOpen={learnSong} onFindName={() => setSheet({ id: 'name' })}>
+              {match && <NowPlaying match={match} stripe={coverOf(ownSong)} onLearn={() => { closeSaved(); setTab('learn'); }} />}
+            </LibraryPanel>
+          </main>
+        )}</LatePage>
       )}
 
-      {isSavedShown && <SavedSongBar song={saved.song} player={saved.player} onClose={closeSaved} />}
+      {isSavedShown && <LatePart part={playPart} waiting={() => null}>{({ SavedSongBar }) => <SavedSongBar song={saved.song} player={saved.player} onClose={closeSaved} />}</LatePart>}
       {!isStarting && !isSavedShown && !isWriting && (
         <Controls isReady isActive={isActive} player={player} onMute={listener.setMuted} onMicrophone={listenMic} onDevice={listenDevice} onFile={openFile} onStop={stop}>
           <DockStatus model={model} session={session} levelStore={levelStore} gainDb={display?.gainDb ?? 0}
@@ -241,12 +253,20 @@ export default function App() {
       {sheet?.id === 'settings' && <SettingsSheet model={model} display={display} inputs={inputs} inputId={inputId} onChooseInput={chooseInput}
         isFlashOn={isFlashOn} onFlash={setFlash} labHref={LAB_HREF} onClose={closeSheet} />}
       {sheet?.id === 'colours' && <ColoursSheet musicalKey={isListening ? harmony.key : null} chord={isListening ? harmony.changes.at(-1) ?? null : null} onGame={playColours} onClose={closeSheet} />}
-      {sheet?.id === 'colourGame' && <ColourGame sound={sheet.sound} onClose={closeSheet} />}
-      {sheet?.id === 'heard' && <HeardSheet display={display} styleStatus={styleStatus} onClose={closeSheet} />}
-      {sheet?.id === 'details' && <DetailsSheet group={sheet.group} lens={lens} stopLive={stop} changes={harmony.changes} music={isListening ? display?.music ?? null : null} instruments={display?.instruments ?? null}
-        fileAnalysis={fileAnalysis} player={player} hasFile={Boolean(listener.currentFile)} onClose={closeSheet} />}
-      {sheet?.id === 'phone' && <PhoneSheet onClose={closeSheet} />}
-      {sheet?.id === 'score' && <ScoreSheet onOpen={openScore} onWrite={writeSheet} onRecording={openRecording} onClose={closeSheet} />}
+      {sheet?.id === 'colourGame' && (
+        <LateSheet part={playPart} title={t('colourGame.open')} onClose={() => { sheet.sound.close(); closeSheet(); }}>
+          {({ ColourGame }) => <ColourGame sound={sheet.sound} onClose={closeSheet} />}
+        </LateSheet>
+      )}
+      {sheet?.id === 'heard' && <LateSheet part={explorePart} title={t('heard.title')} onClose={closeSheet}>{({ HeardSheet }) => <HeardSheet display={display} styleStatus={styleStatus} onClose={closeSheet} />}</LateSheet>}
+      {sheet?.id === 'details' && (
+        <LateSheet part={explorePart} title={t('explore.all')} onClose={closeSheet}>{({ DetailsSheet }) => (
+          <DetailsSheet group={sheet.group} lens={lens} stopLive={stop} changes={harmony.changes} music={isListening ? display?.music ?? null : null} instruments={display?.instruments ?? null}
+            fileAnalysis={fileAnalysis} player={player} hasFile={Boolean(listener.currentFile)} onClose={closeSheet} />
+        )}</LateSheet>
+      )}
+      {sheet?.id === 'phone' && <LateSheet part={phonePart} title={t('arQr.title')} onClose={closeSheet}>{({ PhoneSheet }) => <PhoneSheet onClose={closeSheet} />}</LateSheet>}
+      {sheet?.id === 'score' && <LateSheet part={playPart} title={t('score.title')} onClose={closeSheet}>{({ ScoreSheet }) => <ScoreSheet onOpen={openScore} onWrite={writeSheet} onRecording={openRecording} onClose={closeSheet} />}</LateSheet>}
       {sheet?.id === 'name' && <SongNameSheet songId={songId} isListening={isListening} onClose={closeSheet} />}
     </div>
   );

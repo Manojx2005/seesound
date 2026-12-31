@@ -241,6 +241,15 @@ describe('WebGL renderer', () => {
     expect(gl.deleteProgram).toHaveBeenCalled();
   });
 
+  it('draws into a buffer of its own size when asked, still for the view on the page', () => {
+    const gl = fakeGl();
+    const canvas = fakeCanvas(gl);
+    const renderer = createFxRenderer(canvas);
+    renderer.draw({ ...FRAME, view: [390, 439], buffer: [461, 720] });
+    expect([canvas.width, canvas.height]).toEqual([461, 720]);
+    expect(gl.uniform2f).toHaveBeenCalledWith('uView', 390, 439);
+  });
+
   it('hides the light behind the people, uploading each outline once', () => {
     const gl = fakeGl();
     const renderer = createFxRenderer(fakeCanvas(gl));

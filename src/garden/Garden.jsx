@@ -25,7 +25,7 @@ export function Garden({ onGrow, onClose }) {
           {flowers.map((flower) => (
             <li key={flower.id}>
               <button type="button" onClick={() => setOpenId(flower.id)}>
-                <FlowerArt flower={flower} side={SIDE} />
+                <FlowerArt flower={flower} side={SIDE} isLazy />
                 <span>{heardTitle(flower, lang)}</span>
               </button>
             </li>

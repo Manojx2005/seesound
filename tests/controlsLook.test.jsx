@@ -76,6 +76,39 @@ describe('page transitions', () => {
     expect(document.startViewTransition).not.toHaveBeenCalled();
   });
 
+  it('lets the parts of a page rise by themselves only when it did not come in a transition', () => {
+    document.body.innerHTML = '<div class="app"><main><p></p></main></div>';
+    const part = document.querySelector('p');
+    withViewTransition(() => {});
+    expect(part.hasAttribute('data-arrived')).toBe(false);
+    document.startViewTransition = startTransition();
+    withViewTransition(() => {});
+    expect(part.hasAttribute('data-arrived')).toBe(true);
+    document.body.innerHTML = '';
+    const css = readFileSync('src/styles/motion.css', 'utf8');
+    expect(css.indexOf('[data-arrived] { animation: none')).toBeGreaterThan(css.indexOf('.live-stage { animation-name')); // equally specific: the last one counts
+  });
+
+  it('comes from the side of the chosen tab, and leaves a scrolled page where it was', () => {
+    document.startViewTransition = startTransition();
+    vi.stubGlobal('scrollTo', vi.fn());
+    const TABS = ['listen', 'details', 'learn'];
+    renderHook(() => useHashTab(TABS));
+    const go = (hash) => {
+      act(() => { location.hash = hash; window.dispatchEvent(new HashChangeEvent('hashchange')); });
+      return document.documentElement.dataset.way;
+    };
+    expect(go('learn')).toBe('next');
+    vi.stubGlobal('scrollY', 300);
+    expect(go('details')).toBe('back');
+    expect(document.documentElement.style.getPropertyValue('--old-page-at')).toBe('-300px');
+    vi.stubGlobal('scrollY', 0);
+    expect(go('nope')).toBe('back'); // unknown: the first tab
+    expect(document.documentElement.style.getPropertyValue('--old-page-at')).toBe('0px');
+    expect(go('listen')).toBe('same');
+    location.hash = '';
+  });
+
   it('changes tab inside a transition', () => {
     document.startViewTransition = startTransition();
     const TABS = ['listen', 'learn'];

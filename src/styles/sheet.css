@@ -34,6 +34,8 @@
   @keyframes sheet-in { from { opacity: 0; transform: translate(var(--sheet-x), var(--sheet-y)); } }
   .sheet[open] { animation: sheet-in 320ms var(--ease); }
   .sheet[open]::backdrop { animation: fade-in 240ms ease-out; }
+  @keyframes backdrop-out { to { opacity: 0; } }
+  .sheet[data-leaving]::backdrop { animation: backdrop-out 180ms ease-in forwards; } /* as long as LEAVE_MS in Sheet.jsx */
 }
 
 /* Opening the app on a phone. The code's place and the address's keep their size while they are prepared. */

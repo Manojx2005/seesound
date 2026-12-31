@@ -1,9 +1,13 @@
 import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { getPalette } from '../harmony/palette.js';
 import { usePalette } from '../hooks/usePalette.js';
 import { Icon } from '../ui/icons.jsx';
 import { Sheet } from '../ui/Sheet.jsx';
 import { t } from '../ui/i18n/index.js';
 import { canShareFile, saveFile, shareFile } from '../ui/shareFile.js';
+import { canWait, whenNear } from '../ui/whenNear.js';
+import { hasCover, keepCover, takeCover } from './coverCache.js';
+import { coverOf } from './coverStripe.js';
 import { POSTER, POSTER_STYLES, drawCover } from './drawArt.js';
 import { drawPoster, loadPosterFonts, posterFile } from './drawPoster.js';
 import { posterSong } from './posterSong.js';
@@ -13,7 +17,7 @@ const THUMB_PX = 260;
 const probe = () => new File([''], 'a.png', { type: 'image/png' });
 
 /** What the pictures are drawn from. It stays the same object while only the name changes, so typing one redraws nothing. */
-function useArtSong(song, version) {
+export function useArtSong(song, version) {
   const { id, stripe, keyLabel, loudness } = song;
   const content = JSON.stringify([id, stripe, keyLabel, loudness]);
   const palette = useDeferredValue(usePalette()); // pictures are slow to draw: they follow the colour picker when there is time
@@ -27,12 +31,48 @@ function afterPaint(job) {
   return () => { cancelAnimationFrame(frame); clearTimeout(timer); };
 }
 
-/** The middle of a song's poster, as its cover. */
+/** Everything a cover's picture depends on, as one text. */
+const coverKey = ({ id, stripe, keyLabel, loudness }, style, version) => JSON.stringify([id, style, version, stripe, keyLabel, loudness, getPalette()]);
+
+/** The song's first chords, over the cover until it is drawn. A cover that needed no waiting never has it. */
+function CoverWait({ isWaiting, song }) {
+  const [hasWaited] = useState(isWaiting);
+  return hasWaited && <span className={`cover cover-wait${isWaiting ? '' : ' is-over'}`} style={{ '--stripe': coverOf(song) }} aria-hidden="true" />;
+}
+
+/** The middle of a song's poster, as its cover. It is drawn once it comes near the screen. Its parent is positioned. */
 export function CoverArt({ song, style, version = 0, label = null }) {
   const ref = useRef(null);
   const data = useArtSong(song, version);
-  useLayoutEffect(() => { drawCover(ref.current, style, data); }, [data, style]);
-  return <canvas ref={ref} className="cover" width={COVER_PX} height={COVER_PX} {...(label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true })} />;
+  const key = useMemo(() => coverKey(song, style, version), [data, style]); // eslint-disable-line react-hooks/exhaustive-deps -- data changes with all the rest
+  const drawn = useRef(null); // the key of the picture on the canvas
+  const [isWaiting, setWaiting] = useState(() => canWait() && !hasCover(key));
+  useLayoutEffect(() => {
+    const canvas = ref.current;
+    const old = takeCover(key);
+    if (old && old !== canvas) {
+      const ctx = canvas.getContext('2d');
+      ctx?.setTransform(1, 0, 0, 1, 0, 0); // drawing a cover leaves its own scale behind
+      ctx?.drawImage(old, 0, 0);
+    }
+    if (old) drawn.current = key;
+    if (drawn.current === key) { setWaiting(false); return undefined; }
+    return whenNear(canvas, () => { // a cover that is there already stays until its new picture is drawn
+      drawCover(canvas, style, data);
+      drawn.current = key;
+      setWaiting(false);
+    });
+  }, [data, style, key]);
+  useLayoutEffect(() => {
+    const canvas = ref.current;
+    return () => { if (drawn.current) keepCover(drawn.current, canvas); };
+  }, []);
+  return (
+    <>
+      <canvas ref={ref} className="cover" width={COVER_PX} height={COVER_PX} {...(label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true })} />
+      <CoverWait isWaiting={isWaiting} song={song} />
+    </>
+  );
 }
 
 /** Every style as a small picture of this song, in one row. The pictures are drawn one after another, the chosen one first. */

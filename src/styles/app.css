@@ -131,6 +131,9 @@ html { -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%;
 .status { margin: 0; color: var(--soft); font-size: 15px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .status[data-tone="error"] { color: var(--error); }
 .start-status[data-tone="error"] { height: auto; min-height: 24px; white-space: normal; }
+/* Said in the middle of a page, or in a sheet, whose code is still on its way. */
+.late-note { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; min-height: 120px; padding: 0 var(--page); color: var(--soft); font-size: 16px; line-height: 1.5; text-align: center; }
+.late-note p { margin: 0; }
 /* What went wrong is read in full, in the meter's place. */
 .dock .dock-status > .status[data-tone="error"] { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; white-space: normal; font-size: 14px; line-height: 1.25; }
 .dock-status > [data-tone="error"] + .level { display: none; }

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { lineIndexAt } from '../song/lyrics.js';
 import { songPosition } from '../song/schedule.js';
+import { Artwork } from '../ui/Artwork.jsx';
 import { Sheet } from '../ui/Sheet.jsx';
 import { t, useLang } from '../ui/i18n/index.js';
 
@@ -71,7 +72,7 @@ export function NowPlaying({ match, stripe = null, onLearn }) {
   const { song } = match;
   return (
     <section className="now-playing" style={stripe ? { backgroundImage: stripe } : undefined}>
-      {!stripe && song.artwork && <img className="now-playing-art" src={song.artwork} alt="" width={ART_SIZE} height={ART_SIZE} />}
+      {!stripe && song.artwork && <Artwork className="now-playing-art" src={song.artwork} size={ART_SIZE} />}
       <div>
         <p>{t('song.nowPlaying')}</p>
         <h2>{song.title}</h2>

@@ -1,5 +1,4 @@
 import { memo, useState } from 'react';
-import { harmonyColor } from '../harmony/colors.js';
 import { heardTitle } from '../heard/heardStore.js';
 import { CoverArt, PosterSheet } from '../poster/PosterSheet.jsx';
 import { usePosterStyles } from '../poster/usePosterStyles.js';
@@ -8,9 +7,10 @@ import { t, useLang } from '../ui/i18n/index.js';
 import { keyLabel } from '../ui/i18n/terms.js';
 import { FilePicker } from './Controls.jsx';
 
+export { coverOf, stripeGradient } from '../poster/coverStripe.js';
+
 const MAX_LISTED = 10;
 const MAX_HEARD_LISTED = 4; // the listener's own songs stay in sight below them
-const COVER_CHORDS = 18; // enough to look like the song, few enough to be told apart
 const minutes = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
 
 function chordText(song) {
@@ -18,21 +18,6 @@ function chordText(song) {
   if (song.chordCount == null) return t('progressions.libraryUpgrade');
   return song.chordCount === 0 ? t('progressions.libraryEmpty') : t('progressions.librarySaved', { count: song.chordCount });
 }
-
-/** A song's chords as one strip of colour, in the order they are played. Drawn as one gradient, not hundreds of elements. */
-export function stripeGradient(stripe) {
-  const total = stripe.reduce((sum, { length }) => sum + length, 0);
-  let at = 0;
-  const stops = stripe.map(({ root, quality, length }) => {
-    const from = (100 * at) / total;
-    at += length;
-    return `${harmonyColor(root, quality)} ${from.toFixed(2)}% ${((100 * at) / total).toFixed(2)}%`;
-  });
-  return `linear-gradient(90deg, ${stops.join(', ')})`;
-}
-
-/** The opening chords of a song, as its cover. */
-export const coverOf = (song) => (song?.stripe?.length ? stripeGradient(song.stripe.slice(0, COVER_CHORDS)) : null);
 
 /** A song as a cover made of its own chords. The whole tile opens it; the corner buttons show its poster and remove it. */
 const SongCover = memo(function SongCover({ song, style, version, onRemove, onOpen, onPoster }) {

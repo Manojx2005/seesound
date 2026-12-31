@@ -31,6 +31,29 @@ const ISOLATION_HEADERS = {
   'Cross-Origin-Embedder-Policy': 'credentialless',
 };
 
+// What the main page fetches later (src/ui/parts.js), each with the file asked for before it.
+const LATE_PARTS = { songs: [], play: [], inspector: [], explore: ['inspector'], PhoneQr: [], PhoneSheet: ['PhoneQr'] };
+
+/** A late part may import only files that are there already: Safari never asks again for an imported file that once failed. */
+const latePartsCheck = () => ({
+  name: 'seesound-late-parts',
+  apply: 'build',
+  generateBundle(_, bundle) {
+    const chunks = Object.values(bundle).filter(({ type }) => type === 'chunk');
+    const page = new Set();
+    const add = (file) => { if (!page.has(file)) { page.add(file); bundle[file]?.imports.forEach(add); } };
+    chunks.filter(({ facadeModuleId }) => /[\\/]index\.html$/.test(facadeModuleId ?? '')).forEach(({ fileName }) => add(fileName));
+    if (!page.size) return; // a worker's own bundle
+    const byName = (name) => chunks.find((chunk) => chunk.name === name) ?? this.error(`src/ui/parts.js: no file for the late part "${name}"`);
+    for (const [name, before] of Object.entries(LATE_PARTS)) {
+      const here = new Set([...page, ...before.map((other) => byName(other).fileName)]);
+      if (page.has(byName(name).fileName)) this.error(`The late part "${name}" is loaded with the page: something there imports it.`);
+      const missing = byName(name).imports.filter((file) => !here.has(file));
+      if (missing.length) this.error(`The late part "${name}" shares files the page has not loaded: ${missing.join(', ')}. Put them in a group in vite.config.js.`);
+    }
+  },
+});
+
 export default defineConfig(({ mode }) => {
   // Server-side only: SHAZAM_RAPIDAPI_KEY, AUDIOTAG_API_KEY and ACOUSTID_CLIENT_KEY are read from .env.local and never bundled into the page
   // (only VITE_-prefixed variables reach the browser).
@@ -46,6 +69,7 @@ export default defineConfig(({ mode }) => {
     plugins: [phoneModePlugin(), react(), arIconsPlugin(), visionRuntimePlugin(), ...(isLan ? [basicSsl({ name: 'seesound-lan' })] : []), ...(isPhone ? [] : [checklistPlugin()]),
       lyricaPlugin(),
       scoreModelsPlugin(),
+      latePartsCheck(),
       identifyPlugin({ shazamKey: env.SHAZAM_RAPIDAPI_KEY ?? '', audiotagKey: env.AUDIOTAG_API_KEY ?? '', acoustidKey: env.ACOUSTID_CLIENT_KEY ?? '' }),
       fileAnalysisPlugin({ python: env.SEESOUND_ANALYSIS_PYTHON ?? (existsSync(analysisPython) ? analysisPython : '') })],
     server: {
@@ -63,7 +87,11 @@ export default defineConfig(({ mode }) => {
     // Pages: the app, the sound review lab, the AR camera, the Voice glider game and the vision test lab.
     build: { rollupOptions: { input: PAGES, output: { codeSplitting: { groups: [
       // What the listening code (src/harmony/listeningParts.js) shares with the pages, in one file that every page with sound loads at once.
-      { name: 'sound', test: /src[\\/](audio[\\/](loudness|resample|ringBuffer|fft)|harmony[\\/](state|chords|key|chordKey|theory)|score[\\/]noteCheck)\.js$/ },
+      // Also what the late parts (src/ui/parts.js) share with the camera page.
+      { name: 'sound', test: /src[\\/](audio[\\/](loudness|resample|ringBuffer|fft)|harmony[\\/](state|chords|key|chordKey|theory)|score[\\/]noteCheck|ui[\\/](shareFile|whenNear))\.js$/ },
+      // What Explore shares with the sound lab. Without what it imports itself, which would pull the page's own code in.
+      { name: 'inspector', includeDependenciesRecursively: false,
+        test: /src[\\/](components[\\/](Instruments|inspector[\\/](?!FileAnalysis|summary|overview|useSteadySummary)\w+)|sound[\\/](review|references|eval[\\/](synthetic|noteCases))|ui[\\/](BarList|i18n[\\/]params)|hooks[\\/]useMediaQuery)\.jsx?$/ },
     ] } } } },
     worker: { format: 'es', plugins: () => [visionRuntimePlugin()] },
     optimizeDeps: {

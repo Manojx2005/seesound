@@ -61,6 +61,7 @@ input.flower-name:focus { outline: 2px solid rgba(255, 255, 255, 0.7); backgroun
 .garden-bed { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); align-content: start; gap: 12px 4px; margin: 0; padding: 4px max(10px, env(safe-area-inset-right)) 20px max(10px, env(safe-area-inset-left)); list-style: none; }
 .garden-bed button { display: block; width: 100%; padding: 0 4px 10px; border: 0; border-radius: 24px; background: transparent; color: #fff; cursor: pointer; }
 .garden-bed .flower-art { width: 100%; max-width: 220px; aspect-ratio: 1; height: auto; margin: 0 auto; }
+.garden-bed .flower-art.is-waiting { opacity: 0; }
 .garden-bed span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 14px/1.4 var(--font-sans); }
 .garden-empty { flex: 1 1 0; display: grid; place-items: center; margin: 0; padding: 0 32px; text-align: center; color: #d6cde4; font: 500 17px/1.7 var(--font-sans); }
 .garden-foot { flex: none; align-self: center; box-sizing: border-box; padding: 12px 24px max(28px, env(safe-area-inset-bottom)); max-width: 528px; }
@@ -73,6 +74,7 @@ input.flower-name:focus { outline: 2px solid rgba(255, 255, 255, 0.7); backgroun
   .garden-head { padding-block: 12px 6px; }
   .garden-foot { padding-block: 8px 14px; }
 }
+@media (prefers-reduced-motion: no-preference) { .garden-bed .flower-art { transition: opacity 300ms ease-out; } }
 @keyframes flower-page { from { opacity: 0; } }
 @keyframes flower-open { from { transform: scale(0.25) rotate(-50deg); opacity: 0; } }
 @keyframes flower-turn { to { transform: rotate(360deg); } }

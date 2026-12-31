@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { DEMO } from '../ar/demoSong.js';
 import { FxCanvas } from '../ar/FxCanvas.jsx';
-import { WHOLE_VIEW } from '../ar/fxRenderer.js';
+import { WHOLE_VIEW, bufferSize } from '../ar/fxRenderer.js';
 import { shaderSettings, strandColors } from '../ar/screenFx.js';
 import { usePalette } from '../hooks/usePalette.js';
 import { useReducedMotion } from '../hooks/useReducedMotion.js';
@@ -12,6 +12,27 @@ const CALM_DRIVE = 0.42;
 const RESTING_DRIVE = 0.25; // listening, but silent
 const MIN_SIDE = 720; // on a still page, fewer pixels than this show as steps along the ribbons
 const FX = shaderSettings('prism');
+const MIDDLE_HEIGHT = 0.72; // of the window: between the tall ribbons of Listen and the short ones of Explore and Songs
+const NEW_HEIGHT = 0.2; // a phone's address bar coming or going changes the height by less
+
+/**
+ * One buffer size for every page. Making the buffer again seems to hold the page for several frames, right when a page changes, and
+ * the shader draws the same picture whatever the buffer's shape: the canvas only stretches it to the page's height. On an
+ * upright phone the width is a compromise between the pages. Returns (width in CSS px, maxSide) => [width, height] in pixels.
+ */
+export function createSteadyBuffer() {
+  let held = null;
+  return (width, maxSide) => {
+    const height = globalThis.innerHeight || 1;
+    const dpr = globalThis.devicePixelRatio || 1;
+    const isSame = held && held.width === width && held.maxSide === maxSide && held.dpr === dpr && Math.abs(height - held.height) < NEW_HEIGHT * held.height;
+    if (!isSame) {
+      const size = [bufferSize(width, height * MIDDLE_HEIGHT, dpr, maxSide)[0], bufferSize(width, height, dpr, maxSide)[1]];
+      held = { width, height, maxSide, dpr, size };
+    }
+    return held.size;
+  };
+}
 
 /** Steps slowly through the demo's chords while nothing is playing, so the page is alive before the first song. */
 function useCalmChord(isCalm) {
@@ -50,6 +71,7 @@ export function liveStrands(chord, musicalKey, melodyStore) {
  */
 export function PageRibbons({ harmony, levelStore, melodyStore = null, isListening, view }) {
   const isReduced = useReducedMotion();
+  const [steadyBuffer] = useState(createSteadyBuffer);
   const calmChord = useCalmChord(!isListening && !isReduced);
   const chord = isListening ? harmony.changes.at(-1) ?? null : null;
   const drive = useMemo(() => (isListening ? liveDrive(levelStore) : { current: CALM_DRIVE }), [isListening, levelStore]);
@@ -62,7 +84,9 @@ export function PageRibbons({ harmony, levelStore, melodyStore = null, isListeni
     get notes() { return strands().notes; },
     get melody() { return strands().melody; },
     drive, tint, fx: FX, line: WHOLE_VIEW, boxes: [], isMusicOn: true, isReduced,
-    isRippleOn: isListening, mirror: false, minSide: MIN_SIDE, beatAt: isListening ? harmony.beats.at(-1)?.flashAt ?? null : null,
+    isRippleOn: isListening, mirror: false, minSide: MIN_SIDE,
+    bufferFor: view === 'lab' ? undefined : steadyBuffer, // the lab's low strip never changes page
+    beatAt: isListening ? harmony.beats.at(-1)?.flashAt ?? null : null,
   };
   return <div className="page-ribbons" data-view={view} aria-hidden="true"><FxCanvas settings={settings} /></div>;
 }

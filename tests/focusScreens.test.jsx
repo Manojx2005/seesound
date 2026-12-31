@@ -22,6 +22,20 @@ describe('Sheet', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     await vi.waitFor(() => expect(onClose).toHaveBeenCalledOnce());
   });
+
+  test('closes once, after it has left, however often it is asked', async () => {
+    const onClose = vi.fn();
+    render(<Sheet title="Settings" onClose={onClose}><p>inside</p></Sheet>);
+    const dialog = screen.getByRole('dialog', { name: 'Settings' });
+    let end;
+    dialog.animate = vi.fn(() => ({ finished: new Promise((resolve) => { end = resolve; }) }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(dialog.animate).toHaveBeenCalledOnce();
+    expect(onClose).not.toHaveBeenCalled();
+    end();
+    await vi.waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+  });
 });
 
 describe('SettingsSheet', () => {

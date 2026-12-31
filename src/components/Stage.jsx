@@ -1,10 +1,12 @@
 import { useMemorySaver } from '../hooks/memorySaver.js';
+import { Artwork } from '../ui/Artwork.jsx';
 import { headline } from '../ui/copy.js';
 import { Icon } from '../ui/icons.jsx';
 import { t, useLang } from '../ui/i18n/index.js';
 import { useSteadySummary } from './inspector/useSteadySummary.js';
 
 const ART_SIZE = 64;
+const NO_ART = <span className="song-art is-empty" style={{ width: ART_SIZE, height: ART_SIZE }} aria-hidden="true" />; // the title beside it stays put
 
 /** "Bright and upbeat", from the steady summary; empty until something is known. */
 function characterText({ tempo, feel }) {
@@ -31,7 +33,7 @@ export function Stage({ session, shown, store, match = null, onMore = null }) {
   const artwork = match?.song.artwork;
   return (
     <div className="stage">
-      {artwork && <img className="song-art" src={artwork} alt="" width={ART_SIZE} height={ART_SIZE} />}
+      {artwork && <Artwork className="song-art" src={artwork} size={ART_SIZE} fallback={NO_ART} />}
       <div>
         <h1 id="family">{onMore ? <button type="button" className="stage-more" onClick={onMore}><span>{title}</span><Icon name="chevron" size={18} /></button> : title}</h1>
         <p>{subtitle}</p>
